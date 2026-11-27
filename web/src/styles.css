@@ -691,6 +691,10 @@ button {
     display: none;
   }
 
+  .anomaly-body span {
+    white-space: normal;
+  }
+
   .meter-grid {
     grid-template-columns: 1fr;
   }
