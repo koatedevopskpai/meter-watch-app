@@ -1,0 +1,200 @@
+name: azure-demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Terraform action
+        required: true
+        default: plan
+        type: choice
+        options:
+          - plan
+          - deploy
+          - destroy
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: meter-watch-azure-demo
+  cancel-in-progress: false
+
+env:
+  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  ARM_USE_OIDC: true
+  TF_IN_AUTOMATION: true
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  plan:
+    if: inputs.action == 'plan'
+    runs-on: ubuntu-latest
+    environment: demo
+    defaults:
+      run:
+        working-directory: infra/terraform/environments/demo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.4
+
+      - name: Write backend configuration
+        run: |
+          cat > backend.tf <<EOF
+          terraform {
+            backend "azurerm" {
+              resource_group_name  = "${{ vars.TF_STATE_RESOURCE_GROUP }}"
+              storage_account_name = "${{ vars.TF_STATE_STORAGE_ACCOUNT }}"
+              container_name       = "${{ vars.TF_STATE_CONTAINER }}"
+              key                  = "meter-watch-demo.tfstate"
+              use_azuread_auth     = true
+            }
+          }
+          EOF
+
+      - run: terraform fmt -check -recursive
+      - run: terraform init -input=false
+      - run: terraform validate
+      - run: terraform plan -input=false -var="image_tag=$IMAGE_TAG"
+
+  deploy:
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    environment: demo
+    defaults:
+      run:
+        working-directory: infra/terraform/environments/demo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.4
+
+      - name: Write backend configuration
+        run: |
+          cat > backend.tf <<EOF
+          terraform {
+            backend "azurerm" {
+              resource_group_name  = "${{ vars.TF_STATE_RESOURCE_GROUP }}"
+              storage_account_name = "${{ vars.TF_STATE_STORAGE_ACCOUNT }}"
+              container_name       = "${{ vars.TF_STATE_CONTAINER }}"
+              key                  = "meter-watch-demo.tfstate"
+              use_azuread_auth     = true
+            }
+          }
+          EOF
+
+      - run: terraform init -input=false
+      - run: terraform validate
+
+      # The registry must exist before images can be pushed. Create it, plus its resource group,
+      # then build both images with ACR Tasks so the runner needs no Docker daemon.
+      - name: Create registry
+        run: terraform apply -input=false -auto-approve -target=azurerm_resource_group.demo -target=azurerm_container_registry.main
+
+      - name: Build API image
+        working-directory: ${{ github.workspace }}
+        run: |
+          ACR_NAME="$(terraform -chdir=infra/terraform/environments/demo output -raw acr_name)"
+          az acr build \
+            --registry "$ACR_NAME" \
+            --image "meterwatch-api:$IMAGE_TAG" \
+            --file api/MeterWatch.Api/Dockerfile \
+            .
+
+      - name: Build web image
+        working-directory: ${{ github.workspace }}
+        run: |
+          ACR_NAME="$(terraform -chdir=infra/terraform/environments/demo output -raw acr_name)"
+          az acr build \
+            --registry "$ACR_NAME" \
+            --image "meterwatch-web:$IMAGE_TAG" \
+            --file web/Dockerfile \
+            web
+
+      - name: Apply infrastructure and apps
+        run: terraform apply -input=false -auto-approve -var="image_tag=$IMAGE_TAG"
+
+      - name: Run database bootstrap job
+        run: |
+          JOB="$(terraform output -raw bootstrap_job_name)"
+          RESOURCE_GROUP="$(terraform output -raw resource_group_name)"
+          az containerapp job start --name "$JOB" --resource-group "$RESOURCE_GROUP" --output none
+
+          for attempt in $(seq 1 60); do
+            STATUS="$(az containerapp job execution list \
+              --name "$JOB" \
+              --resource-group "$RESOURCE_GROUP" \
+              --query "[0].properties.status" -o tsv)"
+
+            echo "bootstrap execution: $STATUS"
+
+            case "$STATUS" in
+              Succeeded) exit 0 ;;
+              Failed) echo "Bootstrap job failed." >&2; exit 1 ;;
+            esac
+
+            sleep 10
+          done
+
+          echo "Timed out waiting for the bootstrap job." >&2
+          exit 1
+
+      - name: Demo URL
+        run: terraform output -raw web_url
+
+  destroy:
+    if: inputs.action == 'destroy'
+    runs-on: ubuntu-latest
+    environment: demo
+    defaults:
+      run:
+        working-directory: infra/terraform/environments/demo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.4
+
+      - name: Write backend configuration
+        run: |
+          cat > backend.tf <<EOF
+          terraform {
+            backend "azurerm" {
+              resource_group_name  = "${{ vars.TF_STATE_RESOURCE_GROUP }}"
+              storage_account_name = "${{ vars.TF_STATE_STORAGE_ACCOUNT }}"
+              container_name       = "${{ vars.TF_STATE_CONTAINER }}"
+              key                  = "meter-watch-demo.tfstate"
+              use_azuread_auth     = true
+            }
+          }
+          EOF
+
+      - run: terraform init -input=false
+      - run: terraform destroy -input=false -auto-approve -var="image_tag=$IMAGE_TAG"

@@ -25,6 +25,11 @@ test-results/
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
+crash.log
+backend.tf
+backend.hcl
+terraform.tfvars
 
 # OS
 .DS_Store

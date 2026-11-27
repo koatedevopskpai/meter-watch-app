@@ -16,11 +16,13 @@ for a short, cost-capped public demo window.
 |---|---|---|
 | 1 | Local application: schema, API, React console, Compose, tests | Complete |
 | 2 | End-to-end tests, accessibility and responsive checks | Complete |
-| 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Planned |
+| 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Scaffolded, plan validated, not applied |
 | 4 | Public read-only demo, evidence capture, teardown | Planned |
 
 Phase 2 evidence, including the 375px capture and test results, is in
-[docs/evidence/2026-11-27-phase2](docs/evidence/2026-11-27-phase2/README.md).
+[docs/evidence/2026-11-27-phase2](docs/evidence/2026-11-27-phase2/README.md). Phase 3 records the
+Terraform validation and the fact that no Azure resources were created in
+[docs/evidence/2026-11-27-phase3-terraform.md](docs/evidence/2026-11-27-phase3-terraform.md).
 
 The public demo is read-only by design. The write path is enabled locally and in end-to-end tests,
 so the full create flow can be demonstrated without exposing an unauthenticated write endpoint.
@@ -155,7 +157,7 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 20 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 21 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. The React suite covers formatting and the anomaly panel.
 
@@ -163,6 +165,13 @@ The Playwright suite runs every scenario twice, once at desktop size and once at
 end-to-end checks. It builds and starts the Compose stack, waits for readiness, exercises the real
 write form, asserts no horizontal overflow, and runs axe-core against the console and the open write
 form. It requires Docker and cleans up any manual readings before and after the run.
+
+Terraform is validated without Azure credentials:
+
+```bash
+terraform -chdir=infra/terraform/environments/demo init -backend=false
+terraform -chdir=infra/terraform/environments/demo validate
+```
 
 ## Demo data
 
@@ -175,15 +184,115 @@ form. It requires Docker and cleans up any manual readings before and after the 
 Each meter has twelve monthly readings ending in the current month. Two meters end on a deliberate
 spike so the anomaly view is populated on first load.
 
+## Deploy to Azure
+
+The Terraform is written and validated, but **nothing has been applied**. No Azure resource is
+running and no cost has started. The demo window opens only when phase 4 is authorised.
+
+### What gets created
+
+```text
+rg-meter-watch-demo
+├── VNet 10.20.0.0/16
+│   ├── snet-container-apps 10.20.0.0/23   delegated to Microsoft.App/environments
+│   └── snet-private-endpoints 10.20.2.0/24
+├── Container Apps environment
+│   ├── ca-...-web   public HTTPS, nginx, proxies /api internally
+│   └── ca-...-api   internal ingress only
+├── Container Apps Job  bootstrap: create database, migrate, seed
+├── PostgreSQL 16 Flexible Server B1ms 32 GB, public access disabled
+│   └── private endpoint + privatelink.postgres.database.azure.com
+├── ACR Basic, admin disabled
+├── user-assigned identity  AcrPull + Key Vault Secrets User
+├── Key Vault  PostgreSQL password and connection string
+├── Log Analytics + Application Insights
+└── optional monthly budget with 80% and 100% alerts
+```
+
+The public API runs with `Features:WritesEnabled=false`. The browser can read; it cannot write.
+
+### One-time bootstrap
+
+Prerequisites: an Azure subscription, `az login`, and permission to create an app registration and
+role assignments. The script creates the state storage account, the Entra application, federated
+credentials for `main`, pull requests and the `demo` environment, and `backend.tf`.
+
+```powershell
+./scripts/bootstrap-azure.ps1 -GitHubRepo koatedevopskpai/meter-watch-app
+```
+
+It prints the GitHub settings to add:
+
+| Kind | Name |
+|---|---|
+| Secret | `AZURE_CLIENT_ID` |
+| Secret | `AZURE_TENANT_ID` |
+| Secret | `AZURE_SUBSCRIPTION_ID` |
+| Variable | `TF_STATE_RESOURCE_GROUP` |
+| Variable | `TF_STATE_STORAGE_ACCOUNT` |
+| Variable | `TF_STATE_CONTAINER` |
+
+The script grants `Contributor` and `User Access Administrator` at subscription scope because
+Terraform creates role assignments. Use a dedicated demo subscription rather than a shared one.
+
+### Deploy, plan and destroy
+
+Run the **azure-demo** workflow manually:
+
+- `plan` — Terraform plan only.
+- `deploy` — targeted apply for the resource group and ACR, `az acr build` for both images tagged
+  with the commit SHA, full apply, then the bootstrap job. It prints the public URL.
+- `destroy` — `terraform destroy` for the whole demo.
+
+The two-pass deploy exists because images cannot be pushed before the registry exists. The workflow
+never stores a cloud credential: GitHub exchanges an OIDC token for a short-lived Azure token.
+
+Manual teardown, if the workflow is unavailable:
+
+```powershell
+./scripts/azure-demo-down.ps1 -KeyVaultName kv-mw-demo-xxxxxx
+```
+
+The Terraform state storage account is separate and intentionally survives teardown.
+
+### Five-day cost
+
+| Item | Estimate |
+|---|---|
+| Container Apps, scale-to-zero | $1–2 |
+| PostgreSQL B1ms + 32 GB | $3 |
+| Private endpoint + private DNS | $1.30 |
+| ACR Basic | $1–5 depending on billing granularity |
+| Key Vault, Log Analytics, App Insights | $0.50–1 |
+| **Total** | **~$8–12** |
+
+Up to roughly $17 if ACR bills a full month or a NAT gateway is added. The budget resource defaults
+to $20 with alerts at 80% and 100%.
+
+### Deliberate limits
+
+- ACR and Key Vault keep public endpoints; private endpoints for both would add fixed cost.
+- No NAT gateway, so outbound IPs are not stable.
+- Single region, no zone redundancy, seven-day backups, no disaster recovery.
+- Terraform state contains the generated PostgreSQL password. The state account is private and
+  role-based, but customer-managed keys are out of scope.
+- The public demo is read-only and unauthenticated. Authentication and tenancy are future work.
+
+See [docs/adr/0002-azure-demo-architecture.md](docs/adr/0002-azure-demo-architecture.md).
+
 ## Layout
 
 ```text
 meter-watch-app/
   api/
-    MeterWatch.Api/            Minimal API, domain, EF Core, migration, seeder
+    MeterWatch.Api/            Minimal API, domain, EF Core, migration, seeder, bootstrap mode
     MeterWatch.Api.Tests/      Detector unit tests + Testcontainers integration tests
-  web/                         React + TypeScript + Vite console
+  web/                         React + TypeScript + Vite console, nginx template
   tests/e2e/                   Playwright console, write, a11y and responsive checks
+  infra/terraform/environments/demo/
+                               VNet, private PostgreSQL, Container Apps, ACR, Key Vault
+  scripts/                     Azure bootstrap and teardown
+  .github/workflows/           OIDC plan, deploy and destroy
   docs/adr/                    Architecture decision records
   docs/evidence/               Dated test and demo evidence
   docker-compose.yml           PostgreSQL + API + nginx-served React build
@@ -205,21 +314,34 @@ meter-watch-app/
   container restart loop. Readiness proves the connection.
 - **TimeProvider.** The write path and seeder take `TimeProvider` rather than reading the clock
   directly, which keeps date validation testable.
-- **No auth in phase 1.** Authentication and tenancy arrive with the Azure phase. Until then the
-  public surface is read-only and the local surface is bound to the developer machine.
+- **Private data plane.** PostgreSQL has no public endpoint. The API uses internal ingress only and
+  the public web app proxies to it, so the database is reachable only from the Container Apps
+  subnet.
+- **No stored cloud credentials.** GitHub Actions uses OIDC, and the apps use a user-assigned
+  managed identity for ACR and Key Vault. No registry password or database password is a plain
+  environment variable in the app definition.
+- **Bootstrap as a job.** Database creation, migration and seeding run in a Container Apps Job
+  inside the VNet, not from a laptop and not automatically on every API start.
+- **Two-pass deploy.** The registry must exist before images can be pushed, so the workflow creates
+  the resource group and ACR first, builds both images with ACR Tasks, then applies the rest.
+- **Cost-shaped runtime.** Both apps scale to zero, the database is the smallest flexible SKU, logs
+  are capped at 1 GB per day, and the whole demo is one resource group.
+- **No auth in the local phase.** Authentication and tenancy arrive with a future phase. Until then
+  the public surface is read-only and the local surface is bound to the developer machine.
 
 See [docs/adr/0001-read-only-public-demo.md](docs/adr/0001-read-only-public-demo.md).
 
 ## Production gaps
 
-Deliberately out of scope for phase 1, tracked for the Azure phase:
+Deliberately out of scope for the portfolio window:
 
 - Authentication, authorisation and per-landlord tenant isolation.
 - Audit trail and idempotency keys for writes.
 - CSV import pipeline for real meter readings.
-- Rate limiting and request size limits at the edge.
+- Rate limiting, WAF and request size limits at the edge.
 - Seasonal/weather-normalised anomaly detection with backtesting.
-- Azure: private PostgreSQL Flexible Server, VNet-integrated Container Apps, ACR with managed
-  identity, Key Vault, Application Insights, OIDC GitHub Actions and a migrations job.
-- Playwright end-to-end tests against the deployed URL and a 375px layout check.
-- Backup, point-in-time restore and retention policy.
+- Private endpoints for ACR and Key Vault, NAT for stable egress, custom domain and WAF.
+- Backup and point-in-time-restore policy with a tested restore.
+- Alert rules on 5xx rate, latency and database connections; log retention tuning.
+- Moving the generated database password out of Terraform state with write-only arguments.
+- Playwright against the deployed URL, including the read-only assertion in the browser.

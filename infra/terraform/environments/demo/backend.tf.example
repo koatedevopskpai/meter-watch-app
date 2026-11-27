@@ -1,0 +1,11 @@
+# Copy to backend.tf after running scripts/bootstrap-azure.ps1, or let the script create it.
+# backend.tf is gitignored so local plans can use local state.
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "rg-meter-watch-tfstate"
+    storage_account_name = "stmeterwatchtfstate"
+    container_name       = "tfstate"
+    key                  = "meter-watch-demo.tfstate"
+    use_azuread_auth     = true
+  }
+}

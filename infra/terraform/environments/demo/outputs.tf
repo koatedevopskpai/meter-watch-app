@@ -1,0 +1,45 @@
+output "web_url" {
+  description = "Public HTTPS URL of the demo."
+  value       = "https://${azurerm_container_app.web.latest_revision_fqdn}"
+}
+
+output "api_internal_fqdn" {
+  description = "Internal FQDN of the API container app."
+  value       = azurerm_container_app.api.latest_revision_fqdn
+}
+
+output "resource_group_name" {
+  value = azurerm_resource_group.demo.name
+}
+
+output "acr_name" {
+  value = azurerm_container_registry.main.name
+}
+
+output "acr_login_server" {
+  value = azurerm_container_registry.main.login_server
+}
+
+output "postgres_fqdn" {
+  value = azurerm_postgresql_flexible_server.main.fqdn
+}
+
+output "key_vault_uri" {
+  value = azurerm_key_vault.main.vault_uri
+}
+
+output "application_insights_name" {
+  value = azurerm_application_insights.main.name
+}
+
+output "bootstrap_job_name" {
+  value = azurerm_container_app_job.bootstrap.name
+}
+
+output "api_image" {
+  value = local.api_image
+}
+
+output "web_image" {
+  value = local.web_image
+}

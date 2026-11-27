@@ -1,0 +1,89 @@
+variable "location" {
+  description = "Azure region for the demo."
+  type        = string
+  default     = "uksouth"
+}
+
+variable "environment" {
+  description = "Environment suffix used in resource names."
+  type        = string
+  default     = "demo"
+}
+
+variable "name_prefix" {
+  description = "Project prefix used in resource names."
+  type        = string
+  default     = "meter-watch"
+}
+
+variable "owner" {
+  description = "Owner tag value."
+  type        = string
+  default     = "koate"
+}
+
+variable "image_tag" {
+  description = "Container image tag to deploy. CI passes the commit SHA."
+  type        = string
+  default     = "latest"
+}
+
+variable "postgres_admin_login" {
+  description = "PostgreSQL administrator login."
+  type        = string
+  default     = "mwadmin"
+}
+
+variable "postgres_sku_name" {
+  description = "PostgreSQL Flexible Server SKU. B1ms keeps the demo cheap."
+  type        = string
+  default     = "B_Standard_B1ms"
+}
+
+variable "postgres_storage_mb" {
+  description = "PostgreSQL storage in MB."
+  type        = number
+  default     = 32768
+}
+
+variable "writes_enabled" {
+  description = "Enable the write API on the public demo. Keep false."
+  type        = bool
+  default     = false
+}
+
+variable "api_min_replicas" {
+  description = "Minimum API replicas. Zero scales to zero when idle."
+  type        = number
+  default     = 0
+}
+
+variable "api_max_replicas" {
+  description = "Maximum API replicas."
+  type        = number
+  default     = 2
+}
+
+variable "web_min_replicas" {
+  description = "Minimum web replicas."
+  type        = number
+  default     = 0
+}
+
+variable "web_max_replicas" {
+  description = "Maximum web replicas."
+  type        = number
+  default     = 1
+}
+
+variable "budget_amount" {
+  description = "Monthly budget amount for the demo resource group, in billing currency."
+  type        = number
+  default     = 20
+}
+
+variable "budget_contact_emails" {
+  description = "Emails for budget alerts. The budget is skipped when empty."
+  type        = list(string)
+  default     = []
+}

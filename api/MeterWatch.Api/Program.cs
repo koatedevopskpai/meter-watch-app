@@ -20,6 +20,12 @@ builder.Services.AddDbContext<MeterWatchDbContext>(options =>
 builder.Services.Configure<FeatureOptions>(builder.Configuration.GetSection(FeatureOptions.SectionName));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
+
+if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+{
+    builder.Services.AddApplicationInsightsTelemetry();
+}
+
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -46,6 +52,12 @@ builder.Services.AddCors(options =>
         .AllowAnyMethod()));
 
 var app = builder.Build();
+
+if (args.Contains("--bootstrap", StringComparer.OrdinalIgnoreCase))
+{
+    await DatabaseBootstrapper.RunAsync(app.Services, app.Configuration, app.Logger);
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and adjust. Never commit real values.
+location = "uksouth"
+owner    = "koate"
+
+# CI overrides this with the commit SHA.
+image_tag = "latest"
+
+# Leave empty to skip the budget resource.
+budget_contact_emails = ["you@example.com"]
+budget_amount         = 20
