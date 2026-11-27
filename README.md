@@ -8,14 +8,19 @@ This is the portfolio application: React and TypeScript on the front, ASP.NET Co
 the back, PostgreSQL 16 underneath. The Azure deployment is built separately in Terraform and runs
 for a short, cost-capped public demo window.
 
+![Meter Watch console](docs/evidence/2026-11-27-phase2/desktop-console.png)
+
 ## Status
 
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Local application: schema, API, React console, Compose, tests | Complete |
-| 2 | End-to-end tests, accessibility and responsive checks | Next |
+| 2 | End-to-end tests, accessibility and responsive checks | Complete |
 | 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Planned |
 | 4 | Public read-only demo, evidence capture, teardown | Planned |
+
+Phase 2 evidence, including the 375px capture and test results, is in
+[docs/evidence/2026-11-27-phase2](docs/evidence/2026-11-27-phase2/README.md).
 
 The public demo is read-only by design. The write path is enabled locally and in end-to-end tests,
 so the full create flow can be demonstrated without exposing an unauthenticated write endpoint.
@@ -147,11 +152,17 @@ seeding and writes.
 ```bash
 dotnet test
 cd web && npm test
+cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
 The API suite has 20 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. The React suite covers formatting and the anomaly panel.
+
+The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 20
+end-to-end checks. It builds and starts the Compose stack, waits for readiness, exercises the real
+write form, asserts no horizontal overflow, and runs axe-core against the console and the open write
+form. It requires Docker and cleans up any manual readings before and after the run.
 
 ## Demo data
 
@@ -172,7 +183,9 @@ meter-watch-app/
     MeterWatch.Api/            Minimal API, domain, EF Core, migration, seeder
     MeterWatch.Api.Tests/      Detector unit tests + Testcontainers integration tests
   web/                         React + TypeScript + Vite console
+  tests/e2e/                   Playwright console, write, a11y and responsive checks
   docs/adr/                    Architecture decision records
+  docs/evidence/               Dated test and demo evidence
   docker-compose.yml           PostgreSQL + API + nginx-served React build
   MeterWatch.sln
 ```

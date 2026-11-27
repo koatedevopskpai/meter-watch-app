@@ -1,0 +1,17 @@
+{
+  "name": "meter-watch-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Playwright end-to-end, accessibility and responsive checks for Meter Watch.",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:desktop": "playwright test --project=desktop-chromium",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.4"
+  }
+}
