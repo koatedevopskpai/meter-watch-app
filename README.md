@@ -18,6 +18,7 @@ for a short, cost-capped public demo window.
 | 2 | End-to-end tests, accessibility and responsive checks | Complete |
 | 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Scaffolded, plan validated, not applied |
 | 4 | Public read-only demo, evidence capture, teardown | Planned |
+| 5 | MCP boundary: read tools, guarded write, audit | Planned — [design note](docs/plans/phase-5-mcp.md) |
 
 Phase 2 evidence, including the 375px capture and test results, is in
 [docs/evidence/2026-11-27-phase2](docs/evidence/2026-11-27-phase2/README.md). Phase 3 records the
@@ -294,6 +295,7 @@ meter-watch-app/
   scripts/                     Azure bootstrap and teardown
   .github/workflows/           OIDC plan, deploy and destroy
   docs/adr/                    Architecture decision records
+  docs/plans/                  Forward plans, including the phase 5 MCP boundary
   docs/evidence/               Dated test and demo evidence
   docker-compose.yml           PostgreSQL + API + nginx-served React build
   MeterWatch.sln
