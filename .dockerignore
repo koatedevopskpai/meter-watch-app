@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/coverage/
+**/TestResults/
+**/*.user
+.git/
+.gitignore
+README.md
+docker-compose.yml
+web/
+api/MeterWatch.Api.Tests/

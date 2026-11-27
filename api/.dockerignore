@@ -1,0 +1,4 @@
+bin/
+obj/
+MeterWatch.Api.Tests/
+*.user

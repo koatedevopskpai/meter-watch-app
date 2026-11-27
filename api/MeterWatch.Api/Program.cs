@@ -1,0 +1,82 @@
+using System.Text.Json.Serialization;
+using MeterWatch.Api.Configuration;
+using MeterWatch.Api.Data;
+using MeterWatch.Api.Endpoints;
+using MeterWatch.Api.Health;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.OpenApi.Models;
+
+var builder = WebApplication.CreateBuilder(args);
+
+const string LocalConnectionString =
+    "Host=localhost;Port=5434;Database=meterwatch;Username=meterwatch;Password=localdev";
+
+var connectionString = builder.Configuration.GetConnectionString("MeterWatch") ?? LocalConnectionString;
+
+builder.Services.AddDbContext<MeterWatchDbContext>(options =>
+    options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure(3)));
+
+builder.Services.Configure<FeatureOptions>(builder.Configuration.GetSection(FeatureOptions.SectionName));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Meter Watch API",
+        Version = "v1",
+        Description = "Read-only meter anomaly console for property managers. Writes are disabled in the public demo.",
+    });
+});
+
+builder.Services
+    .AddHealthChecks()
+    .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"])
+    .AddCheck<PostgresReadinessCheck>("postgres", tags: ["ready"]);
+
+builder.Services.AddCors(options =>
+    options.AddPolicy("web-dev", policy => policy
+        .WithOrigins("http://localhost:5173")
+        .AllowAnyHeader()
+        .AllowAnyMethod()));
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+    app.UseCors("web-dev");
+}
+
+if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<MeterWatchDbContext>();
+    await db.Database.MigrateAsync();
+}
+
+if (app.Configuration.GetValue<bool>("Seed:Enabled"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<MeterWatchDbContext>();
+    await DemoDataSeeder.SeedAsync(db, app.Services.GetRequiredService<TimeProvider>());
+}
+
+app.MapSystemEndpoints();
+app.MapPropertyEndpoints();
+app.MapMeterEndpoints();
+app.MapAnomalyEndpoints();
+
+app.Run();
+
+/// <summary>Entry point marker so integration tests can boot the real pipeline.</summary>
+public partial class Program;
