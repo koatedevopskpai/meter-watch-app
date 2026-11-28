@@ -121,20 +121,20 @@ foreach ($credential in $subjects) {
         audiences = @("api://AzureADTokenExchange")
     } | ConvertTo-Json -Compress
 
-    $temp = New-TemporaryFile
+    $temp = [System.IO.Path]::GetTempFileName()
     try {
         [System.IO.File]::WriteAllText(
-            $temp.FullName,
+            $temp,
             $parameters,
             (New-Object System.Text.UTF8Encoding($false)))
         az ad app federated-credential create `
             --id $AppId `
-            --parameters "@$($temp.FullName)" `
+            --parameters "@$temp" `
             --output none
         Write-Host "    created $($credential.Name)"
     }
     finally {
-        Remove-Item $temp.FullName -Force -ErrorAction SilentlyContinue
+        Remove-Item $temp -Force -ErrorAction SilentlyContinue
     }
 }
 
