@@ -247,7 +247,7 @@ resource "azurerm_container_app_job" "bootstrap" {
 resource "time_static" "budget_start" {}
 
 resource "azurerm_consumption_budget_resource_group" "demo" {
-  count = length(var.budget_contact_emails) > 0 ? 1 : 0
+  count = var.budget_contact_email != "" ? 1 : 0
 
   name              = "budget-${local.base}"
   resource_group_id = azurerm_resource_group.demo.id
@@ -263,7 +263,7 @@ resource "azurerm_consumption_budget_resource_group" "demo" {
     operator       = "GreaterThan"
     threshold      = 80
     threshold_type = "Actual"
-    contact_emails = var.budget_contact_emails
+    contact_emails = [var.budget_contact_email]
   }
 
   notification {
@@ -271,6 +271,6 @@ resource "azurerm_consumption_budget_resource_group" "demo" {
     operator       = "GreaterThan"
     threshold      = 100
     threshold_type = "Actual"
-    contact_emails = var.budget_contact_emails
+    contact_emails = [var.budget_contact_email]
   }
 }

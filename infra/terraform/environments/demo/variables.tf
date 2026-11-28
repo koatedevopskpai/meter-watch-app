@@ -82,8 +82,8 @@ variable "budget_amount" {
   default     = 20
 }
 
-variable "budget_contact_emails" {
-  description = "Emails for budget alerts. The budget is skipped when empty."
-  type        = list(string)
-  default     = []
+variable "budget_contact_email" {
+  description = "Email for budget alerts. The budget is skipped when empty."
+  type        = string
+  default     = ""
 }

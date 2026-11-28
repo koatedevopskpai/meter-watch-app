@@ -17,7 +17,7 @@ for a short, cost-capped public demo window.
 | 1 | Local application: schema, API, React console, Compose, tests | Complete |
 | 2 | End-to-end tests, accessibility and responsive checks | Complete |
 | 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Scaffolded, plan validated, not applied |
-| 4 | Public read-only demo, evidence capture, teardown | Planned |
+| 4 | Public read-only demo, evidence capture, teardown | Scaffolded — [runbook](docs/plans/phase-4-demo-window.md), awaiting window |
 | 5 | MCP boundary: read tools, guarded write, audit | Planned — [design note](docs/plans/phase-5-mcp.md) |
 
 Phase 2 evidence, including the 375px capture and test results, is in
@@ -235,6 +235,7 @@ It prints the GitHub settings to add:
 | Variable | `TF_STATE_RESOURCE_GROUP` |
 | Variable | `TF_STATE_STORAGE_ACCOUNT` |
 | Variable | `TF_STATE_CONTAINER` |
+| Variable | `BUDGET_CONTACT_EMAIL` |
 
 The script grants `Contributor` and `User Access Administrator` at subscription scope because
 Terraform creates role assignments. Use a dedicated demo subscription rather than a shared one.
@@ -250,6 +251,24 @@ Run the **azure-demo** workflow manually:
 
 The two-pass deploy exists because images cannot be pushed before the registry exists. The workflow
 never stores a cloud credential: GitHub exchanges an OIDC token for a short-lived Azure token.
+
+The phase 4 runbook is [docs/plans/phase-4-demo-window.md](docs/plans/phase-4-demo-window.md).
+The local equivalents are:
+
+| Script | Purpose |
+|---|---|
+| `scripts/azure-demo-preflight.ps1` | Read-only checks: login, roles, providers, Terraform, state, git |
+| `scripts/azure-demo-up.ps1` | Targeted apply, ACR builds, full apply, bootstrap job, smoke verify |
+| `scripts/azure-demo-verify.ps1` | HTTPS, health, read-only, private database and evidence report |
+| `scripts/azure-demo-down.ps1` | Delete the demo resource group and optionally purge the vault |
+
+The live read-only browser suite is:
+
+```powershell
+cd tests/e2e
+$env:E2E_BASE_URL = "https://<web-fqdn>"
+npm run test:demo
+```
 
 Manual teardown, if the workflow is unavailable:
 

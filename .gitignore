@@ -20,6 +20,7 @@ appsettings.Local.json
 # Test and tool output
 TestResults/
 playwright-report/
+playwright-report-demo/
 test-results/
 .terraform/
 *.tfstate

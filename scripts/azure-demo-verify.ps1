@@ -1,0 +1,259 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$BaseUrl,
+    [string]$ResourceGroup = "rg-meter-watch-demo",
+    [string]$OutputPath
+)
+
+$ErrorActionPreference = "Stop"
+$BaseUrl = $BaseUrl.TrimEnd("/")
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$script:checks = @()
+
+function Add-Check {
+    param(
+        [string]$Name,
+        [bool]$Ok,
+        [string]$Detail
+    )
+
+    $script:checks += [pscustomobject]@{
+        Name   = $Name
+        Ok     = $Ok
+        Detail = $Detail
+    }
+}
+
+function Invoke-Request {
+    param(
+        [string]$Method,
+        [string]$Url,
+        $Body
+    )
+
+    try {
+        $params = @{
+            Method          = $Method
+            Uri             = $Url
+            UseBasicParsing = $true
+            TimeoutSec      = 30
+        }
+
+        if ($null -ne $Body) {
+            $params.Body = ($Body | ConvertTo-Json -Compress)
+            $params.ContentType = "application/json"
+        }
+
+        $response = Invoke-WebRequest @params
+        return [pscustomobject]@{
+            Status = [int]$response.StatusCode
+            Body   = $response.Content
+        }
+    }
+    catch {
+        $response = $_.Exception.Response
+        if ($null -ne $response) {
+            $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
+            return [pscustomobject]@{
+                Status = [int]$response.StatusCode
+                Body   = $reader.ReadToEnd()
+            }
+        }
+
+        return [pscustomobject]@{
+            Status = 0
+            Body   = $_.Exception.Message
+        }
+    }
+}
+
+Write-Host "Verifying $BaseUrl"
+Write-Host ""
+
+Add-Check "Public URL uses HTTPS" ($BaseUrl -like "https://*") $BaseUrl
+
+$root = Invoke-Request -Method GET -Url "$BaseUrl/"
+Add-Check "Web root returns 200" ($root.Status -eq 200) "HTTP $($root.Status)"
+Add-Check "Web root serves Meter Watch" ($root.Body -match "<title>Meter Watch</title>") "title present"
+
+$live = Invoke-Request -Method GET -Url "$BaseUrl/health/live"
+$liveStatus = "unparseable"
+try {
+    $liveJson = $live.Body | ConvertFrom-Json
+    $liveStatus = $liveJson.status
+}
+catch {
+}
+Add-Check "Liveness healthy" ($live.Status -eq 200 -and $liveStatus -eq "Healthy") "HTTP $($live.Status), status=$liveStatus"
+
+$ready = Invoke-Request -Method GET -Url "$BaseUrl/health/ready"
+$readyStatus = "unparseable"
+try {
+    $readyJson = $ready.Body | ConvertFrom-Json
+    $readyStatus = $readyJson.status
+}
+catch {
+}
+Add-Check "Readiness healthy" ($ready.Status -eq 200 -and $readyStatus -eq "Healthy") "HTTP $($ready.Status), status=$readyStatus"
+
+$config = Invoke-Request -Method GET -Url "$BaseUrl/api/config"
+$configJson = $null
+try {
+    $configJson = $config.Body | ConvertFrom-Json
+}
+catch {
+}
+Add-Check "Writes disabled" ($config.Status -eq 200 -and $configJson.writesEnabled -eq $false) "writesEnabled=$($configJson.writesEnabled)"
+
+$properties = Invoke-Request -Method GET -Url "$BaseUrl/api/properties"
+$propertyList = @()
+try {
+    $propertyList = @($properties.Body | ConvertFrom-Json)
+}
+catch {
+}
+Add-Check "Three properties" ($properties.Status -eq 200 -and $propertyList.Count -eq 3) "count=$($propertyList.Count)"
+
+$anomalies = Invoke-Request -Method GET -Url "$BaseUrl/api/anomalies"
+$anomalyList = @()
+try {
+    $anomalyList = @($anomalies.Body | ConvertFrom-Json)
+}
+catch {
+}
+$serials = ($anomalyList | ForEach-Object { $_.serialNumber }) -join ", "
+$anomaliesOk = ($anomalyList.Count -eq 2) -and ($serials -match "E-1001") -and ($serials -match "W-3002")
+Add-Check "Two seeded anomalies" ($anomalies.Status -eq 200 -and $anomaliesOk) "count=$($anomalyList.Count), serials=$serials"
+
+$meterId = $null
+if ($propertyList.Count -gt 0) {
+    $detail = Invoke-Request -Method GET -Url "$BaseUrl/api/properties/$($propertyList[0].id)"
+    try {
+        $detailJson = $detail.Body | ConvertFrom-Json
+        $meterId = $detailJson.meters[0].id
+    }
+    catch {
+    }
+}
+
+if ($meterId) {
+    $write = Invoke-Request -Method POST -Url "$BaseUrl/api/meters/$meterId/readings" -Body @{
+        readingDate = "2026-01-15"
+        value       = 10
+    }
+    Add-Check "Direct write returns 403" ($write.Status -eq 403) "HTTP $($write.Status)"
+}
+else {
+    Add-Check "Direct write returns 403" $false "no meter id resolved"
+}
+
+$webJson = az containerapp list -g $ResourceGroup --query "[?ends_with(name, '-web')].{name:name,external:properties.configuration.ingress.external}" -o json 2>$null
+$webApps = @()
+if ($LASTEXITCODE -eq 0 -and $webJson) {
+    $webApps = @($webJson | ConvertFrom-Json)
+}
+Add-Check "Web app is public" ($webApps.Count -eq 1 -and $webApps[0].external -eq $true) "count=$($webApps.Count)"
+
+$apiJson = az containerapp list -g $ResourceGroup --query "[?ends_with(name, '-api')].{name:name,external:properties.configuration.ingress.external}" -o json 2>$null
+$apiApps = @()
+if ($LASTEXITCODE -eq 0 -and $apiJson) {
+    $apiApps = @($apiJson | ConvertFrom-Json)
+}
+Add-Check "API ingress is internal" ($apiApps.Count -eq 1 -and $apiApps[0].external -eq $false) "count=$($apiApps.Count)"
+
+$pgJson = az postgres flexible-server list -g $ResourceGroup --query "[0].{name:name,public:network.publicNetworkAccess}" -o json 2>$null
+$pg = $null
+if ($LASTEXITCODE -eq 0 -and $pgJson) {
+    $pg = $pgJson | ConvertFrom-Json
+}
+Add-Check "PostgreSQL public access disabled" ($null -ne $pg -and $pg.public -eq "Disabled") "publicNetworkAccess=$($pg.public)"
+
+$peCount = az network private-endpoint list -g $ResourceGroup --query "length(@)" -o tsv 2>$null
+$peOk = $false
+if ($LASTEXITCODE -eq 0 -and $peCount) {
+    $peOk = [int]$peCount -ge 1
+}
+Add-Check "Private endpoint present" $peOk "count=$($peCount)"
+
+$acrJson = az acr list -g $ResourceGroup --query "[0].{name:name,admin:adminUserEnabled}" -o json 2>$null
+$acr = $null
+if ($LASTEXITCODE -eq 0 -and $acrJson) {
+    $acr = $acrJson | ConvertFrom-Json
+}
+Add-Check "ACR admin disabled" ($null -ne $acr -and $acr.admin -eq $false) "adminUserEnabled=$($acr.admin)"
+
+$kvJson = az keyvault list -g $ResourceGroup --query "[0].{name:name,rbac:properties.enableRbacAuthorization}" -o json 2>$null
+$kv = $null
+if ($LASTEXITCODE -eq 0 -and $kvJson) {
+    $kv = $kvJson | ConvertFrom-Json
+}
+Add-Check "Key Vault RBAC enabled" ($null -ne $kv -and $kv.rbac -eq $true) "enableRbacAuthorization=$($kv.rbac)"
+
+$resourceCount = az resource list -g $ResourceGroup --query "length(@)" -o tsv 2>$null
+$resourceOk = $false
+if ($LASTEXITCODE -eq 0 -and $resourceCount) {
+    $resourceOk = [int]$resourceCount -gt 0
+}
+Add-Check "Resource group populated" $resourceOk "count=$($resourceCount)"
+
+$passed = @($script:checks | Where-Object { $_.Ok }).Count
+$failed = @($script:checks | Where-Object { -not $_.Ok }).Count
+$timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+
+foreach ($check in $script:checks) {
+    $result = "FAIL"
+    if ($check.Ok) {
+        $result = "PASS"
+    }
+
+    $color = "Red"
+    if ($check.Ok) {
+        $color = "Green"
+    }
+
+    Write-Host ("[{0}] {1} - {2}" -f $result, $check.Name, $check.Detail) -ForegroundColor $color
+}
+
+if (-not $OutputPath) {
+    $OutputPath = Join-Path $repoRoot ("docs\evidence\phase-4\smoke-{0}.md" -f (Get-Date).ToString("yyyyMMdd-HHmmss"))
+}
+
+New-Item -ItemType Directory -Force -Path (Split-Path $OutputPath -Parent) | Out-Null
+
+$lines = @(
+    "# Phase 4 smoke evidence",
+    "",
+    "- Timestamp: $timestamp",
+    "- Base URL: $BaseUrl",
+    "- Resource group: $ResourceGroup",
+    "- Checks: $passed passed, $failed failed",
+    "",
+    "| Check | Result | Detail |",
+    "|---|---|---|"
+)
+
+foreach ($check in $script:checks) {
+    $result = "FAIL"
+    if ($check.Ok) {
+        $result = "PASS"
+    }
+
+    $detail = "$($check.Detail)" -replace "\|", "\|"
+    $lines += "| $($check.Name) | $result | $detail |"
+}
+
+$lines += ""
+$lines += "Cost and budget are reviewed in Cost Management; see the phase 4 evidence template."
+
+[System.IO.File]::WriteAllText(
+    $OutputPath,
+    ($lines -join "`r`n"),
+    (New-Object System.Text.UTF8Encoding($false)))
+
+Write-Host ""
+Write-Host "Evidence written to $OutputPath"
+
+if ($failed -gt 0) {
+    exit 1
+}
