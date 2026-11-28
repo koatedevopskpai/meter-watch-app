@@ -139,6 +139,9 @@ The API container applies the EF Core migration and seeds the demo portfolio on 
 PostgreSQL is published on host port **5434**, not 5432, to avoid clashing with a PostgreSQL
 instance already installed on the host. Inside the Compose network the API still uses `db:5432`.
 
+The `localdev` database password is a local-only credential for a container published on localhost.
+It is not a secret and is not used in Azure.
+
 ### Development loop
 
 ```bash
