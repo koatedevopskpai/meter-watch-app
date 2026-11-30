@@ -21,6 +21,8 @@
 param(
     [string]$SubscriptionId,
     [string]$GitHubRepo = "koatedevopskpai/meter-watch-app",
+    [string]$GitHubOwnerId,
+    [string]$GitHubRepoId,
     [string]$Location = "uksouth",
     [string]$StateResourceGroup = "rg-meter-watch-tfstate",
     [string]$StateStorageAccount,
@@ -37,9 +39,39 @@ if (-not $SubscriptionId) {
 az account set --subscription $SubscriptionId | Out-Null
 $TenantId = az account show --query tenantId -o tsv
 
+# GitHub presents an immutable OIDC subject that includes the owner and repository IDs.
+# Resolve them with gh when available; otherwise require explicit parameters.
+if (-not $GitHubOwnerId -or -not $GitHubRepoId) {
+    if (Get-Command gh -ErrorAction SilentlyContinue) {
+        $repoInfoJson = gh api "repos/$GitHubRepo" --jq "{ownerId: .owner.id, repoId: .id}" 2>$null
+        if ($LASTEXITCODE -eq 0 -and $repoInfoJson) {
+            $repoInfo = $repoInfoJson | ConvertFrom-Json
+            $GitHubOwnerId = "$($repoInfo.ownerId)"
+            $GitHubRepoId = "$($repoInfo.repoId)"
+        }
+    }
+}
+
+if (-not $GitHubOwnerId -or -not $GitHubRepoId) {
+    throw "GitHub owner and repository IDs are required for immutable OIDC subjects. Pass -GitHubOwnerId and -GitHubRepoId, or install and authenticate GitHub CLI."
+}
+
+$repoParts = $GitHubRepo -split '/', 2
+if ($repoParts.Count -ne 2) {
+    throw "GitHubRepo must be in owner/name form."
+}
+
+$subjectRepo = "repo:$($repoParts[0])@$GitHubOwnerId/$($repoParts[1])@$GitHubRepoId"
+
 if (-not $StateStorageAccount) {
-    $suffix = -join ((97..122) + (48..57) | Get-Random -Count 8 | ForEach-Object { [char]$_ })
-    $StateStorageAccount = "stmw$suffix"
+    $existingStateAccount = az storage account list --resource-group $StateResourceGroup --query "[0].name" -o tsv 2>$null
+    if ($LASTEXITCODE -eq 0 -and $existingStateAccount) {
+        $StateStorageAccount = $existingStateAccount.Trim()
+    }
+    else {
+        $suffix = -join ((97..122) + (48..57) | Get-Random -Count 8 | ForEach-Object { [char]$_ })
+        $StateStorageAccount = "stmw$suffix"
+    }
 }
 
 if ($StateStorageAccount.Length -lt 3 -or $StateStorageAccount.Length -gt 24) {
@@ -59,16 +91,27 @@ az group create `
     --output none
 
 Write-Host "==> Creating state storage account"
-az storage account create `
+$existingStorage = az storage account show `
     --name $StateStorageAccount `
     --resource-group $StateResourceGroup `
-    --location $Location `
-    --sku Standard_LRS `
-    --kind StorageV2 `
-    --min-tls-version TLS1_2 `
-    --https-only true `
-    --allow-blob-public-access false `
-    --output none
+    --query "name" -o tsv 2>$null
+
+if ($existingStorage) {
+    Write-Host "    $StateStorageAccount already exists"
+}
+else {
+    az storage account create `
+        --name $StateStorageAccount `
+        --resource-group $StateResourceGroup `
+        --location $Location `
+        --sku Standard_LRS `
+        --kind StorageV2 `
+        --min-tls-version TLS1_2 `
+        --https-only true `
+        --allow-blob-public-access false `
+        --tags project=meter-watch purpose=terraform-state `
+        --output none
+}
 
 $StorageId = az storage account show `
     --name $StateStorageAccount `
@@ -81,12 +124,23 @@ $StorageKey = az storage account keys list `
     --query "[0].value" -o tsv
 
 Write-Host "==> Ensuring state container"
-az storage container create `
+$containerExists = az storage container exists `
     --name $StateContainer `
     --account-name $StateStorageAccount `
     --account-key $StorageKey `
-    --auth-mode key `
-    --output none
+    --query "exists" -o tsv 2>$null
+
+if ($containerExists -ne "true") {
+    az storage container create `
+        --name $StateContainer `
+        --account-name $StateStorageAccount `
+        --account-key $StorageKey `
+        --auth-mode key `
+        --output none
+}
+else {
+    Write-Host "    $StateContainer already exists"
+}
 
 Write-Host "==> Creating Entra application"
 $AppId = az ad app list --display-name $AppDisplayName --query "[0].appId" -o tsv
@@ -101,12 +155,19 @@ if (-not $SpId) {
 
 Write-Host "==> Ensuring federated credentials"
 $subjects = @(
-    @{ Name = "github-main"; Subject = "repo:${GitHubRepo}:ref:refs/heads/main" },
-    @{ Name = "github-pr"; Subject = "repo:${GitHubRepo}:pull_request" },
-    @{ Name = "github-environment-demo"; Subject = "repo:${GitHubRepo}:environment:demo" }
+    @{ Name = "github-main-immutable"; Subject = "${subjectRepo}:ref:refs/heads/main" },
+    @{ Name = "github-pr-immutable"; Subject = "${subjectRepo}:pull_request" },
+    @{ Name = "github-environment-demo-immutable"; Subject = "${subjectRepo}:environment:demo" }
 )
 
 $existingCredentials = az ad app federated-credential list --id $AppId --query "[].name" -o tsv
+
+foreach ($legacyName in @("github-main", "github-pr", "github-environment-demo")) {
+    if ($existingCredentials -contains $legacyName) {
+        az ad app federated-credential delete --id $AppId --federated-credential-id $legacyName --output none
+        Write-Host "    removed legacy $legacyName"
+    }
+}
 
 foreach ($credential in $subjects) {
     if ($existingCredentials -contains $credential.Name) {

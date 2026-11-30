@@ -17,7 +17,7 @@ for a short, cost-capped public demo window.
 | 1 | Local application: schema, API, React console, Compose, tests | Complete |
 | 2 | End-to-end tests, accessibility and responsive checks | Complete |
 | 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Scaffolded, plan validated, not applied |
-| 4 | Public read-only demo, evidence capture, teardown | Scaffolded — [runbook](docs/plans/phase-4-demo-window.md), awaiting window |
+| 4 | Public read-only demo, evidence capture, teardown | Bootstrap complete, OIDC plan green — awaiting window |
 | 5 | MCP boundary: read tools, guarded write, audit | Planned — [design note](docs/plans/phase-5-mcp.md) |
 
 Phase 2 evidence, including the 375px capture and test results, is in
@@ -190,8 +190,9 @@ spike so the anomaly view is populated on first load.
 
 ## Deploy to Azure
 
-The Terraform is written and validated, but **nothing has been applied**. No Azure resource is
-running and no cost has started. The demo window opens only when phase 4 is authorised.
+The Terraform is written and validated, but **the demo itself has not been applied**. The state
+storage account and GitHub OIDC identity exist; no demo compute, database or registry is running and
+no demo cost has started.
 
 ### What gets created
 
@@ -216,6 +217,10 @@ rg-meter-watch-demo
 The public API runs with `Features:WritesEnabled=false`. The browser can read; it cannot write.
 
 ### One-time bootstrap
+
+Completed on 30 November 2026. The script created the state storage account, the Entra application,
+federated credentials for `main`, pull requests and the `demo` environment, and the role assignments.
+It is idempotent: reruns reuse the existing state account and container and remove legacy credentials.
 
 Prerequisites: an Azure subscription, `az login`, and permission to create an app registration and
 role assignments. The script creates the state storage account, the Entra application, federated
