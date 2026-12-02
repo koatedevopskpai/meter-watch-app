@@ -1,7 +1,8 @@
 # Blog outline: Making MCP reviewable
 
-Status: planned, follows the phase 5 rebuild
+Status: live; evidence captured
 Design: [Phase 5 plan](../../plans/phase-5-mcp.md) · [ADR 0003](../../adr/0003-mcp-boundary-and-explorer.md)
+Evidence: [phase 5](../../evidence/phase-5/README.md)
 
 ## Thesis
 
@@ -22,11 +23,13 @@ answer is a narrow, allowlisted gateway plus an in-browser MCP Explorer that is 
 6. **What the reviewer can verify** — run a tool, inspect the transcript, see a disabled write.
 7. **What this cost** — one sidecar, scale-to-zero, no model spend for the deterministic path.
 
-## Evidence to capture after the rebuild
+## Evidence captured
 
-- MCP Explorer screenshots at desktop and 375px.
-- A live `find_abnormal_use` call with the JSON-RPC transcript.
-- A disabled `record_reading` state in the public demo.
-- A local preview → confirm write and its audit event.
-- The same tool call from an external MCP client (Inspector or Claude Desktop).
-- `dotnet test` output for the API, MCP and gateway tests.
+- [Desktop Explorer](../../evidence/phase-5/mcp-desktop-1440.png) and [375px](../../evidence/phase-5/mcp-mobile-375.png).
+- A live `find_abnormal_use` call with the JSON-RPC transcript:
+  [mcp-live-call.json](../../evidence/phase-5/mcp-live-call.json).
+- A disabled `record_reading`/writes state in the public demo; phase 5B design is in the plan.
+- A local preview → confirm write is not part of this build; do not claim it until 5B ships.
+- The same tool surface is available over stdio for Inspector/Claude Desktop; the live demo uses the
+  internal gateway.
+- `dotnet test` for the gateway, tool and chat contracts; Playwright covers the Explorer.
