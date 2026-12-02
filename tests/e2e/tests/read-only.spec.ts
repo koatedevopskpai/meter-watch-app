@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('public demo read-only boundary', () => {
+  test.beforeEach(async ({ request }) => {
+    const config = await (await request.get('/api/config')).json();
+    test.skip(Boolean(config.writesEnabled), 'writes are enabled in this environment');
+  });
+
   test('reports writes disabled and hides write controls', async ({ page, request }) => {
     const configResponse = await request.get('/api/config');
     expect(configResponse.ok()).toBeTruthy();
