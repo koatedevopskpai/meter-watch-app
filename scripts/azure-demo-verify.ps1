@@ -169,12 +169,12 @@ if ($LASTEXITCODE -eq 0 -and $pgJson) {
 }
 Add-Check "PostgreSQL public access disabled" ($null -ne $pg -and $pg.public -eq "Disabled") "publicNetworkAccess=$($pg.public)"
 
-$peCount = az network private-endpoint list -g $ResourceGroup --query "length(@)" -o tsv 2>$null
-$peOk = $false
-if ($LASTEXITCODE -eq 0 -and $peCount) {
-    $peOk = [int]$peCount -ge 1
+$peJson = az network private-endpoint list -g $ResourceGroup -o json 2>$null
+$peCount = 0
+if ($LASTEXITCODE -eq 0 -and $peJson) {
+    $peCount = @($peJson | ConvertFrom-Json).Count
 }
-Add-Check "Private endpoint present" $peOk "count=$($peCount)"
+Add-Check "Private endpoint present" ($peCount -ge 1) "count=$peCount"
 
 $acrJson = az acr list -g $ResourceGroup --query "[0].{name:name,admin:adminUserEnabled}" -o json 2>$null
 $acr = $null
@@ -190,12 +190,12 @@ if ($LASTEXITCODE -eq 0 -and $kvJson) {
 }
 Add-Check "Key Vault RBAC enabled" ($null -ne $kv -and $kv.rbac -eq $true) "enableRbacAuthorization=$($kv.rbac)"
 
-$resourceCount = az resource list -g $ResourceGroup --query "length(@)" -o tsv 2>$null
-$resourceOk = $false
-if ($LASTEXITCODE -eq 0 -and $resourceCount) {
-    $resourceOk = [int]$resourceCount -gt 0
+$resourceJson = az resource list -g $ResourceGroup -o json 2>$null
+$resourceCount = 0
+if ($LASTEXITCODE -eq 0 -and $resourceJson) {
+    $resourceCount = @($resourceJson | ConvertFrom-Json).Count
 }
-Add-Check "Resource group populated" $resourceOk "count=$($resourceCount)"
+Add-Check "Resource group populated" ($resourceCount -gt 0) "count=$resourceCount"
 
 $passed = @($script:checks | Where-Object { $_.Ok }).Count
 $failed = @($script:checks | Where-Object { -not $_.Ok }).Count
