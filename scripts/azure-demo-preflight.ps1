@@ -79,6 +79,7 @@ else {
 
 $providers = @(
     "Microsoft.App",
+    "Microsoft.Automation",
     "Microsoft.DBforPostgreSQL",
     "Microsoft.ContainerRegistry",
     "Microsoft.KeyVault",
@@ -123,24 +124,43 @@ else {
     Write-Warn "terraform.tfvars missing; defaults will be used and budget alerts will be skipped"
 }
 
-Push-Location $TerraformDir
+# Validate in a throwaway copy so the real directory keeps its backend initialization.
+$validateDir = Join-Path ([System.IO.Path]::GetTempPath()) ("mw-preflight-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $validateDir | Out-Null
 try {
-    terraform init -backend=false -input=false 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Fail "terraform init failed"
+    Get-ChildItem -Path $TerraformDir -File -Filter *.tf | Copy-Item -Destination $validateDir
+    $lockFile = Join-Path $TerraformDir ".terraform.lock.hcl"
+    if (Test-Path $lockFile) {
+        Copy-Item $lockFile -Destination $validateDir
     }
-    else {
-        $validateOutput = terraform validate -no-color 2>&1
-        if ($LASTEXITCODE -eq 0) {
-            Write-Pass "terraform validate passed"
+
+    $runbookDir = Join-Path $TerraformDir "runbooks"
+    if (Test-Path $runbookDir) {
+        Copy-Item $runbookDir -Destination $validateDir -Recurse
+    }
+
+    Push-Location $validateDir
+    try {
+        terraform init -backend=false -input=false 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Fail "terraform init failed"
         }
         else {
-            Write-Fail "terraform validate failed: $validateOutput"
+            $validateOutput = terraform validate -no-color 2>&1
+            if ($LASTEXITCODE -eq 0) {
+                Write-Pass "terraform validate passed"
+            }
+            else {
+                Write-Fail "terraform validate failed: $validateOutput"
+            }
         }
+    }
+    finally {
+        Pop-Location
     }
 }
 finally {
-    Pop-Location
+    Remove-Item $validateDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 $gitStatus = git -C $repoRoot status --porcelain 2>$null

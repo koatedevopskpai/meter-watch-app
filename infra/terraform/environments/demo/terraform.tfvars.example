@@ -8,3 +8,7 @@ image_tag = "latest"
 # Leave empty to skip the budget resource.
 budget_contact_email = "you@example.com"
 budget_amount        = 20
+
+# The demo resource group is deleted this many hours after the first full apply.
+teardown_hours            = 48
+state_resource_group_name = "rg-meter-watch-tfstate"

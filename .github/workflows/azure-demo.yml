@@ -159,8 +159,10 @@ jobs:
           echo "Timed out waiting for the bootstrap job." >&2
           exit 1
 
-      - name: Demo URL
-        run: terraform output -raw web_url
+      - name: Demo URL and teardown
+        run: |
+          echo "Demo URL: $(terraform output -raw web_url)"
+          echo "Teardown at: $(terraform output -raw teardown_at)"
 
   destroy:
     if: inputs.action == 'destroy'

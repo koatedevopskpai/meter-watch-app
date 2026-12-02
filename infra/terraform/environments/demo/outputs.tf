@@ -43,3 +43,20 @@ output "api_image" {
 output "web_image" {
   value = local.web_image
 }
+
+output "teardown_at" {
+  description = "UTC timestamp at which the demo resource group is scheduled for deletion."
+  value       = time_offset.teardown.rfc3339
+}
+
+output "teardown_automation_account" {
+  value = azurerm_automation_account.teardown.name
+}
+
+output "teardown_runbook" {
+  value = azurerm_automation_runbook.teardown.name
+}
+
+output "teardown_schedule" {
+  value = azurerm_automation_schedule.teardown.name
+}

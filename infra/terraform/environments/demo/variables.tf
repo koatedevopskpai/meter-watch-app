@@ -87,3 +87,20 @@ variable "budget_contact_email" {
   type        = string
   default     = ""
 }
+
+variable "teardown_hours" {
+  description = "Hours after deployment before the demo resource group is deleted."
+  type        = number
+  default     = 48
+
+  validation {
+    condition     = var.teardown_hours >= 1 && var.teardown_hours <= 168
+    error_message = "teardown_hours must be between 1 and 168."
+  }
+}
+
+variable "state_resource_group_name" {
+  description = "Resource group that holds Terraform state and the teardown Automation account."
+  type        = string
+  default     = "rg-meter-watch-tfstate"
+}

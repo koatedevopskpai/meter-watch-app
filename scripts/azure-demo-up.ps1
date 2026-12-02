@@ -118,8 +118,11 @@ try {
         throw "Smoke verification failed"
     }
 
+    $teardownAt = (terraform output -raw teardown_at).Trim()
+
     Write-Host ""
     Write-Host "Demo ready: $webUrl" -ForegroundColor Green
+    Write-Host "Scheduled teardown: $teardownAt (UTC)" -ForegroundColor Yellow
 }
 finally {
     Pop-Location
