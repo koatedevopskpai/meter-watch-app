@@ -8,8 +8,8 @@ This is the portfolio application: React and TypeScript on the front, ASP.NET Co
 the back, PostgreSQL 16 underneath. The Azure deployment is built separately in Terraform and runs
 for a short, cost-capped public demo window.
 
-**Live demo:** <https://ca-mw-demo-dzuqdq-web.kindmoss-beeff85f.uksouth.azurecontainerapps.io> —
-read-only, scheduled for deletion on 2026-12-04 at 18:30 UTC.
+**Live demo:** <https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io> —
+read-only, scheduled for deletion on 2026-12-04 at 20:23 UTC.
 
 ![Meter Watch console](docs/evidence/2026-11-27-phase2/desktop-console.png)
 
@@ -20,8 +20,8 @@ read-only, scheduled for deletion on 2026-12-04 at 18:30 UTC.
 | 1 | Local application: schema, API, React console, Compose, tests | Complete |
 | 2 | End-to-end tests, accessibility and responsive checks | Complete |
 | 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Applied 2026-12-02 — 15 resources in `rg-meter-watch-demo` |
-| 4 | Public read-only demo, evidence capture, teardown | Live 2026-12-02 to 2026-12-04 — [evidence](docs/evidence/phase-4/README.md), 16/16 smoke checks |
-| 5 | MCP boundary: read tools, guarded write, audit, in-browser MCP Explorer | Planned - [design note](docs/plans/phase-5-mcp.md) |
+| 4 | Public read-only demo, evidence capture, teardown | Complete — 48-hour window, [evidence](docs/evidence/phase-4/README.md), scheduled teardown validated |
+| 5 | MCP boundary: read tools, in-browser MCP Explorer, private chat | Live — [evidence](docs/evidence/phase-5/README.md); guarded writes are 5B |
 
 Phase 2 evidence, including the 375px capture and test results, is in
 [docs/evidence/2026-11-27-phase2](docs/evidence/2026-11-27-phase2/README.md). Phase 3 records the

@@ -1,6 +1,7 @@
 # Phase 5 plan: Meter Watch MCP boundary
 
-- Status: 5A read tools, MCP Explorer and private chat built; guarded writes/audit remain 5B
+- Status: 5A live — read tools, MCP Explorer and private chat; guarded writes/audit remain 5B
+- Evidence: [phase 5](../evidence/phase-5/README.md)
 - Depends on: phase 4 (Azure demo and teardown) being complete
 - Owner: Koate
 - Design principle: narrow, typed, safe actions over unrestricted data access
