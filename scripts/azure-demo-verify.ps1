@@ -109,7 +109,8 @@ Add-Check "Writes disabled" ($config.Status -eq 200 -and $configJson.writesEnabl
 $properties = Invoke-Request -Method GET -Url "$BaseUrl/api/properties"
 $propertyList = @()
 try {
-    $propertyList = @($properties.Body | ConvertFrom-Json)
+    $parsedProperties = $properties.Body | ConvertFrom-Json
+    $propertyList = @($parsedProperties)
 }
 catch {
 }
@@ -118,7 +119,8 @@ Add-Check "Three properties" ($properties.Status -eq 200 -and $propertyList.Coun
 $anomalies = Invoke-Request -Method GET -Url "$BaseUrl/api/anomalies"
 $anomalyList = @()
 try {
-    $anomalyList = @($anomalies.Body | ConvertFrom-Json)
+    $parsedAnomalies = $anomalies.Body | ConvertFrom-Json
+    $anomalyList = @($parsedAnomalies)
 }
 catch {
 }
@@ -151,14 +153,16 @@ else {
 $webJson = az containerapp list -g $ResourceGroup --query "[?ends_with(name, '-web')].{name:name,external:properties.configuration.ingress.external}" -o json 2>$null
 $webApps = @()
 if ($LASTEXITCODE -eq 0 -and $webJson) {
-    $webApps = @($webJson | ConvertFrom-Json)
+    $parsedWebApps = $webJson | ConvertFrom-Json
+    $webApps = @($parsedWebApps)
 }
 Add-Check "Web app is public" ($webApps.Count -eq 1 -and $webApps[0].external -eq $true) "count=$($webApps.Count)"
 
 $apiJson = az containerapp list -g $ResourceGroup --query "[?ends_with(name, '-api')].{name:name,external:properties.configuration.ingress.external}" -o json 2>$null
 $apiApps = @()
 if ($LASTEXITCODE -eq 0 -and $apiJson) {
-    $apiApps = @($apiJson | ConvertFrom-Json)
+    $parsedApiApps = $apiJson | ConvertFrom-Json
+    $apiApps = @($parsedApiApps)
 }
 Add-Check "API ingress is internal" ($apiApps.Count -eq 1 -and $apiApps[0].external -eq $false) "count=$($apiApps.Count)"
 
@@ -172,7 +176,8 @@ Add-Check "PostgreSQL public access disabled" ($null -ne $pg -and $pg.public -eq
 $peJson = az network private-endpoint list -g $ResourceGroup -o json 2>$null
 $peCount = 0
 if ($LASTEXITCODE -eq 0 -and $peJson) {
-    $peCount = @($peJson | ConvertFrom-Json).Count
+    $parsedEndpoints = $peJson | ConvertFrom-Json
+    $peCount = @($parsedEndpoints).Count
 }
 Add-Check "Private endpoint present" ($peCount -ge 1) "count=$peCount"
 
@@ -193,7 +198,8 @@ Add-Check "Key Vault RBAC enabled" ($null -ne $kv -and $kv.rbac -eq $true) "enab
 $resourceJson = az resource list -g $ResourceGroup -o json 2>$null
 $resourceCount = 0
 if ($LASTEXITCODE -eq 0 -and $resourceJson) {
-    $resourceCount = @($resourceJson | ConvertFrom-Json).Count
+    $parsedResources = $resourceJson | ConvertFrom-Json
+    $resourceCount = @($parsedResources).Count
 }
 Add-Check "Resource group populated" ($resourceCount -gt 0) "count=$resourceCount"
 
