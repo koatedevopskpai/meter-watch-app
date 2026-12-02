@@ -9,6 +9,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MeterWatch.Api", "api\Meter
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MeterWatch.Api.Tests", "api\MeterWatch.Api.Tests\MeterWatch.Api.Tests.csproj", "{DD5A35CC-B54A-484B-80F9-6874BBE12496}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "mcp", "mcp", "{DB3BAC1D-A932-4C98-8014-3974C8E4A49E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MeterWatch.Mcp", "mcp\MeterWatch.Mcp\MeterWatch.Mcp.csproj", "{0A552030-0373-49DB-8A29-F01D61DD982B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -26,9 +30,14 @@ Global
 		{DD5A35CC-B54A-484B-80F9-6874BBE12496}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DD5A35CC-B54A-484B-80F9-6874BBE12496}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DD5A35CC-B54A-484B-80F9-6874BBE12496}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0A552030-0373-49DB-8A29-F01D61DD982B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0A552030-0373-49DB-8A29-F01D61DD982B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0A552030-0373-49DB-8A29-F01D61DD982B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0A552030-0373-49DB-8A29-F01D61DD982B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{BB417235-6273-4DE6-8AB5-59C6D9B8DFFE} = {809869B8-D5CB-4F80-937D-01BC0DA82CD7}
 		{DD5A35CC-B54A-484B-80F9-6874BBE12496} = {809869B8-D5CB-4F80-937D-01BC0DA82CD7}
+		{0A552030-0373-49DB-8A29-F01D61DD982B} = {DB3BAC1D-A932-4C98-8014-3974C8E4A49E}
 	EndGlobalSection
 EndGlobal
