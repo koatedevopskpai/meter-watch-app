@@ -57,18 +57,20 @@ az network private-endpoint list -g rg-meter-watch-demo --query "length(@)"
 | Item | Estimate | Actual |
 |---|---|---|
 | Container Apps | $1–2 | |
-| PostgreSQL B1ms + storage | $3 | |
-| Private endpoint + DNS | $1.30 | |
-| ACR Basic | $1–5 | |
+| PostgreSQL B1ms + storage (48 h) | ~$1.20 | |
+| Private endpoint + DNS (48 h) | ~$0.60 | |
+| ACR Basic (prorated) | ~$0.35 | |
 | Key Vault, logs, App Insights | $0.50–1 | |
-| **Total** | **$8–12** | |
+| **Total** | **~$4–6** | |
 
 ## Teardown
 
 | Check | Result |
 |---|---|
+| Scheduled teardown timestamp | |
 | Resource group deleted | |
 | No demo resources remain | |
+| Automation account and schedule removed | |
 | Key Vault purged or intentionally retained | |
 | State storage retained | |
 | Final cost recorded | |

@@ -2,7 +2,7 @@
 
 - Status: Scaffolded, awaiting the demo window
 - Depends on: phase 3 Terraform validated, repository pushed
-- Target: 2–5 days live, roughly $8–12 total
+- Target: 48 hours live, roughly $4-8 total
 - Hard rule: the public API stays read-only
 
 ## 1. Before the window
@@ -111,7 +111,7 @@ Use `docs/evidence/phase-4/README.md` as the template.
 
 ## 5. Operate
 
-Daily, for the life of the demo:
+Once during the 48-hour window (and any time the URL is shared), run:
 
 ```powershell
 ./scripts/azure-demo-verify.ps1 -BaseUrl https://<web-fqdn>
@@ -128,6 +128,52 @@ Also check:
 Do not change thresholds, add write access or enable public PostgreSQL access during the window.
 
 ## 6. Teardown
+
+### Automatic, Terraform-managed
+
+The demo Terraform provisions a one-time teardown in the persistent state resource group:
+
+- Azure Automation account `aa-mw-demo-*`
+- PowerShell runbook `teardown-demo`
+- One-time schedule at deploy + `teardown_hours` (default 48)
+- System-assigned identity with `Contributor` on the demo resource group only
+
+After deployment, read the timestamp:
+
+```powershell
+terraform -chdir=infra/terraform/environments/demo output -raw teardown_at
+```
+
+At that time the runbook deletes `rg-meter-watch-demo`, waits for the deletion to finish and stops.
+The Automation account and state storage remain in `rg-meter-watch-tfstate`; both are free or
+pennies. If you tear down early, the scheduled run will find the resource group absent and exit.
+
+The runbook authenticates with the account's system-assigned identity and calls Azure Resource
+Manager directly, so it does not depend on installed Az modules. Its identity has `Contributor` on
+the demo resource group only.
+
+Before trusting the timer, run the runbook once against a throwaway resource group:
+
+```powershell
+az group create --name rg-mw-teardown-test --location uksouth
+$account = terraform -chdir=infra/terraform/environments/demo output -raw teardown_automation_account
+Start-AzAutomationRunbook `
+  -AutomationAccountName $account `
+  -ResourceGroupName rg-meter-watch-tfstate `
+  -Name teardown-demo `
+  -Parameters @{ SubscriptionId = (az account show --query id -o tsv); ResourceGroupName = "rg-mw-teardown-test" }
+Get-AzAutomationJobOutput -AutomationAccountName $account -ResourceGroupName rg-meter-watch-tfstate -Id <job-id> -Stream Output
+```
+
+`Start-AzAutomationRunbook` needs the `Az.Automation` module. The job should log the delete request
+and the confirmation that the resource group is gone. The test group disappears; the demo is
+untouched.
+
+The automatic teardown deletes the resource group but not the Terraform state. After it fires, run
+the `destroy` workflow (or `./scripts/azure-demo-down.ps1`) once to clear the state and remove the
+Automation account. Both are safe when the resource group is already gone.
+
+### Manual fallback
 
 Preferred:
 
@@ -169,6 +215,8 @@ Go only when:
 - Preflight has no failures.
 - The state backend exists and is reachable.
 - The window and teardown owner are recorded.
+- `teardown_hours` is 48 and the one-time schedule will be created by Terraform.
+- The runbook has been tested against a throwaway resource group.
 - The budget alert is configured.
 - The read-only switch is `false` in `terraform.tfvars` or defaults.
 - You are ready to tear down on the agreed date.

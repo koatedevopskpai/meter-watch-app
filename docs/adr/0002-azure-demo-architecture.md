@@ -5,7 +5,7 @@
 
 ## Context
 
-The portfolio needs a public demo that stays live for two to five days and costs roughly ten
+The portfolio needs a public demo that stays live for 48 hours and costs under ten
 dollars. It must show a real database, a real deployment and production-shaped controls without
 turning into a permanently operated service. The reviewer needs no credentials, and anonymous
 visitors must not be able to write to the database.
@@ -31,6 +31,9 @@ One resource group, deleted at teardown, containing:
 - Scale-to-zero for both apps, maximum two API replicas.
 - Terraform `azurerm` 5.x with remote state in a separate storage account, and GitHub Actions OIDC
   for plan, deploy and destroy.
+- An Azure Automation account in the state resource group holds a one-time schedule that deletes the
+  demo resource group 48 hours after the deploy. Its system-assigned identity has `Contributor` on
+  the demo resource group only.
 
 The public API keeps `Features:WritesEnabled=false`. The write path stays local and in E2E tests.
 
@@ -40,15 +43,16 @@ Positive:
 
 - The database has no public endpoint; only the Container Apps environment can reach it.
 - No stored cloud credentials: GitHub exchanges an OIDC token for a short-lived Azure token.
-- Scale-to-zero and B1ms keep the five-day cost near ten dollars.
+- Scale-to-zero, B1ms and the 48-hour window keep the demo cost near five dollars.
 - The bootstrap job makes database creation and migrations repeatable without opening the server to
   the internet.
 - The whole demo is one resource group, so teardown is one delete.
+- The 48-hour schedule caps the spend even if nobody is available to tear down manually.
 
 Negative:
 
 - ACR and Key Vault still have public endpoints. Locking them down needs private endpoints and
-  additional fixed cost, which is not justified for a five-day demo.
+  additional fixed cost, which is not justified for a two-day demo.
 - The subscription-scoped `User Access Administrator` role in the bootstrap script is broad. A
   dedicated demo subscription is strongly preferred.
 - Terraform state contains the generated PostgreSQL password. The state account is private, TLS 1.2

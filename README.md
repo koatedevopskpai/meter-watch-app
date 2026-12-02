@@ -251,8 +251,16 @@ Run the **azure-demo** workflow manually:
 
 - `plan` — Terraform plan only.
 - `deploy` — targeted apply for the resource group and ACR, `az acr build` for both images tagged
-  with the commit SHA, full apply, then the bootstrap job. It prints the public URL.
+  with the commit SHA, full apply, then the bootstrap job. It prints the public URL and the
+  scheduled teardown time.
 - `destroy` — `terraform destroy` for the whole demo.
+
+The deploy also creates an Azure Automation one-time schedule that deletes the demo resource group
+48 hours after the apply. The timestamp is a Terraform output:
+
+```powershell
+terraform -chdir=infra/terraform/environments/demo output -raw teardown_at
+```
 
 The two-pass deploy exists because images cannot be pushed before the registry exists. The workflow
 never stores a cloud credential: GitHub exchanges an OIDC token for a short-lived Azure token.
@@ -265,7 +273,7 @@ The local equivalents are:
 | `scripts/azure-demo-preflight.ps1` | Read-only checks: login, roles, providers, Terraform, state, git |
 | `scripts/azure-demo-up.ps1` | Targeted apply, ACR builds, full apply, bootstrap job, smoke verify |
 | `scripts/azure-demo-verify.ps1` | HTTPS, health, read-only, private database and evidence report |
-| `scripts/azure-demo-down.ps1` | Delete the demo resource group and optionally purge the vault |
+| `scripts/azure-demo-down.ps1` | Delete the demo resource group, the teardown account, and optionally purge the vault |
 
 The live read-only browser suite is:
 
@@ -281,21 +289,23 @@ Manual teardown, if the workflow is unavailable:
 ./scripts/azure-demo-down.ps1 -KeyVaultName kv-mw-demo-xxxxxx
 ```
 
-The Terraform state storage account is separate and intentionally survives teardown.
+The Terraform state storage account is separate and intentionally survives teardown. The scheduled
+teardown account lives in the state resource group and is removed by the script or by
+`terraform destroy`.
 
-### Five-day cost
+### Two-day cost
 
 | Item | Estimate |
 |---|---|
 | Container Apps, scale-to-zero | $1–2 |
-| PostgreSQL B1ms + 32 GB | $3 |
-| Private endpoint + private DNS | $1.30 |
-| ACR Basic | $1–5 depending on billing granularity |
+| PostgreSQL B1ms + 32 GB, 48 hours | ~$1.20 |
+| Private endpoint + private DNS, 48 hours | ~$0.60 |
+| ACR Basic, prorated | ~$0.35 |
 | Key Vault, Log Analytics, App Insights | $0.50–1 |
-| **Total** | **~$8–12** |
+| **Total** | **~$4–6** |
 
 Up to roughly $17 if ACR bills a full month or a NAT gateway is added. The budget resource defaults
-to $20 with alerts at 80% and 100%.
+to $20 with alerts at 80% and 100%. The 48-hour teardown caps the recurring daily cost.
 
 ### Deliberate limits
 
