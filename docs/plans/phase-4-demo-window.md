@@ -153,22 +153,35 @@ The runbook authenticates with the account's system-assigned identity and calls 
 Manager directly, so it does not depend on installed Az modules. Its identity has `Contributor` on
 the demo resource group only.
 
-Before trusting the timer, run the runbook once against a throwaway resource group:
+Before trusting the timer, run the runbook once against a throwaway resource group. The production
+identity is scoped to the demo resource group, so grant it the same role on the test group:
 
 ```powershell
-az group create --name rg-mw-teardown-test --location uksouth
 $account = terraform -chdir=infra/terraform/environments/demo output -raw teardown_automation_account
-Start-AzAutomationRunbook `
-  -AutomationAccountName $account `
-  -ResourceGroupName rg-meter-watch-tfstate `
-  -Name teardown-demo `
-  -Parameters @{ SubscriptionId = (az account show --query id -o tsv); ResourceGroupName = "rg-mw-teardown-test" }
-Get-AzAutomationJobOutput -AutomationAccountName $account -ResourceGroupName rg-meter-watch-tfstate -Id <job-id> -Stream Output
+$principalId = az automation account show --automation-account-name $account `
+  --resource-group rg-meter-watch-tfstate --query identity.principalId -o tsv
+
+az group create --name rg-mw-teardown-test --location uksouth
+$scope = az group show --name rg-mw-teardown-test --query id -o tsv
+az role assignment create --assignee-object-id $principalId `
+  --assignee-principal-type ServicePrincipal --role Contributor --scope $scope
+
+$sub = az account show --query id -o tsv
+az automation runbook start --automation-account-name $account `
+  --resource-group rg-meter-watch-tfstate --name teardown-demo `
+  --parameters subscriptionid=$sub resourcegroupname=rg-mw-teardown-test
+
+az automation job list --automation-account-name $account `
+  --resource-group rg-meter-watch-tfstate -o table
 ```
 
-`Start-AzAutomationRunbook` needs the `Az.Automation` module. The job should log the delete request
-and the confirmation that the resource group is gone. The test group disappears; the demo is
-untouched.
+The job should end `Completed`, log the delete request, and then report that the group is no longer
+visible (HTTP 403) because deleting the group also removes the identity's scoped role. The test
+group disappears; the demo is untouched. The `az automation` commands come from the experimental
+CLI extension.
+
+If your user cannot read Terraform state, take the account name from the deploy workflow log instead
+of the `terraform output` command.
 
 The automatic teardown deletes the resource group but not the Terraform state. After it fires, run
 the `destroy` workflow (or `./scripts/azure-demo-down.ps1`) once to clear the state and remove the
