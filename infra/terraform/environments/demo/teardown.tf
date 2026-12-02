@@ -69,8 +69,8 @@ resource "azurerm_automation_job_schedule" "teardown" {
   schedule_name           = azurerm_automation_schedule.teardown.name
 
   parameters = {
-    SubscriptionId    = data.azurerm_client_config.current.subscription_id
-    ResourceGroupName = azurerm_resource_group.demo.name
+    subscriptionid    = data.azurerm_client_config.current.subscription_id
+    resourcegroupname = azurerm_resource_group.demo.name
   }
 
   depends_on = [azurerm_role_assignment.teardown]
