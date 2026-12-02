@@ -7,6 +7,11 @@ resource "azurerm_container_app_environment" "main" {
   infrastructure_subnet_id   = azurerm_subnet.container_apps.id
   tags                       = local.tags
 
+  # Azure returns the implicit Consumption profile even when it is not configured.
+  lifecycle {
+    ignore_changes = [workload_profile]
+  }
+
   depends_on = [azurerm_subnet.container_apps]
 }
 
