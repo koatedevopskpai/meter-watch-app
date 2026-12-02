@@ -150,6 +150,47 @@ else {
     Add-Check "Direct write returns 403" $false "no meter id resolved"
 }
 
+$mcpTools = Invoke-Request -Method GET -Url "$BaseUrl/api/mcp/tools"
+$mcpToolCount = 0
+$mcpChatEnabled = $null
+try {
+    $mcpToolsJson = $mcpTools.Body | ConvertFrom-Json
+    $mcpToolCount = @($mcpToolsJson.tools).Count
+    $mcpChatEnabled = $mcpToolsJson.chatEnabled
+}
+catch {
+}
+Add-Check "MCP catalogue available" ($mcpTools.Status -eq 200 -and $mcpToolCount -ge 5) "tools=$mcpToolCount"
+Add-Check "MCP chat disabled in public demo" ($mcpTools.Status -eq 200 -and $mcpChatEnabled -eq $false) "chatEnabled=$mcpChatEnabled"
+
+$mcpCall = Invoke-Request -Method POST -Url "$BaseUrl/api/mcp/tools/find_abnormal_use/invoke" -Body @{
+    arguments = @{}
+}
+$mcpAnomalyCount = 0
+$mcpTranscriptLeaks = $true
+try {
+    $mcpCallJson = $mcpCall.Body | ConvertFrom-Json
+    $mcpAnomalyCount = @($mcpCallJson.result.structuredContent.items).Count
+    $transcriptText = $mcpCallJson.transcript | ConvertTo-Json -Depth 12 -Compress
+    $mcpTranscriptLeaks = $transcriptText -match "localhost:8081|\.internal\."
+}
+catch {
+}
+Add-Check "MCP read tool returns anomalies" ($mcpCall.Status -eq 200 -and $mcpAnomalyCount -eq 2) "count=$mcpAnomalyCount"
+Add-Check "MCP transcript hides upstream endpoints" (-not $mcpTranscriptLeaks) "no internal endpoint"
+
+$apiAppName = (az containerapp list -g $ResourceGroup --query "[?ends_with(name, '-api')].name | [0]" -o tsv 2>$null)
+$mcpContainerCount = 0
+if ($apiAppName) {
+    $containerJson = az containerapp show -n $apiAppName.Trim() -g $ResourceGroup --query "properties.template.containers[].name" -o json 2>$null
+    if ($LASTEXITCODE -eq 0 -and $containerJson) {
+        $containers = $containerJson | ConvertFrom-Json
+        $mcpContainerCount = @($containers | Where-Object { $_ -eq "mcp" }).Count
+    }
+}
+Add-Check "MCP sidecar present" ($mcpContainerCount -eq 1) "mcp containers=$mcpContainerCount"
+
+
 $webJson = az containerapp list -g $ResourceGroup --query "[?ends_with(name, '-web')].{name:name,external:properties.configuration.ingress.external}" -o json 2>$null
 $webApps = @()
 if ($LASTEXITCODE -eq 0 -and $webJson) {
@@ -222,13 +263,13 @@ foreach ($check in $script:checks) {
 }
 
 if (-not $OutputPath) {
-    $OutputPath = Join-Path $repoRoot ("docs\evidence\phase-4\smoke-{0}.md" -f (Get-Date).ToString("yyyyMMdd-HHmmss"))
+    $OutputPath = Join-Path $repoRoot ("docs\evidence\phase-5\smoke-{0}.md" -f (Get-Date).ToString("yyyyMMdd-HHmmss"))
 }
 
 New-Item -ItemType Directory -Force -Path (Split-Path $OutputPath -Parent) | Out-Null
 
 $lines = @(
-    "# Phase 4 smoke evidence",
+    "# Phase 5 smoke evidence",
     "",
     "- Timestamp: $timestamp",
     "- Base URL: $BaseUrl",

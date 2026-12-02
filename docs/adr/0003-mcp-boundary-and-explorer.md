@@ -1,6 +1,6 @@
 # ADR 0003: MCP boundary and reviewer-facing Explorer
 
-- Status: Proposed
+- Status: Accepted, implemented for phase 5A
 - Date: 2026-12-02
 
 ## Context
