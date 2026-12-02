@@ -20,7 +20,10 @@ test.describe('accessibility', () => {
     ).toEqual([]);
   });
 
-  test('write form has no serious or critical violations', async ({ page }) => {
+  test('write form has no serious or critical violations', async ({ page, request }) => {
+    const config = await (await request.get('/api/config')).json();
+    test.skip(!config.writesEnabled, 'writes are disabled in the public demo');
+
     await page.goto('/');
 
     const card = page.locator('.meter-card').filter({ hasText: 'E-1003' });

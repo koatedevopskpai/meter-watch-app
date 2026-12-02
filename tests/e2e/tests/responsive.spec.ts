@@ -27,7 +27,10 @@ test.describe('responsive layout', () => {
     });
   });
 
-  test('keeps the write form usable at 375px', async ({ page }, testInfo) => {
+  test('keeps the write form usable at 375px', async ({ page, request }, testInfo) => {
+    const config = await (await request.get('/api/config')).json();
+    test.skip(!config.writesEnabled, 'writes are disabled in the public demo');
+
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
 

@@ -91,7 +91,8 @@ npm run test:demo
 ```
 
 This runs the console, responsive, accessibility and read-only specs on desktop and at 375px. It
-does not start Compose and does not write to the database.
+does not start Compose and does not write to the database. The two write-form checks skip
+themselves when `/api/config` reports writes disabled, so the live run is 16 passed and 4 skipped.
 
 ## 4. Capture evidence
 
