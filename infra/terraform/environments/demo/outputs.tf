@@ -1,11 +1,11 @@
 output "web_url" {
   description = "Public HTTPS URL of the demo."
-  value       = "https://${azurerm_container_app.web.latest_revision_fqdn}"
+  value       = "https://${azurerm_container_app.web.ingress[0].fqdn}"
 }
 
 output "api_internal_fqdn" {
   description = "Internal FQDN of the API container app."
-  value       = azurerm_container_app.api.latest_revision_fqdn
+  value       = azurerm_container_app.api.ingress[0].fqdn
 }
 
 output "resource_group_name" {
