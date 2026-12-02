@@ -15,6 +15,7 @@ export default defineConfig({
     '**/responsive.spec.ts',
     '**/accessibility.spec.ts',
     '**/read-only.spec.ts',
+    '**/mcp.spec.ts',
   ],
   fullyParallel: false,
   workers: 1,

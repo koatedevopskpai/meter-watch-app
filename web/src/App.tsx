@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type Anomaly, type AppConfig, type PropertyDetail, type PropertySummary } from './api';
 import { AnomalyPanel } from './components/AnomalyPanel';
+import { McpExplorer } from './components/McpExplorer';
 import { PropertyList } from './components/PropertyList';
 import { PropertyPanel } from './components/PropertyPanel';
 
+type View = 'console' | 'mcp';
+
+function viewFromHash(): View {
+  return window.location.hash === '#mcp' ? 'mcp' : 'console';
+}
+
 export default function App() {
+  const [view, setView] = useState<View>(viewFromHash);
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [properties, setProperties] = useState<PropertySummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -72,6 +80,17 @@ export default function App() {
     };
   }, [selectedId]);
 
+  useEffect(() => {
+    const onHashChange = () => setView(viewFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  function navigate(next: View) {
+    setView(next);
+    window.history.replaceState(null, '', next === 'mcp' ? '#mcp' : '#');
+  }
+
   async function refreshSelectedProperty() {
     if (!selectedId) {
       return;
@@ -102,6 +121,25 @@ export default function App() {
           </div>
         </div>
 
+        <nav className="topbar-nav" aria-label="Sections">
+          <button
+            type="button"
+            className={view === 'console' ? 'active' : ''}
+            aria-current={view === 'console' ? 'page' : undefined}
+            onClick={() => navigate('console')}
+          >
+            Console
+          </button>
+          <button
+            type="button"
+            className={view === 'mcp' ? 'active' : ''}
+            aria-current={view === 'mcp' ? 'page' : undefined}
+            onClick={() => navigate('mcp')}
+          >
+            MCP Explorer
+          </button>
+        </nav>
+
         <div className="topbar-meta">
           {config?.writesEnabled ? (
             <span className="badge badge-write">Local writes on</span>
@@ -111,6 +149,11 @@ export default function App() {
         </div>
       </header>
 
+      {view === 'mcp' ? (
+        <main className="content mcp-page">
+          <McpExplorer />
+        </main>
+      ) : (
       <main className="layout">
         <aside className="sidebar" aria-label="Properties">
           <div className="sidebar-head">
@@ -151,6 +194,7 @@ export default function App() {
           )}
         </section>
       </main>
+      )}
     </div>
   );
 }

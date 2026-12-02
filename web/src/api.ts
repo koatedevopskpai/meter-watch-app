@@ -57,6 +57,63 @@ export interface Anomaly {
   baselineSampleCount: number;
 }
 
+export interface McpTool {
+  name: string;
+  description: string;
+  inputSchema: unknown;
+  annotations?: {
+    readOnlyHint?: boolean;
+    destructiveHint?: boolean;
+    idempotentHint?: boolean;
+    openWorldHint?: boolean;
+  };
+  available: boolean;
+  readOnly: boolean;
+}
+
+export interface McpCatalogue {
+  server: {
+    name: string;
+    version: string;
+    transport: string;
+  };
+  tools: McpTool[];
+  writesEnabled: boolean;
+  chatEnabled: boolean;
+}
+
+export interface McpToolResult {
+  content: Array<{ type: string; text: string }>;
+  structuredContent?: unknown;
+  isError?: boolean;
+}
+
+export interface McpCall {
+  tool: string;
+  isError: boolean;
+  durationMs: number;
+  result: McpToolResult;
+  transcript: {
+    request: unknown;
+    response: unknown;
+  };
+}
+
+export interface McpChatResult {
+  message: string;
+  toolCalls: Array<{
+    name: string;
+    arguments: unknown;
+    isError: boolean;
+    durationMs: number;
+  }>;
+  usage: {
+    promptTokens: number;
+    completionTokens: number;
+    model: string;
+  };
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly detail?: string;
@@ -106,5 +163,16 @@ export const api = {
     request<Reading>(`/api/meters/${meterId}/readings`, {
       method: 'POST',
       body: JSON.stringify(body),
+    }),
+  mcpTools: () => request<McpCatalogue>('/api/mcp/tools'),
+  invokeMcpTool: (name: string, args: Record<string, unknown>) =>
+    request<McpCall>(`/api/mcp/tools/${name}/invoke`, {
+      method: 'POST',
+      body: JSON.stringify({ arguments: args }),
+    }),
+  mcpChat: (messages: Array<{ role: string; content: string }>) =>
+    request<McpChatResult>('/api/mcp/chat', {
+      method: 'POST',
+      body: JSON.stringify({ messages }),
     }),
 };
