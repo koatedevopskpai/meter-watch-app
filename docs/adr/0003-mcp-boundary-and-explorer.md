@@ -19,8 +19,8 @@ that posture.
 
 - Keep the MCP server a thin adapter over the HTTP API. It holds no database credentials and
   reimplements no business rules.
-- Support two transports from one codebase: **stdio** for MCP clients and **Streamable HTTP** for the
-  demo gateway.
+- Support two transports from one codebase: **stdio** for MCP clients and an **internal JSON-RPC
+  HTTP bridge** for the demo gateway. The bridge is not a public Streamable HTTP endpoint.
 - Run the HTTP transport as an internal sidecar in the API Container App. It has no ingress and is
   reached at `http://localhost:8081`.
 - Add an allowlisted API gateway (`/api/mcp/tools`, `/api/mcp/tools/{name}/invoke`) that is a real
@@ -30,9 +30,12 @@ that posture.
   tools, shows the JSON-RPC transcript and keeps a browser-session call log.
 - In the public demo, expose read tools and `preview_reading`; render `record_reading` disabled. In
   local mode, enable the preview → confirm write flow.
-- Do not put an LLM chat proxy in the public demo. The Explorer is deterministic so reviewers need
-  no model key and the demo has no token spend. The same server works with Claude Desktop, OpenCode
-  or MCP Inspector over stdio.
+- The public Explorer is deterministic: reviewers need no model key and the demo has no token
+  spend. The same server works with Claude Desktop, OpenCode or MCP Inspector over stdio.
+- A **private chat mode** is available when `LlmChatEnabled=true`, using a server-side
+  OpenAI-compatible endpoint and key from user-secrets or Key Vault. It exposes only read-only tools,
+  caps turns and tokens, and has a daily budget. The public demo keeps it disabled and never asks a
+  reviewer for a key.
 
 ## Consequences
 
@@ -44,12 +47,14 @@ Positive:
 - The MCP process still has no database credentials, and write confirmation remains a separate,
   local-only path.
 - The sidecar shares the API revision and costs nothing extra beyond the API replica.
+- The owner can demonstrate a real LLM chat privately without exposing a model key to reviewers.
 
 Negative:
 
 - Adds a second image and process, plus a gateway that must stay in sync with the server's tools.
 - A tool call traverses API → MCP sidecar → API, which is more moving parts than a direct call.
 - The Explorer can drift from the real client experience if the UI invents its own result shapes.
+- Private chat adds a provider dependency and a spend surface that the public demo does not have.
 
 Mitigations:
 
@@ -58,3 +63,4 @@ Mitigations:
 - Contract tests cover the catalogue, error mapping, allowlist and disabled writes.
 - The Explorer degrades to `mcp_unavailable` if the sidecar is unhealthy; the rest of the console
   keeps working.
+- Chat is off by default, capped per session and per day, and the key is server-side only.

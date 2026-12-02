@@ -1,6 +1,6 @@
 # Phase 5 plan: Meter Watch MCP boundary
 
-- Status: Planned, revised for a reviewer-facing MCP Explorer
+- Status: 5A read tools, MCP Explorer and private chat built; guarded writes/audit remain 5B
 - Depends on: phase 4 (Azure demo and teardown) being complete
 - Owner: Koate
 - Design principle: narrow, typed, safe actions over unrestricted data access
@@ -27,7 +27,8 @@ The portfolio claim is not "I added MCP". It is:
 ### 5A — the shippable increment
 
 - Six read tools: properties, meters, usage, abnormal use, portfolio summary, and meter detail.
-- One guarded write flow: `preview_reading` → `record_reading` using a signed confirmation token.
+- One guarded write flow, deferred to 5B in the first build: `preview_reading` → `record_reading`
+  using a signed confirmation token.
 - One report tool: deterministic monthly totals plus coverage, with commentary left to the model.
 - API additions for usage, portfolio summary, preview, monthly report and audit.
 - A local service write key, so the MCP process is not automatically trusted just because it can
@@ -35,14 +36,19 @@ The portfolio claim is not "I added MCP". It is:
 - An internal MCP server sidecar and a narrow API gateway that acts as a real MCP client.
 - An **MCP Explorer** page in the React console: tool catalogue, runner, result viewer, transcript,
   session log and boundary notes.
+- An optional **private chat mode** for the owner's runs: a server-side OpenAI-compatible chat loop
+  over the read-only MCP tools. The public demo shows the chat panel disabled and never asks the
+  reviewer for a model key.
 - Tests, screenshots and a sanitised session transcript.
 
 The public demo exposes the read tools, the monthly report and `preview_reading`. `record_reading`
 is visible in the Explorer with a disabled state and an explanation; it is enabled only when writes
 are enabled locally. This keeps the public API read-only while still showing the whole tool surface.
+The public demo also keeps `LlmChatEnabled=false`; chat is a private-mode feature.
 
 ### 5B — operational depth, separate decision
 
+- Guarded preview → record write flow with a signed confirmation token and audit events.
 - Per-meter rules with effective dates and rule versions.
 - Reading status: provisional, approved, estimated.
 - Review tasks with assignment and closure.
@@ -56,8 +62,8 @@ are enabled locally. This keeps the public API read-only while still showing the
 
 - A raw, unauthenticated public MCP endpoint. The only public surface is the allowlisted Explorer
   gateway; the MCP server itself stays internal.
-- A hosted LLM chat in the public demo. The Explorer is deterministic so reviewers need no model
-  key and the demo has no token spend.
+- A public or anonymous LLM chat. Chat requires a server-side OpenAI-compatible key and is enabled
+  only for private runs. The reviewer never supplies or needs a model key.
 - OAuth or multi-tenant authorisation in 5A.
 - Changing thresholds through a tool.
 - Arbitrary SQL, shell or Azure CLI execution.
@@ -88,7 +94,8 @@ meter-watch-mcp  ── HTTP + X-Api-Key ──►  Meter Watch API  ──►  
 The MCP server runs in two transports from one codebase:
 
 - **stdio** for local AI clients and MCP Inspector.
-- **Streamable HTTP** for the API gateway when it runs as an internal Container Apps sidecar.
+- **internal JSON-RPC HTTP** for the API gateway when it runs as a sidecar. This bridge is not a
+  public Streamable HTTP endpoint; external clients use stdio.
 
 Rules:
 
@@ -174,6 +181,7 @@ level, even though the database rejects duplicate periods.
 | `GET` | `/api/audit/events?entityId=` | Audit trail for evidence, key-protected |
 | `GET` | `/api/mcp/tools` | Tool catalogue for the Explorer, with schemas and annotations |
 | `POST` | `/api/mcp/tools/{name}/invoke` | Allowlisted MCP tool call; returns result, error, latency and transcript |
+| `POST` | `/api/mcp/chat` | Private-mode chat loop over read-only MCP tools; `404` when disabled |
 
 ### MCP Explorer API
 
@@ -182,7 +190,7 @@ gateway allows in the current environment:
 
 ```json
 {
-  "server": { "name": "meter-watch", "version": "0.1.0", "transport": "streamable-http" },
+  "server": { "name": "meter-watch", "version": "0.1.0", "transport": "internal-json-rpc" },
   "tools": [
     {
       "name": "find_abnormal_use",
@@ -192,7 +200,8 @@ gateway allows in the current environment:
       "available": true
     }
   ],
-  "writesEnabled": false
+  "writesEnabled": false,
+  "chatEnabled": false
 }
 ```
 
@@ -213,6 +222,22 @@ gateway allows in the current environment:
 
 The gateway never returns the MCP server URL, service key, upstream headers or connection strings.
 The transcript is generated from the real MCP client session, not assembled by the UI.
+
+`POST /api/mcp/chat` is available only when `chatEnabled` is true. It accepts a bounded message
+list and returns the assistant message plus the tool calls that were executed:
+
+```json
+{
+  "message": "Riverside Wharf's water meter is 23.1% above its baseline...",
+  "toolCalls": [
+    { "name": "find_abnormal_use", "arguments": { "utility": "Water" }, "isError": false, "durationMs": 38 }
+  ],
+  "usage": { "promptTokens": 812, "completionTokens": 104, "model": "gpt-4o-mini" }
+}
+```
+
+The server enforces the system prompt, the read-only tool allowlist and the caps. The browser never
+receives the provider key or the raw provider response.
 
 ### 5.1 Reviewer experience: MCP Explorer
 
@@ -254,12 +279,32 @@ from the header tab **MCP Explorer** and by deep link at `/#mcp`.
 - The page works at 375px, is keyboard operable, and has no serious or critical axe violations.
 - The session log and last result survive a tab switch but not a page reload.
 
-### Why a deterministic client
+### Why the public Explorer is deterministic
 
-The Explorer is not an LLM chat. A reviewer does not need a model key, an account or a spend budget
-to inspect the boundary. The same MCP server is exercised by OpenCode, Claude Desktop or MCP
+The public Explorer is not an LLM chat. A reviewer does not need a model key, an account or a spend
+budget to inspect the boundary. The same MCP server is exercised by OpenCode, Claude Desktop or MCP
 Inspector over stdio; the evidence includes one real client transcript as well. This avoids turning
-the public demo into an unauthenticated model proxy while still showing the actual protocol.
+the public demo into an unauthenticated model proxy.
+
+### Private chat mode
+
+The owner can enable a chat tab for private runs. It is off in the public demo and never asks a
+reviewer for a key.
+
+- `Features:LlmChatEnabled=true` enables `POST /api/mcp/chat`; otherwise the endpoint returns `404`.
+- Configuration is OpenAI-compatible: `Llm:BaseUrl` (for example `https://api.openai.com/v1`),
+  `Llm:ApiKey`, `Llm:Model` (default `gpt-4o-mini`). The key lives in user-secrets locally and Key
+  Vault in a private deployment. It is never sent to the browser.
+- The server calls `chat/completions` with the MCP read tools as function definitions. Tool calls
+  are executed through the same gateway/MCP client used by the deterministic runner.
+- Only read-only tools are exposed to the model. `preview_reading` is allowed; `record_reading` and
+  any future write tool are filtered out even if the model asks for them.
+- Caps: six tool calls per turn, 800 output tokens, ten requests per hour per session, and a daily
+  request budget that fails closed. A provider error returns a structured `llm_unavailable`.
+- The UI shows the assistant answer and the tool-call trace, so a private transcript is still
+  inspectable. The public demo renders the same tab disabled with "Private mode: no model key is
+  used in this demo."
+- The key is never logged; request logs record the model name, token counts and tool names only.
 
 
 ### Preview and confirmation
@@ -346,35 +391,38 @@ A write and its audit row are saved in one transaction. Audit reads are key-prot
 
 ```text
 mcp/
-  MeterWatch.Mcp/            .NET 8 console app, stdio + Streamable HTTP
+  MeterWatch.Mcp/            .NET 8 app, stdio + internal JSON-RPC HTTP
     Program.cs
+    McpServer.cs
+    McpTools.cs
     MeterWatchApiClient.cs
-    Tools/PropertyTools.cs
-    Tools/MeterTools.cs
-    Tools/ReadingTools.cs
-    Tools/ReportTools.cs
-    Transports/StdioTransport.cs
-    Transports/HttpTransport.cs
-    Contracts/
+    StdioServer.cs
+    Contracts.cs
   MeterWatch.Mcp.Tests/      Tool contract, error-mapping and transport tests
 ```
 
-Use the official C# MCP SDK (`ModelContextProtocol`), pinned to an exact version at implementation
-time. Add both projects to `MeterWatch.sln`.
+The server implements the MCP JSON-RPC surface (`initialize`, `tools/list`, `tools/call`, `ping`)
+directly. The official C# SDK was evaluated first, but its current preview line pulls
+Microsoft.Extensions 10/11 packages that are unsupported on net8 and failed at runtime; this
+implementation keeps the API and sidecar on the same runtime and the protocol surface small enough
+to audit. If the SDK publishes a net8-compatible line, the tool definitions can move without
+changing the gateway contract.
 
 ### Transport and deployment
 
-- `dotnet run --project mcp/MeterWatch.Mcp` defaults to stdio for local clients.
-- `--http` (or `MCP_TRANSPORT=http`) listens on `MCP_HTTP_PORT` (default `8081`) using the SDK's
-  Streamable HTTP transport.
+- `dotnet run --project mcp/MeterWatch.Mcp -- --stdio` is the MCP client path. It reads
+  newline-delimited JSON-RPC on stdin and writes responses to stdout; logs go to stderr.
+- Without `--stdio` it runs an ASP.NET Core host and exposes `POST /mcp` plus `/health`. This is an
+  internal bridge for the API gateway, not a public Streamable HTTP endpoint.
 - In Azure the MCP server is a **second container in the API Container App**, not a public app.
-  The API gateway calls `http://localhost:8081`; the sidecar calls the API on
+  The API gateway calls `http://localhost:8081/mcp`; the sidecar calls the API on
   `http://localhost:8080`.
 - The sidecar has no ingress, no public URL and no database credentials. It receives only
   `METERWATCH_API_URL`, `METERWATCH_ACTOR=mcp-demo` and an optional `METERWATCH_API_KEY`.
-- The API image and the MCP image are built and pushed by the same ACR task in the deploy workflow.
-- The API container app gains `MCP_SERVER_URL=http://localhost:8081` and `MCP_GATEWAY_ENABLED=true`.
-  In local development `MCP_GATEWAY_ENABLED` can point at a separately started MCP process.
+- The API image and the MCP image are built and pushed by the same deploy workflow before the full
+  apply.
+- The API container app uses `Mcp__Enabled=true` and `Mcp__ServerUrl=http://localhost:8081/mcp`.
+  In local development the same values point at a separately started MCP process.
 - The sidecar scales with the API revision and costs nothing extra beyond the API replica.
 - If the sidecar is unhealthy, the Explorer shows `mcp_unavailable`; the rest of the console and
   API continue to work.
@@ -465,6 +513,12 @@ connection strings appear in tool output.
 - The session log records the call and survives a tab switch.
 - The page passes axe with no serious or critical violations at desktop and 375px.
 - The 375px layout has no horizontal overflow and the runner remains usable.
+- With `LlmChatEnabled=false`, the chat tab is disabled and `/api/mcp/chat` returns `404`.
+- With a stub provider and `LlmChatEnabled=true`, a chat turn executes a read tool and returns the
+  tool-call trace.
+- The chat loop never exposes `record_reading`, even when the model requests it.
+- The chat tool-call cap and daily budget fail closed.
+- No provider key appears in the browser bundle, API response or logs.
 
 ### Evidence
 
@@ -508,6 +562,11 @@ connection strings appear in tool output.
   from the public Explorer.
 - The transcript is produced by the real MCP client session, not by the UI.
 - The MCP page passes axe and works at 375px.
+- The public demo has `chatEnabled=false`; the chat tab is visible but disabled and no model key is
+  requested or used.
+- In a private run with an OpenAI-compatible key, the chat answers using read-only MCP tools and
+  shows the tool-call trace.
+- The provider key never appears in the browser bundle, API response, logs or evidence.
 - The README explains the boundary and the local setup in under five minutes.
 - No secret appears in tool output, logs or the evidence transcript.
 
@@ -515,11 +574,13 @@ connection strings appear in tool output.
 
 | Risk | Mitigation |
 |---|---|
-| MCP SDK churn | Pin the exact package version; keep the server thin |
+| MCP protocol drift | Contract tests for initialize/tools/list/tools/call; verify with MCP Inspector |
 | Scope creep into rules and tasks | 5A ships on the current global rule; 5B is separate |
 | "Security theatre" criticism | Be explicit: service key is not user auth; the raw MCP endpoint is internal |
 | "The Explorer is a mock" criticism | The gateway is a real MCP client; the transcript is captured from the session |
 | Anonymous abuse of the gateway | Allowlist, schema validation, per-IP rate limit and read-only tools |
+| Model cost or key abuse | Chat is private-only, server-side, capped and budgeted; the public demo never enables it |
+| Prompt injection through tool output | Read-only tools, no secrets in tool output, bounded context and output tokens |
 | Sidecar failure takes down the console | The Explorer degrades to `mcp_unavailable`; the API and console stay up |
 | Report overclaiming | Compute totals server-side; label coverage and status honestly |
 | Demo drift | Deterministic seed, reset script, transcript captured from a clean run |
@@ -532,7 +593,7 @@ connection strings appear in tool output.
 - `set_threshold` or any rule mutation.
 - A tool that returns every reading for every meter.
 - A raw, unauthenticated public MCP endpoint.
-- An LLM chat proxy in the public demo.
+- A public or anonymous LLM proxy. Chat exists only in private mode with a server-side key.
 - A hard-coded or pre-recorded transcript presented as live.
 - Review-task creation that only happens if the model decides to call a tool. Detection and task
   creation belong in the API, idempotently keyed on meter, period and rule version.
