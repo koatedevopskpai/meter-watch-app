@@ -1,6 +1,6 @@
 # Phase 5 plan: Meter Watch MCP boundary
 
-- Status: Planned, not started
+- Status: Planned, revised for a reviewer-facing MCP Explorer
 - Depends on: phase 4 (Azure demo and teardown) being complete
 - Owner: Koate
 - Design principle: narrow, typed, safe actions over unrestricted data access
@@ -11,10 +11,16 @@ Expose Meter Watch to an AI client through a small MCP server that is useful, de
 defensible in review. The server is a **thin adapter over the HTTP API**, not a second application
 and never a direct database client.
 
+The reviewer must be able to see and use the boundary without installing an MCP client. Phase 5
+therefore also ships an **MCP Explorer** page in the console: a deterministic MCP client that lists
+the tools, runs the read-only ones against seeded data, shows the JSON-RPC transcript and explains
+what is deliberately unavailable in the public demo.
+
 The portfolio claim is not "I added MCP". It is:
 
 > I treated the agent as an untrusted client: read-only by default, scoped writes, preview and
-> confirmation, idempotency, audit, and no database credentials in the tool process.
+> confirmation, idempotency, audit, and no database credentials in the tool process. A reviewer can
+> inspect the whole boundary from the browser.
 
 ## 2. Scope
 
@@ -26,7 +32,14 @@ The portfolio claim is not "I added MCP". It is:
 - API additions for usage, portfolio summary, preview, monthly report and audit.
 - A local service write key, so the MCP process is not automatically trusted just because it can
   reach the API.
-- Tests, a sanitised session transcript and README documentation.
+- An internal MCP server sidecar and a narrow API gateway that acts as a real MCP client.
+- An **MCP Explorer** page in the React console: tool catalogue, runner, result viewer, transcript,
+  session log and boundary notes.
+- Tests, screenshots and a sanitised session transcript.
+
+The public demo exposes the read tools, the monthly report and `preview_reading`. `record_reading`
+is visible in the Explorer with a disabled state and an explanation; it is enabled only when writes
+are enabled locally. This keeps the public API read-only while still showing the whole tool surface.
 
 ### 5B — operational depth, separate decision
 
@@ -34,13 +47,17 @@ The portfolio claim is not "I added MCP". It is:
 - Reading status: provisional, approved, estimated.
 - Review tasks with assignment and closure.
 - Real user identity and authorisation.
+- A confirmed-write flow in the Explorer for local/demo environments with writes enabled.
 
 5B is not required to ship 5A, but the report and task stories are weaker without it. Do not claim
 "approved data" or "assigned tasks" until 5B exists.
 
 ### Non-goals
 
-- A public remote MCP endpoint.
+- A raw, unauthenticated public MCP endpoint. The only public surface is the allowlisted Explorer
+  gateway; the MCP server itself stays internal.
+- A hosted LLM chat in the public demo. The Explorer is deterministic so reviewers need no model
+  key and the demo has no token spend.
 - OAuth or multi-tenant authorisation in 5A.
 - Changing thresholds through a tool.
 - Arbitrary SQL, shell or Azure CLI execution.
@@ -50,13 +67,28 @@ The portfolio claim is not "I added MCP". It is:
 ## 3. Boundary and architecture
 
 ```text
-MCP client (OpenCode, Claude Desktop, Inspector)
+Reviewer browser
+        │  HTTPS /api/mcp/*
+        ▼
+Meter Watch API  ── MCP client (HTTP) ──►  meter-watch-mcp sidecar
+        │                                      │
+        │  HTTP + service key                  │  HTTP (read endpoints)
+        ▼                                      ▼
+   Meter Watch API  ◄──────────────────────────┘
+        │
+        ▼
+   PostgreSQL
+
+AI client (OpenCode, Claude Desktop, Inspector)
         │ stdio
         ▼
 meter-watch-mcp  ── HTTP + X-Api-Key ──►  Meter Watch API  ──►  PostgreSQL
-        │                                      │
-        └── no database credentials            └── validation, rules, audit
 ```
+
+The MCP server runs in two transports from one codebase:
+
+- **stdio** for local AI clients and MCP Inspector.
+- **Streamable HTTP** for the API gateway when it runs as an internal Container Apps sidecar.
 
 Rules:
 
@@ -65,6 +97,10 @@ Rules:
 - The MCP server maps Problem Details to structured tool errors; it does not reimplement rules.
 - Stdout is reserved for the MCP protocol. Logs go to stderr.
 - Read tools are paginated and capped. No tool returns an unbounded table.
+- The gateway is a real MCP client. It does not call the API directly or fake a transcript.
+- The gateway allowlists tools, validates arguments against the tool schema, rate-limits anonymous
+  callers and refuses write tools when `Features:WritesEnabled=false`.
+
 
 ## 4. Tool surface
 
@@ -136,8 +172,101 @@ level, even though the database rejects duplicate periods.
 | `POST` | `/api/meters/{id}/readings` | Existing write, extended to require a token and key |
 | `GET` | `/api/reports/monthly?propertyId=&period=` | Structured report data |
 | `GET` | `/api/audit/events?entityId=` | Audit trail for evidence, key-protected |
+| `GET` | `/api/mcp/tools` | Tool catalogue for the Explorer, with schemas and annotations |
+| `POST` | `/api/mcp/tools/{name}/invoke` | Allowlisted MCP tool call; returns result, error, latency and transcript |
+
+### MCP Explorer API
+
+`GET /api/mcp/tools` returns the tool catalogue the sidecar advertises, filtered to the tools the
+gateway allows in the current environment:
+
+```json
+{
+  "server": { "name": "meter-watch", "version": "0.1.0", "transport": "streamable-http" },
+  "tools": [
+    {
+      "name": "find_abnormal_use",
+      "description": "Find meters above the current threshold.",
+      "inputSchema": { "type": "object", "properties": { "propertyId": { "type": "string" } } },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false },
+      "available": true
+    }
+  ],
+  "writesEnabled": false
+}
+```
+
+`POST /api/mcp/tools/{name}/invoke` accepts `{ "arguments": { ... } }` and returns:
+
+```json
+{
+  "tool": "find_abnormal_use",
+  "isError": false,
+  "durationMs": 42,
+  "result": { "content": [ ... ], "structuredContent": { ... } },
+  "transcript": {
+    "request": { "jsonrpc": "2.0", "method": "tools/call", "params": { "name": "...", "arguments": {} } },
+    "response": { "jsonrpc": "2.0", "result": { ... } }
+  }
+}
+```
+
+The gateway never returns the MCP server URL, service key, upstream headers or connection strings.
+The transcript is generated from the real MCP client session, not assembled by the UI.
+
+### 5.1 Reviewer experience: MCP Explorer
+
+The Explorer is a first-class page in the console, not a documentation appendix. It is reachable
+from the header tab **MCP Explorer** and by deep link at `/#mcp`.
+
+### Layout
+
+1. **Boundary header** — "Live MCP server, read-only demo" and a small diagram:
+   browser → API gateway → MCP sidecar → API → PostgreSQL. A badge states that the MCP process has
+   no database credentials.
+2. **Tool catalogue** — cards for every advertised tool, with a read-only / preview / write badge,
+   a one-line description and an expandable input schema. Write tools are visible but marked
+   `Disabled in this demo`.
+3. **Runner** — tool selector, generated form fields from the input schema, seeded defaults
+   (for example `find_abnormal_use` with no filter), a **Run tool** button and a **Reset** button.
+4. **Result** — human-readable summary plus a raw JSON tab. Shows latency, `isError`, `truncated`
+   and the number of rows returned.
+5. **Transcript** — the JSON-RPC `tools/call` request and response, with a copy button. Secrets and
+   upstream headers are removed server-side before the response leaves the API.
+6. **Session log** — the last ten calls in this browser session: tool, argument summary, status and
+   duration. It is client-side; read calls are not persisted.
+7. **Safety notes** - what the reviewer can and cannot do: reads, the monthly report and preview
+   only in the public demo; writes require `Features:WritesEnabled=true` and a local service key;
+   no SQL, shell or Azure CLI tools exist.
+
+### Behaviour
+
+- The catalogue loads from the live MCP server; there is no hard-coded tool list in the browser.
+- Running a tool calls the gateway with the selected arguments. The gateway validates the name
+  against the allowlist, validates the arguments against the tool schema, and calls the MCP server.
+- `preview_reading` is enabled in the demo because it is read-only. It returns the validation
+  result, projected change and a confirmation token, but the token cannot be redeemed while writes
+  are disabled.
+- `record_reading` is rendered disabled with the message "Writes are disabled in the public demo".
+  In local mode it becomes a two-step preview → confirm flow.
+- Tool errors are shown as structured errors, not stack traces. The UI distinguishes
+  `validation_failed`, `writes_disabled`, `unauthorized`, `not_found` and `api_unavailable`.
+- The page works at 375px, is keyboard operable, and has no serious or critical axe violations.
+- The session log and last result survive a tab switch but not a page reload.
+
+### Why a deterministic client
+
+The Explorer is not an LLM chat. A reviewer does not need a model key, an account or a spend budget
+to inspect the boundary. The same MCP server is exercised by OpenCode, Claude Desktop or MCP
+Inspector over stdio; the evidence includes one real client transcript as well. This avoids turning
+the public demo into an unauthenticated model proxy while still showing the actual protocol.
+
 
 ### Preview and confirmation
+
+Preview is read-only: it validates the reading, checks duplicates and issues a token, but does not
+write. It remains available when `Features:WritesEnabled=false`, so the Explorer can show the
+guarded flow. Only `record_reading` is blocked in the public demo.
 
 Request:
 
@@ -217,19 +346,39 @@ A write and its audit row are saved in one transaction. Audit reads are key-prot
 
 ```text
 mcp/
-  MeterWatch.Mcp/            .NET 8 console app, stdio transport
+  MeterWatch.Mcp/            .NET 8 console app, stdio + Streamable HTTP
     Program.cs
     MeterWatchApiClient.cs
     Tools/PropertyTools.cs
     Tools/MeterTools.cs
     Tools/ReadingTools.cs
     Tools/ReportTools.cs
+    Transports/StdioTransport.cs
+    Transports/HttpTransport.cs
     Contracts/
-  MeterWatch.Mcp.Tests/      Tool contract and error-mapping tests
+  MeterWatch.Mcp.Tests/      Tool contract, error-mapping and transport tests
 ```
 
 Use the official C# MCP SDK (`ModelContextProtocol`), pinned to an exact version at implementation
 time. Add both projects to `MeterWatch.sln`.
+
+### Transport and deployment
+
+- `dotnet run --project mcp/MeterWatch.Mcp` defaults to stdio for local clients.
+- `--http` (or `MCP_TRANSPORT=http`) listens on `MCP_HTTP_PORT` (default `8081`) using the SDK's
+  Streamable HTTP transport.
+- In Azure the MCP server is a **second container in the API Container App**, not a public app.
+  The API gateway calls `http://localhost:8081`; the sidecar calls the API on
+  `http://localhost:8080`.
+- The sidecar has no ingress, no public URL and no database credentials. It receives only
+  `METERWATCH_API_URL`, `METERWATCH_ACTOR=mcp-demo` and an optional `METERWATCH_API_KEY`.
+- The API image and the MCP image are built and pushed by the same ACR task in the deploy workflow.
+- The API container app gains `MCP_SERVER_URL=http://localhost:8081` and `MCP_GATEWAY_ENABLED=true`.
+  In local development `MCP_GATEWAY_ENABLED` can point at a separately started MCP process.
+- The sidecar scales with the API revision and costs nothing extra beyond the API replica.
+- If the sidecar is unhealthy, the Explorer shows `mcp_unavailable`; the rest of the console and
+  API continue to work.
+
 
 ### Configuration
 
@@ -302,6 +451,20 @@ connection strings appear in tool output.
 - Row caps and `truncated` behaviour.
 - Tool output contains no `Host=`, `Password=` or API key.
 - Stdout stays clean; logs go to stderr.
+- The HTTP transport exposes the same tool catalogue as stdio.
+
+### Gateway and MCP Explorer
+
+- The gateway allowlist rejects unknown tools and write tools when writes are disabled.
+- Argument validation rejects missing or wrong-typed fields before the MCP call.
+- Rate limiting returns `429` with a retry hint after the per-IP budget.
+- The transcript contains a real `tools/call` request and response and no upstream URL or key.
+- The catalogue renders every allowed tool; disabled write tools are visible and non-runnable.
+- Running `find_abnormal_use` returns the seeded anomalies and a latency.
+- A validation failure renders a structured error, not a stack trace.
+- The session log records the call and survives a tab switch.
+- The page passes axe with no serious or critical violations at desktop and 375px.
+- The 375px layout has no horizontal overflow and the runner remains usable.
 
 ### Evidence
 
@@ -311,7 +474,10 @@ connection strings appear in tool output.
   3. a rejected duplicate,
   4. a preview and confirmed write,
   5. the audit event.
-- `dotnet test` output including the MCP tests.
+- Screenshots of the MCP Explorer: tool catalogue, a live result and the transcript at desktop and
+  375px.
+- A live call from the public demo showing the same result as a local MCP client.
+- `dotnet test` output including the API, MCP and gateway tests.
 - The exact MCP client configuration used.
 
 ## 8. Milestones
@@ -321,19 +487,27 @@ connection strings appear in tool output.
 | 5.0 | This plan and ADR 0003 | Reviewed |
 | 5.1 | Usage, portfolio summary, report endpoints + tests | `dotnet test` green |
 | 5.2 | Preview token, write key, audit table + tests | Tamper and replay tests green |
-| 5.3 | MCP server and tool tests | Tools listed by MCP Inspector |
-| 5.4 | Evidence, README, client config | Transcript and setup reproduced from a clean shell |
+| 5.3 | MCP server, stdio + HTTP transports, tool tests | Tools listed by MCP Inspector |
+| 5.4 | MCP sidecar, API gateway and allowlist | Live `tools/call` from the gateway |
+| 5.5 | MCP Explorer UI, accessibility and UI tests | Reviewer can run a read tool from the console |
+| 5.6 | Evidence, README, client config, demo deploy | Screenshots and transcript reproduced from a clean run |
 | 5B | Rules, reading status, tasks, identity | Separate decision after 5A |
 
 ## 9. Acceptance criteria
 
 - The MCP process has no database credentials.
-- `dotnet test` covers the new API and MCP behaviour.
+- `dotnet test` covers the new API, MCP and gateway behaviour.
 - A read query returns real seeded data.
 - A duplicate reading is rejected with `duplicate_reading`.
 - A tampered or expired confirmation token is rejected.
 - A confirmed write creates exactly one reading and one audit event.
 - With writes disabled, the write tool returns `writes_disabled`.
+- A reviewer can navigate to **MCP Explorer** from the console header, see the tool catalogue, run
+  `find_abnormal_use` and inspect the JSON-RPC transcript.
+- Disabled write tools are visible and explain why they are disabled; no write can be triggered
+  from the public Explorer.
+- The transcript is produced by the real MCP client session, not by the UI.
+- The MCP page passes axe and works at 375px.
 - The README explains the boundary and the local setup in under five minutes.
 - No secret appears in tool output, logs or the evidence transcript.
 
@@ -343,18 +517,23 @@ connection strings appear in tool output.
 |---|---|
 | MCP SDK churn | Pin the exact package version; keep the server thin |
 | Scope creep into rules and tasks | 5A ships on the current global rule; 5B is separate |
-| "Security theatre" criticism | Be explicit: service key is not user auth; no public endpoint |
+| "Security theatre" criticism | Be explicit: service key is not user auth; the raw MCP endpoint is internal |
+| "The Explorer is a mock" criticism | The gateway is a real MCP client; the transcript is captured from the session |
+| Anonymous abuse of the gateway | Allowlist, schema validation, per-IP rate limit and read-only tools |
+| Sidecar failure takes down the console | The Explorer degrades to `mcp_unavailable`; the API and console stay up |
 | Report overclaiming | Compute totals server-side; label coverage and status honestly |
 | Demo drift | Deterministic seed, reset script, transcript captured from a clean run |
 | HMAC key mishandling | User-secrets locally, Key Vault in Azure, never logged |
-| Reviewers cannot run it | One-command setup, client config example, recorded transcript |
+| Reviewers cannot run it | In-browser Explorer plus one-command local setup and client config example |
 
 ## 11. What not to build
 
 - `run_sql`, `run_shell`, `run_az`.
 - `set_threshold` or any rule mutation.
 - A tool that returns every reading for every meter.
-- A public HTTP MCP endpoint for the demo.
+- A raw, unauthenticated public MCP endpoint.
+- An LLM chat proxy in the public demo.
+- A hard-coded or pre-recorded transcript presented as live.
 - Review-task creation that only happens if the model decides to call a tool. Detection and task
   creation belong in the API, idempotently keyed on meter, period and rule version.
 

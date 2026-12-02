@@ -21,7 +21,7 @@ read-only, scheduled for deletion on 2026-12-04 at 18:30 UTC.
 | 2 | End-to-end tests, accessibility and responsive checks | Complete |
 | 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Applied 2026-12-02 — 15 resources in `rg-meter-watch-demo` |
 | 4 | Public read-only demo, evidence capture, teardown | Live 2026-12-02 to 2026-12-04 — [evidence](docs/evidence/phase-4/README.md), 16/16 smoke checks |
-| 5 | MCP boundary: read tools, guarded write, audit | Planned — [design note](docs/plans/phase-5-mcp.md) |
+| 5 | MCP boundary: read tools, guarded write, audit, in-browser MCP Explorer | Planned - [design note](docs/plans/phase-5-mcp.md) |
 
 Phase 2 evidence, including the 375px capture and test results, is in
 [docs/evidence/2026-11-27-phase2](docs/evidence/2026-11-27-phase2/README.md). Phase 3 records the
@@ -329,6 +329,7 @@ meter-watch-app/
     MeterWatch.Api/            Minimal API, domain, EF Core, migration, seeder, bootstrap mode
     MeterWatch.Api.Tests/      Detector unit tests + Testcontainers integration tests
   web/                         React + TypeScript + Vite console, nginx template
+  mcp/                         Phase 5: .NET MCP server (stdio + Streamable HTTP)
   tests/e2e/                   Playwright console, write, a11y and responsive checks
   infra/terraform/environments/demo/
                                VNet, private PostgreSQL, Container Apps, ACR, Key Vault
