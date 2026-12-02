@@ -42,6 +42,12 @@ resource "azurerm_postgresql_flexible_server" "main" {
   public_network_access_enabled = false
 
   tags = local.tags
+
+  lifecycle {
+    # Azure assigns an availability zone to a single-server deployment. Pinning or clearing
+    # the zone later is rejected unless the standby zone is swapped, which this demo does not use.
+    ignore_changes = [zone]
+  }
 }
 
 resource "azurerm_private_endpoint" "postgres" {
