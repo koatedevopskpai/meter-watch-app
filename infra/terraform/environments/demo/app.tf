@@ -157,7 +157,7 @@ resource "azurerm_container_app" "web" {
 
       env {
         name  = "API_UPSTREAM"
-        value = azurerm_container_app.api.name
+        value = azurerm_container_app.api.ingress[0].fqdn
       }
     }
   }
