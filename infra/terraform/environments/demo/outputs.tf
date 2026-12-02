@@ -60,3 +60,7 @@ output "teardown_runbook" {
 output "teardown_schedule" {
   value = azurerm_automation_schedule.teardown.name
 }
+
+output "mcp_image" {
+  value = local.mcp_image
+}

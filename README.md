@@ -31,6 +31,42 @@ Terraform validation and the fact that no Azure resources were created in
 The public demo is read-only by design. The write path is enabled locally and in end-to-end tests,
 so the full create flow can be demonstrated without exposing an unauthenticated write endpoint.
 
+### MCP Explorer
+
+Phase 5 adds a reviewer-facing MCP surface. The console has an **MCP Explorer** tab at `/#mcp` with:
+
+- a live tool catalogue fetched from the MCP server,
+- a runner for the read-only tools,
+- the human-readable result and the JSON-RPC transcript,
+- a browser-session call log,
+- a disabled private-chat panel in the public demo.
+
+The browser calls the API gateway, which is a real MCP client. The MCP server runs as an internal
+sidecar in the API Container App; it has no ingress and no database credentials. The same server
+also supports stdio for Claude Desktop, OpenCode and MCP Inspector.
+
+Local stack:
+
+```powershell
+docker compose up -d --build
+# Console:     http://localhost:5173
+# MCP Explorer: http://localhost:5173/#mcp
+```
+
+Private chat is opt-in and server-side only. The browser never receives the key:
+
+```powershell
+$env:OPENAI_API_KEY = "<your key>"
+$env:LLMCHAT_ENABLED = "true"
+# Optional OpenAI-compatible endpoint/model:
+# $env:OPENAI_BASE_URL = "https://api.openai.com/v1"
+# $env:OPENAI_MODEL = "gpt-4o-mini"
+docker compose up -d --build api
+```
+
+The public Azure demo keeps `LlmChat__Enabled=false`; it never asks a reviewer for a key and never
+spends model tokens. The deterministic runner is the reviewer path.
+
 ## Architecture
 
 ```text

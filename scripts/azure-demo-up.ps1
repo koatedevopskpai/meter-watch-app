@@ -63,6 +63,16 @@ try {
             if ($LASTEXITCODE -ne 0) {
                 throw "Web image build failed"
             }
+
+            Write-Host "==> Building MCP image in ACR ($acrName)"
+            az acr build `
+                --registry $acrName `
+                --image "meterwatch-mcp:$ImageTag" `
+                --file mcp/MeterWatch.Mcp/Dockerfile `
+                .
+            if ($LASTEXITCODE -ne 0) {
+                throw "MCP image build failed"
+            }
         }
         finally {
             Pop-Location

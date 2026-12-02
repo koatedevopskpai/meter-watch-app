@@ -3,6 +3,8 @@ using MeterWatch.Api.Configuration;
 using MeterWatch.Api.Data;
 using MeterWatch.Api.Endpoints;
 using MeterWatch.Api.Health;
+using MeterWatch.Api.Mcp;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
@@ -19,6 +21,27 @@ builder.Services.AddDbContext<MeterWatchDbContext>(options =>
 
 builder.Services.Configure<FeatureOptions>(builder.Configuration.GetSection(FeatureOptions.SectionName));
 builder.Services.AddSingleton(TimeProvider.System);
+
+ builder.Services.AddHttpClient<McpGateway>();
+ builder.Services.AddHttpClient<LlmChatService>();
+ builder.Services.AddRateLimiter(options =>
+ {
+     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+     options.AddPolicy("mcp", httpContext =>
+     {
+         var forwarded = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+         var client = forwarded?.Split(',')[0].Trim();
+         var key = string.IsNullOrWhiteSpace(client)
+             ? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"
+             : client;
+         return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+         {
+             PermitLimit = 60,
+             Window = TimeSpan.FromMinutes(10),
+             QueueLimit = 0,
+         });
+     });
+ });
 builder.Services.AddProblemDetails();
 
 if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
@@ -61,6 +84,7 @@ if (args.Contains("--bootstrap", StringComparer.OrdinalIgnoreCase))
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -87,6 +111,7 @@ app.MapSystemEndpoints();
 app.MapPropertyEndpoints();
 app.MapMeterEndpoints();
 app.MapAnomalyEndpoints();
+app.MapMcpEndpoints();
 
 app.Run();
 

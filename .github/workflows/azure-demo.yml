@@ -131,6 +131,16 @@ jobs:
             --file web/Dockerfile \
             web
 
+      - name: Build MCP image
+        working-directory: ${{ github.workspace }}
+        run: |
+          ACR_NAME="$(terraform -chdir=infra/terraform/environments/demo output -raw acr_name)"
+          az acr build \
+            --registry "$ACR_NAME" \
+            --image "meterwatch-mcp:$IMAGE_TAG" \
+            --file mcp/MeterWatch.Mcp/Dockerfile \
+            .
+
       - name: Apply infrastructure and apps
         run: terraform apply -input=false -auto-approve -var="image_tag=$IMAGE_TAG" -var="budget_contact_email=${{ vars.BUDGET_CONTACT_EMAIL }}"
 

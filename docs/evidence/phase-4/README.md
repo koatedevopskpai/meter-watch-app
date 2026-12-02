@@ -1,7 +1,7 @@
 # Phase 4 evidence
 
-- Status: demo live, scheduled teardown armed
-- Window: 48 hours
+- Status: demo torn down on 2026-12-02 for the phase 5 rebuild; scheduled teardown path validated
+- Window: 2026-12-02T16:56Z to 2026-12-02T19:51Z (early manual teardown)
 - Verifier report: [smoke-20261202-183433.md](smoke-20261202-183433.md)
 
 ## Window
@@ -9,12 +9,14 @@
 | Item | Value |
 |---|---|
 | Start (UTC) | 2026-12-02T18:30:21Z (final deploy; first live 2026-12-02T16:56Z) |
-| Teardown (UTC) | 2026-12-04T18:30:21Z |
-| Public URL | https://ca-mw-demo-dzuqdq-web.kindmoss-beeff85f.uksouth.azurecontainerapps.io |
+| Teardown (UTC) | 2026-12-02T19:51:51Z (manual destroy, early for the phase 5 rebuild) |
+| Scheduled teardown (original) | 2026-12-04T18:30:21Z |
+| Public URL | https://ca-mw-demo-dzuqdq-web.kindmoss-beeff85f.uksouth.azurecontainerapps.io (now offline) |
 | Deployed commit | `c9268c29534465ff3e0a9172042a84d35a0fe11f` |
 | Image tag | `c9268c29534465ff3e0a9172042a84d35a0fe11f` |
 | ACR | `acrmeterwatchdzuqdq` |
 | Deploy method | GitHub Actions run [46940154105](https://github.com/koatedevopskpai/meter-watch-app/actions/runs/46940154105) |
+| Destroy method | GitHub Actions run [46951812979](https://github.com/koatedevopskpai/meter-watch-app/actions/runs/46951812979) |
 
 ## Smoke verification
 
@@ -90,17 +92,17 @@ Azure Cost Management lags by up to a day. The budget is $20 with alerts at 80% 
 | Scheduled teardown timestamp | 2026-12-04T18:30:21Z (schedule next run 18:30Z) |
 | Teardown account identity scope | Contributor on `rg-meter-watch-demo` only |
 | Scheduled path tested against a throwaway group | PASS — one-time schedule fired at 2026-12-02T18:40Z, job Completed, test group deleted |
-| Resource group deleted | Pending the scheduled run |
-| No demo resources remain | Pending |
-| Automation account and schedule removed | Pending final destroy |
-| Key Vault purged or intentionally retained | Pending |
+| Resource group deleted | PASS — manual destroy completed 2026-12-02T19:51Z |
+| No demo resources remain | PASS — `az group exists` false |
+| Automation account and schedule removed | PASS — no Automation accounts in the state group |
+| Key Vault purged or intentionally retained | PASS — soft-deleted vault purged by Terraform |
 | State storage retained | Yes, by design |
-| Final cost recorded | Pending |
+| Final cost recorded | Pending Cost Management data |
 
-The scheduled-path test used a second one-time schedule linked to the same runbook with a throwaway
-resource group. The job authenticated with the Automation identity, deleted the group and reported
-`teardown complete`; the production schedule was not touched. After the production teardown fires,
-run the `destroy` workflow once to clear Terraform state and remove the Automation account.
+The production schedule did not fire because the demo was torn down early for the phase 5 rebuild.
+The scheduled path was validated separately against a throwaway group, and the new deployment
+re-arms a fresh 48-hour schedule. The early destroy used the `destroy` workflow, which also removed
+the Automation account and purged the vault.
 
 ## Notes
 

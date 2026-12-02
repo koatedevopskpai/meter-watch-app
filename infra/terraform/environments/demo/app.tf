@@ -83,6 +83,21 @@ resource "azurerm_container_app" "api" {
         value = azurerm_application_insights.main.connection_string
       }
 
+      env {
+        name  = "Mcp__Enabled"
+        value = "true"
+      }
+
+      env {
+        name  = "Mcp__ServerUrl"
+        value = "http://localhost:8081/mcp"
+      }
+
+      env {
+        name  = "LlmChat__Enabled"
+        value = "false"
+      }
+
       liveness_probe {
         transport               = "HTTP"
         port                    = 8080
@@ -109,6 +124,47 @@ resource "azurerm_container_app" "api" {
         initial_delay           = 5
         interval_seconds        = 5
         failure_count_threshold = 30
+      }
+    }
+
+    container {
+      name   = "mcp"
+      image  = local.mcp_image
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      env {
+        name  = "ASPNETCORE_URLS"
+        value = "http://+:8081"
+      }
+
+      env {
+        name  = "METERWATCH_API_URL"
+        value = "http://localhost:8080"
+      }
+
+      env {
+        name  = "METERWATCH_ACTOR"
+        value = "mcp-demo"
+      }
+
+      liveness_probe {
+        transport               = "HTTP"
+        port                    = 8081
+        path                    = "/health"
+        initial_delay           = 5
+        interval_seconds        = 15
+        failure_count_threshold = 3
+      }
+
+      readiness_probe {
+        transport               = "HTTP"
+        port                    = 8081
+        path                    = "/health"
+        initial_delay           = 3
+        interval_seconds        = 10
+        failure_count_threshold = 3
+        success_count_threshold = 1
       }
     }
   }
