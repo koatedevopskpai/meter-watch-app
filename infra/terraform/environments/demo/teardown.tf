@@ -52,7 +52,7 @@ resource "azurerm_automation_schedule" "teardown" {
   automation_account_name = azurerm_automation_account.teardown.name
   frequency               = "OneTime"
   start_time              = time_offset.teardown.rfc3339
-  timezone                = "UTC"
+  timezone                = "Etc/UTC"
   description             = "One-time teardown ${var.teardown_hours} hours after deployment."
 }
 
