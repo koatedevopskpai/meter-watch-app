@@ -4,6 +4,7 @@ using MeterWatch.Api.Data;
 using MeterWatch.Api.Endpoints;
 using MeterWatch.Api.Health;
 using MeterWatch.Api.Mcp;
+using MeterWatch.Api.Security;
 using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -21,24 +22,59 @@ builder.Services.AddDbContext<MeterWatchDbContext>(options =>
 
 builder.Services.Configure<FeatureOptions>(builder.Configuration.GetSection(FeatureOptions.SectionName));
 builder.Services.Configure<AnomalyOptions>(builder.Configuration.GetSection(AnomalyOptions.SectionName));
+builder.Services.Configure<RateLimitingOptions>(builder.Configuration.GetSection(RateLimitingOptions.SectionName));
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddMemoryCache();
-builder.Services.AddSingleton<ChatRequestBudget>();
+builder.Services.AddScoped<IChatRequestBudget, DatabaseChatRequestBudget>();
+builder.Services.AddScoped<IAuditWriter, DatabaseAuditWriter>();
+builder.Services.AddSingleton<ConfirmationTokenService>();
 builder.Services.AddHttpClient<McpGateway>(client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<LlmChatService>(client => client.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.Headers.RetryAfter = "60";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "rate_limited", detail = "Too many requests. Try again shortly." },
+            cancellationToken);
+    };
+
+    var limitOptions = builder.Configuration
+        .GetSection(RateLimitingOptions.SectionName)
+        .Get<RateLimitingOptions>() ?? new RateLimitingOptions();
+
+    // Coarse edge limit for every /api route, including the MCP gateway. Health checks are exempt.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        if (!httpContext.Request.Path.StartsWithSegments("/api"))
+        {
+            return RateLimitPartition.GetNoLimiter("non-api");
+        }
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"api:{McpRateLimitKey.From(httpContext)}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limitOptions.ApiPermitLimit,
+                Window = TimeSpan.FromSeconds(limitOptions.ApiWindowSeconds),
+                QueueLimit = 0,
+            });
+    });
+
     options.AddPolicy("mcp", httpContext =>
     {
         // The API is internal and X-Forwarded-For is caller-controlled; use the immediate peer.
-        return RateLimitPartition.GetFixedWindowLimiter(McpRateLimitKey.From(httpContext), _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 60,
-            Window = TimeSpan.FromMinutes(10),
-            QueueLimit = 0,
-        });
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"mcp:{McpRateLimitKey.From(httpContext)}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limitOptions.McpPermitLimit,
+                Window = TimeSpan.FromSeconds(limitOptions.McpWindowSeconds),
+                QueueLimit = 0,
+            });
     });
 });
 builder.Services.AddProblemDetails();
@@ -110,6 +146,7 @@ app.MapSystemEndpoints();
 app.MapPropertyEndpoints();
 app.MapMeterEndpoints();
 app.MapAnomalyEndpoints();
+app.MapAuditEndpoints();
 app.MapMcpEndpoints();
 
 app.Run();

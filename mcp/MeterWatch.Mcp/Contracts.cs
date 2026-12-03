@@ -45,3 +45,27 @@ public sealed record Anomaly(
     decimal BaselineAverage,
     decimal ChangePercent,
     int BaselineSampleCount);
+
+public sealed record MeterPreview(
+    Guid Id,
+    string SerialNumber,
+    string Unit,
+    Guid PropertyId,
+    string PropertyName);
+
+public sealed record ReadingPreview(
+    bool Valid,
+    IReadOnlyList<string> Errors,
+    MeterPreview? Meter,
+    bool Duplicate,
+    decimal? PreviousReading,
+    decimal? BaselineAverage,
+    decimal? ProjectedChangePercent,
+    string? ProposalId,
+    string? ConfirmationToken,
+    DateTimeOffset? ExpiresAt);
+
+public sealed record ReadingRecord(
+    Reading Reading,
+    Guid AuditId,
+    bool IdempotentReplay);

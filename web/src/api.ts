@@ -70,6 +70,8 @@ export interface McpTool {
   };
   available: boolean;
   readOnly: boolean;
+  destructive?: boolean;
+  idempotent?: boolean;
 }
 
 export interface McpCatalogue {
@@ -77,6 +79,7 @@ export interface McpCatalogue {
     name: string;
     version: string;
     transport: string;
+    protocolVersion?: string | null;
   };
   tools: McpTool[];
   writesEnabled: boolean;
@@ -100,19 +103,68 @@ export interface McpCall {
   };
 }
 
+export interface McpChatSource {
+  tool: string;
+  entityType: string;
+  entityId: string | null;
+  label: string | null;
+}
+
 export interface McpChatResult {
   message: string;
+  abstain: boolean;
+  stopReason: string;
+  sources: McpChatSource[];
   toolCalls: Array<{
     name: string;
     arguments: unknown;
     isError: boolean;
     durationMs: number;
+    errorCode?: string | null;
   }>;
   usage: {
     promptTokens: number;
     completionTokens: number;
     model: string;
   };
+}
+
+export interface ReadingPreview {
+  valid: boolean;
+  errors: string[];
+  meter: {
+    id: string;
+    serialNumber: string;
+    unit: string;
+    propertyId: string;
+    propertyName: string;
+  } | null;
+  duplicate: boolean;
+  previousReading: number | null;
+  baselineAverage: number | null;
+  projectedChangePercent: number | null;
+  proposalId: string | null;
+  confirmationToken: string | null;
+  expiresAt: string | null;
+}
+
+export interface RecordedReading {
+  reading: Reading;
+  auditId: string;
+  idempotentReplay: boolean;
+}
+
+export interface AuditEvent {
+  id: string;
+  occurredAt: string;
+  actor: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  idempotencyKey: string | null;
+  source: string;
+  correlationId: string | null;
+  details: unknown;
 }
 
 export class ApiError extends Error {
@@ -160,11 +212,20 @@ export const api = {
   anomalies: () => request<Anomaly[]>('/api/anomalies'),
   readings: (meterId: string, take = 12) =>
     request<Reading[]>(`/api/meters/${meterId}/readings?take=${take}`),
-  addReading: (meterId: string, body: { readingDate: string; value: number }) =>
-    request<Reading>(`/api/meters/${meterId}/readings`, {
+  previewReading: (meterId: string, body: { readingDate: string; value: number }) =>
+    request<ReadingPreview>(`/api/meters/${meterId}/readings/preview`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  recordReading: (meterId: string, confirmationToken: string) =>
+    request<RecordedReading>(`/api/meters/${meterId}/readings`, {
+      method: 'POST',
+      body: JSON.stringify({ confirmationToken }),
+    }),
+  auditEvents: (entityId?: string) =>
+    request<AuditEvent[]>(
+      `/api/audit/events${entityId ? `?entityId=${encodeURIComponent(entityId)}` : ''}`,
+    ),
   mcpTools: () => request<McpCatalogue>('/api/mcp/tools'),
   invokeMcpTool: (name: string, args: Record<string, unknown>) =>
     request<McpCall>(`/api/mcp/tools/${name}/invoke`, {

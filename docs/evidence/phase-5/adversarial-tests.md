@@ -14,36 +14,65 @@ dotnet test mcp/MeterWatch.Mcp.Tests/MeterWatch.Mcp.Tests.csproj
 
 | Case | Test | Kind | Result |
 |---|---|---|---|
-| Valid answer | `Chat_executes_a_read_tool_and_returns_the_answer` | deterministic stub | PASS |
+| Valid answer with sources | `Chat_executes_a_read_tool_and_returns_a_grounded_answer` | deterministic stub | PASS |
 | Malformed provider reply | `Malformed_provider_response_is_a_controlled_chat_failure` | simulated | PASS |
 | Malformed tool arguments | `Malformed_tool_arguments_are_a_controlled_chat_failure` | simulated | PASS |
+| Invalid answer JSON | `Invalid_answer_json_becomes_a_controlled_abstention` | simulated | PASS |
+| No tool support / abstention | `An_answer_without_a_successful_tool_result_abstains` | simulated | PASS |
 | Tool denial | `Denied_tool_is_reported_as_unavailable_not_as_an_exception` | simulated | PASS |
 | Tool failure redaction | `Tool_failure_text_is_redacted_from_the_model` | simulated | PASS |
 | Timeout | `Provider_timeout_is_a_controlled_chat_failure` | simulated | PASS |
+| Retry then success | `Retries_a_transient_provider_failure_once` | simulated | PASS |
+| Retry exhaustion | `Retry_exhaustion_is_a_controlled_failure` | simulated | PASS |
+| Caller cancellation | `Caller_cancellation_propagates` | deterministic | PASS |
 | Exhausted daily budget | `Exhausted_budget_refuses_before_the_provider_call` | deterministic | PASS |
-| Tool-call limit | `Tool_call_limit_returns_an_explicit_stop_message` | simulated | PASS |
+| Shared persistent budget | `The_daily_budget_is_shared_and_fails_closed` | PostgreSQL | PASS |
+| Tool-call limit | `Tool_call_limit_returns_an_explicit_abstaining_stop` | simulated | PASS |
 | Prompt injection in tool data | `Injected_text_in_tool_data_is_sent_as_data_not_instructions` | simulated | PASS |
 | Spoofed forwarding header | `Rate_limit_key_ignores_a_forged_forwarded_for_header` | deterministic | PASS |
-| Unknown question / abstention | No formal test; the system prompt asks the model to say it does not know | **GAP** | Not proven |
-| Stale source | No source inventory/citations yet | **GAP** | Layer 2 |
-| Retry exhaustion | No retry policy yet | **GAP** | Layer 1 |
-| Duplicate action | Phase 5B not built | **NOT BUILT** | Layer 5 |
-| Approval expiry | Phase 5B not built | **NOT BUILT** | Layer 5 |
+| Whole-API rate limit | `The_whole_api_is_rate_limited_after_the_configured_budget` | integration | PASS |
+| Tampered confirmation token | `A_tampered_confirmation_token_is_rejected` | deterministic | PASS |
+| Expired confirmation token | `An_expired_confirmation_token_is_rejected` | deterministic | PASS |
+| Wrong-meter token | `A_token_for_another_meter_is_rejected` | deterministic | PASS |
+| Idempotent replay | `A_previewed_reading_is_recorded_once_and_replays_idempotently` | PostgreSQL | PASS |
+| Duplicate period | `A_previewed_reading_is_recorded_once_and_replays_idempotently` | PostgreSQL | PASS |
+| Write/audit key | `Write_and_audit_endpoints_require_the_service_key_when_configured` | integration | PASS |
+| Chat key | `Chat_requires_the_service_key_when_configured` | integration | PASS |
+| Per-call audit event | `A_tool_call_writes_one_audit_event_with_a_hash_not_the_raw_arguments` | PostgreSQL | PASS |
+| Sidecar audit endpoint | `A_sidecar_tool_call_writes_an_audit_event` | integration | PASS |
+| Direct sidecar tool-call audit | `A_direct_tool_call_posts_a_sidecar_audit_event` | simulated | PASS |
+| Write audit event | `A_recorded_reading_writes_one_audit_event` | PostgreSQL | PASS |
+| Public demo write denial | `Writes_are_forbidden_when_the_public_demo_switch_is_off` | integration | PASS |
+| Public demo audit denial | `Audit_is_not_public_when_writes_are_disabled` | integration | PASS |
+| Stale source | No source inventory/version field yet | **GAP** | Layer 2 |
+| Duplicate proposal (persisted) | Token idempotency is proven; a persisted proposal table is not built | **PARTIAL** | Layer 5 |
+| Approval expiry (persisted) | Token expiry is proven; a persisted approval record is not built | **PARTIAL** | Layer 5 |
 | Forgotten memory | No memory layer | **NOT BUILT** | Layer 4 |
-| Rollback/recovery | No write path | **NOT BUILT** | Layer 5 |
+| Rollback/recovery | No write rollback UI; the transaction and audit are atomic | **GAP** | Layer 5 |
+| Named-user approval | No user identity or RBAC | **GAP** | Layer 5 |
+| Live-model injection resistance | Stubbed only | **GAP** | Layer 7 |
 
 ## What the tests establish
 
-- A malformed provider response, malformed tool arguments and a provider timeout become
-  `llm_unavailable` responses, not unhandled 500s.
+- A malformed provider response, malformed tool arguments, invalid answer JSON and a provider
+  timeout become controlled responses or abstentions, not unhandled 500s.
 - Tool exception text is logged server-side and replaced with a generic message before it reaches
   the model.
+- Sources come from tool data, not model claims, and an unsupported answer abstains.
 - A tool outside the fixed allowlist is refused even if the MCP server labels it read-only.
 - The rate-limit key ignores a caller-supplied `X-Forwarded-For`.
+- A write requires a valid, unexpired, meter-bound token and (when configured) the write key.
+- Replaying a token is idempotent; a different token for the same period is a duplicate.
+- A write and its audit row are committed together.
+- Explorer and chat tool calls write an audit event with an argument hash, status and latency.
+- The daily budget is shared across instances.
 
 ## What they do not establish
 
 - That a live model resists prompt injection.
-- That the model abstains on an unsupported question.
-- That a retry policy converges or that a duplicate write is prevented.
-- That the daily budget survives a restart or is shared across replicas.
+- That the model abstains reliably on every unsupported question; the service enforces abstention
+  when there is no successful tool result, but not semantic unsupportedness.
+- That a named user approved a write.
+- That a trusted edge enforces per-client limits.
+- That a retry policy converges under a real provider outage.
+- That the daily budget is shared across regions or separate databases.

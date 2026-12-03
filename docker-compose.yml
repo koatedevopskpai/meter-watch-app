@@ -27,6 +27,11 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__MeterWatch: Host=db;Port=5432;Database=meterwatch;Username=meterwatch;Password=localdev
       Features__WritesEnabled: "true"
+      Features__RequireWriteKey: ${METERWATCH_REQUIRE_WRITE_KEY:-false}
+      Features__WriteApiKey: ${METERWATCH_API_KEY:-}
+      Features__RequireChatKey: ${METERWATCH_REQUIRE_CHAT_KEY:-false}
+      Features__ChatApiKey: ${METERWATCH_CHAT_KEY:-}
+      Features__ConfirmationSigningKey: ${METERWATCH_CONFIRMATION_KEY:-local-dev-confirmation-key-change-me-32-chars}
       Database__AutoMigrate: "true"
       Seed__Enabled: "true"
       Mcp__Enabled: "true"
@@ -48,6 +53,9 @@ services:
       dockerfile: mcp/MeterWatch.Mcp/Dockerfile
     environment:
       METERWATCH_API_URL: http://api:8080
+      METERWATCH_API_KEY: ${METERWATCH_API_KEY:-}
+      METERWATCH_ACTOR: ${METERWATCH_ACTOR:-mcp-local}
+      METERWATCH_WRITES_ENABLED: "true"
       METERWATCH_THRESHOLD_PERCENT: ${ANOMALY_THRESHOLD_PERCENT:-20}
       ASPNETCORE_URLS: http://+:8081
     ports:
@@ -60,6 +68,7 @@ services:
       context: ./web
     environment:
       API_UPSTREAM: api:8080
+      WRITE_API_KEY: ${METERWATCH_API_KEY:-}
     ports:
       - "5173:80"
     depends_on:

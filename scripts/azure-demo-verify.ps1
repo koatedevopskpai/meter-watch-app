@@ -163,6 +163,18 @@ catch {
 Add-Check "MCP catalogue available" ($mcpTools.Status -eq 200 -and $mcpToolCount -ge 5) "tools=$mcpToolCount"
 Add-Check "MCP chat disabled in public demo" ($mcpTools.Status -eq 200 -and $mcpChatEnabled -eq $false) "chatEnabled=$mcpChatEnabled"
 
+$mcpToolNames = @()
+try {
+    $mcpToolNames = @($mcpToolsJson.tools | ForEach-Object { $_.name })
+}
+catch {
+}
+$writeToolsHidden = -not ($mcpToolNames -contains "preview_reading") -and -not ($mcpToolNames -contains "record_reading")
+Add-Check "MCP write tools hidden" $writeToolsHidden "tools=$($mcpToolNames -join ',')"
+
+$audit = Invoke-Request -Method GET -Url "$BaseUrl/api/audit/events"
+Add-Check "Audit endpoint private in public demo" ($audit.Status -eq 404) "HTTP $($audit.Status)"
+
 $mcpCall = Invoke-Request -Method POST -Url "$BaseUrl/api/mcp/tools/find_abnormal_use/invoke" -Body @{
     arguments = @{}
 }

@@ -11,6 +11,10 @@ public sealed class MeterWatchDbContext(DbContextOptions<MeterWatchDbContext> op
 
     public DbSet<MeterReading> Readings => Set<MeterReading>();
 
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    public DbSet<ChatBudgetDay> ChatBudgetDays => Set<ChatBudgetDay>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Property>(property =>
@@ -69,6 +73,40 @@ public sealed class MeterWatchDbContext(DbContextOptions<MeterWatchDbContext> op
                 .OnDelete(DeleteBehavior.Cascade);
 
             reading.ToTable(t => t.HasCheckConstraint("ck_meter_readings_value_positive", "value > 0"));
+        });
+
+        modelBuilder.Entity<AuditEvent>(audit =>
+        {
+            audit.ToTable("audit_events");
+            audit.HasKey(e => e.Id);
+
+            audit.Property(e => e.Id).HasColumnName("id");
+            audit.Property(e => e.OccurredAt).HasColumnName("occurred_at");
+            audit.Property(e => e.Actor).HasColumnName("actor").HasMaxLength(120).IsRequired();
+            audit.Property(e => e.Action).HasColumnName("action").HasMaxLength(120).IsRequired();
+            audit.Property(e => e.EntityType).HasColumnName("entity_type").HasMaxLength(64).IsRequired();
+            audit.Property(e => e.EntityId).HasColumnName("entity_id");
+            audit.Property(e => e.Before).HasColumnName("before").HasColumnType("jsonb");
+            audit.Property(e => e.After).HasColumnName("after").HasColumnType("jsonb");
+            audit.Property(e => e.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(200);
+            audit.Property(e => e.Source).HasColumnName("source").HasMaxLength(32).IsRequired();
+            audit.Property(e => e.CorrelationId).HasColumnName("correlation_id").HasMaxLength(120);
+            audit.Property(e => e.Details).HasColumnName("details").HasColumnType("jsonb");
+
+            audit.HasIndex(e => e.OccurredAt);
+            audit.HasIndex(e => new { e.Action, e.OccurredAt });
+            audit.HasIndex(e => e.EntityId);
+            audit.HasIndex(e => e.IdempotencyKey)
+                .IsUnique()
+                .HasFilter("idempotency_key IS NOT NULL");
+        });
+
+        modelBuilder.Entity<ChatBudgetDay>(budget =>
+        {
+            budget.ToTable("chat_budget");
+            budget.HasKey(b => b.Day);
+            budget.Property(b => b.Day).HasColumnName("day");
+            budget.Property(b => b.Used).HasColumnName("used").IsRequired();
         });
     }
 }

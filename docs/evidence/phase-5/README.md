@@ -1,6 +1,6 @@
 # Phase 5 evidence: MCP Explorer
 
-- Status: live in the rebuilt demo; P0–P2 and Phase A/B hardening deployed
+- Status: live in the rebuilt demo; P0–P2, Phase A/B and Phase C/D/E hardening deployed
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:23Z (teardown unchanged by the P0 redeploy)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
@@ -90,8 +90,32 @@ Deployed in `9bc478f`:
 - Tests: 41 API and 15 MCP server tests. The deterministic/simulated failure map is in
   [adversarial-tests.md](adversarial-tests.md).
 
-Known gaps remain: response schema and retry policy, citations/abstention, per-call audit, auth and
-edge rate limiting, and client-supplied assistant turns while chat is private.
+Known gaps at that point were response schema and retry policy, citations/abstention, per-call
+audit, auth and edge rate limiting, and client-supplied assistant turns while chat is private. The
+next section records the work that closed most of them.
+
+## Phase C/D/E: audit, grounding, controls and guarded writes
+
+Deployed in `PENDING_COMMIT`:
+
+- **Audit:** one `mcp.tool.called` event per Explorer/chat call with actor, tool, SHA-256 argument
+  hash, status, latency, source and correlation id; one `reading.created` event per confirmed write,
+  committed in the same transaction. `/api/audit/events` is private and key-protected when configured.
+- **Grounding:** the chat answer is a validated JSON contract with `message`, `abstain`, `sources`,
+  `stopReason`, tool trace and usage. Sources are extracted from tool data; an answer with no
+  successful tool result abstains; invalid answer JSON becomes a controlled abstention.
+- **Controls:** request timeout, cancellation, transient-provider retry with explicit exhaustion,
+  database-backed daily budget, chat/write service keys, whole-API rate limit, 5xx/latency alerts,
+  runbook, SHA-pinned CI actions and Trivy image scans.
+- **Guarded writes:** `preview_reading` -> `record_reading` with a five-minute HMAC token, exact-value
+  binding, single-use idempotency key, write-key gate and transactional audit. The public demo keeps
+  writes and chat off and advertises the five read tools only.
+- **Tests:** 61 API, 21 MCP server, 6 web tests. The failure map is in
+  [adversarial-tests.md](adversarial-tests.md), with details in
+  [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
+
+Known limits remain: no named-user approval/RBAC, no persisted proposal/assignee record, the edge
+limit is a shared bucket behind the proxy, and there is no live-model quality evaluation.
 
 ## Transport evidence
 

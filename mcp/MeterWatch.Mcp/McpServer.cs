@@ -22,7 +22,11 @@ public sealed class McpServer(McpTools tools)
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public async Task<JsonNode?> HandleAsync(JsonElement request, CancellationToken cancellationToken)
+    public async Task<JsonNode?> HandleAsync(
+        JsonElement request,
+        CancellationToken cancellationToken,
+        string auditSource = "stdio",
+        bool auditToolCalls = true)
     {
         if (request.ValueKind != JsonValueKind.Object
             || !request.TryGetProperty("method", out var methodElement)
@@ -72,7 +76,7 @@ public sealed class McpServer(McpTools tools)
                     });
 
                 case "tools/call":
-                    return await CallToolAsync(id, request, cancellationToken);
+                    return await CallToolAsync(id, request, cancellationToken, auditSource, auditToolCalls);
 
                 default:
                     return Error(id, -32601, $"Method '{method}' was not found.");
@@ -88,7 +92,9 @@ public sealed class McpServer(McpTools tools)
     private async Task<JsonNode> CallToolAsync(
         JsonNode id,
         JsonElement request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string auditSource,
+        bool auditToolCalls)
     {
         if (!request.TryGetProperty("params", out var parameters)
             || !parameters.TryGetProperty("name", out var nameElement)
@@ -109,7 +115,12 @@ public sealed class McpServer(McpTools tools)
 
         try
         {
-            var result = await tools.CallAsync(name, arguments, cancellationToken);
+            var result = await tools.CallAsync(
+                name,
+                arguments,
+                cancellationToken,
+                auditToolCalls,
+                auditSource);
             var structured = JsonSerializer.SerializeToNode(result, JsonOptions);
             var text = BuildSummary(name, structured);
 
@@ -128,19 +139,27 @@ public sealed class McpServer(McpTools tools)
         {
             return Error(id, -32602, exception.Message);
         }
+        catch (McpApiException exception)
+        {
+            Console.Error.WriteLine($"MCP tool '{name}' API failure: {exception.Code} HTTP {exception.StatusCode}");
+            var detail = exception.Code == "api_unavailable"
+                ? "The Meter Watch API is unavailable. Try again shortly."
+                : exception.Message;
+            return ToolError(id, exception.Code, detail);
+        }
         catch (McpUpstreamException exception)
         {
             Console.Error.WriteLine($"MCP tool '{name}' upstream failure: {exception}");
-            return ToolError(id, "The Meter Watch API is unavailable. Try again shortly.");
+            return ToolError(id, "api_unavailable", "The Meter Watch API is unavailable. Try again shortly.");
         }
         catch (KeyNotFoundException exception)
         {
-            return ToolError(id, exception.Message);
+            return ToolError(id, "not_found", exception.Message);
         }
         catch (Exception exception)
         {
             Console.Error.WriteLine($"MCP tool '{name}' failed: {exception}");
-            return ToolError(id, "The tool failed. Try a narrower request.");
+            return ToolError(id, "tool_failed", "The tool failed. Try a narrower request.");
         }
     }
 
@@ -189,8 +208,8 @@ public sealed class McpServer(McpTools tools)
             ["annotations"] = new JsonObject
             {
                 ["readOnlyHint"] = tool.ReadOnly,
-                ["destructiveHint"] = false,
-                ["idempotentHint"] = true,
+                ["destructiveHint"] = tool.Destructive,
+                ["idempotentHint"] = tool.Idempotent,
                 ["openWorldHint"] = false,
             },
         };
@@ -206,7 +225,7 @@ public sealed class McpServer(McpTools tools)
         };
     }
 
-    private static JsonObject ToolError(JsonNode id, string message)
+    private static JsonObject ToolError(JsonNode id, string code, string message)
     {
         return Response(id, new JsonObject
         {
@@ -215,6 +234,11 @@ public sealed class McpServer(McpTools tools)
                 ["type"] = "text",
                 ["text"] = message,
             }),
+            ["structuredContent"] = new JsonObject
+            {
+                ["errorCode"] = code,
+                ["detail"] = message,
+            },
             ["isError"] = true,
         });
     }

@@ -22,7 +22,7 @@ for a short, cost-capped public demo window.
 | 2 | End-to-end tests, accessibility and responsive checks | Complete |
 | 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Applied 2026-12-02 — 15 resources in `rg-meter-watch-demo` |
 | 4 | Public read-only demo, evidence capture, teardown | Complete — 48-hour window, [evidence](docs/evidence/phase-4/README.md), scheduled teardown validated |
-| 5 | MCP boundary: read tools, in-browser MCP Explorer, private chat | Complete - [evidence](docs/evidence/phase-5/README.md); guarded writes are 5B |
+| 5 | MCP boundary: read tools, in-browser MCP Explorer, private chat, audit, grounding, guarded writes | Complete - [evidence](docs/evidence/phase-5/README.md); writes stay off in the public demo |
 
 Phase 2 evidence, including the 375px capture and test results, is in
 [docs/evidence/2026-11-27-phase2](docs/evidence/2026-11-27-phase2/README.md). Phase 3 records the
@@ -30,7 +30,9 @@ Terraform validation before the first apply in
 [docs/evidence/2026-11-27-phase3-terraform.md](docs/evidence/2026-11-27-phase3-terraform.md).
 
 The public demo is read-only by design. The write path is enabled locally and in end-to-end tests,
-so the full create flow can be demonstrated without exposing an unauthenticated write endpoint.
+so the full preview -> confirm flow can be demonstrated without exposing an unauthenticated write
+endpoint. Every write is bound to a short-lived HMAC confirmation token, requires the service key
+when configured, and creates one audit event in the same transaction.
 
 ### MCP Explorer
 
@@ -40,7 +42,8 @@ Phase 5 adds a reviewer-facing MCP surface. The console has an **MCP Explorer** 
 - a runner for the read-only tools,
 - the human-readable result and the JSON-RPC transcript,
 - a browser-session call log,
-- a disabled private-chat panel in the public demo.
+- a disabled private-chat panel in the public demo,
+- in local/private mode, a `preview_reading` -> `record_reading` flow with a one-click token handoff.
 
 The browser calls the API gateway, which completes the MCP `initialize` lifecycle and calls the
 server over JSON-RPC. The MCP server runs as an internal sidecar in the API Container App; it has no
@@ -69,6 +72,18 @@ docker compose up -d --build api
 
 The public Azure demo keeps `LlmChat__Enabled=false`; it never asks a reviewer for a key and never
 spends model tokens. The deterministic runner is the reviewer path.
+
+Private chat can require a service key as well:
+
+```powershell
+$env:METERWATCH_REQUIRE_CHAT_KEY = "true"
+$env:METERWATCH_CHAT_KEY = "<shared private-mode key>"
+```
+
+The chat answer is a validated JSON contract: `message`, `abstain`, `sources`, `stopReason` and the
+tool trace. The service abstains when no successful tool result supports an answer, extracts sources
+from the tool data rather than trusting the model, retries transient provider failures, and uses a
+database-backed daily budget shared across replicas.
 
 ## Architecture
 
@@ -132,6 +147,9 @@ Constraints that matter:
 - `meter_readings (meter_id, reading_date)` is unique, so a period can only be recorded once.
 - `meter_readings.value > 0` is enforced by the database as well as the API.
 - Deleting a property cascades to its meters and readings.
+- `audit_events` is append-only. `idempotency_key` is unique when present, so a confirmation token
+  cannot create two readings.
+- `chat_budget (day, used)` is the shared daily chat counter.
 
 ## API
 
@@ -143,13 +161,46 @@ Constraints that matter:
 | `GET` | `/api/properties` | Properties with meter counts |
 | `GET` | `/api/properties/{id}` | Property, meters, latest and previous reading |
 | `GET` | `/api/meters/{id}/readings?take=12` | Readings, newest first, capped at 120 |
-| `POST` | `/api/meters/{id}/readings` | Add a manual reading when writes are enabled |
+| `POST` | `/api/meters/{id}/readings/preview` | Validate a reading and issue a short-lived confirmation token |
+| `POST` | `/api/meters/{id}/readings` | Commit a previewed reading using only the confirmation token |
 | `GET` | `/api/anomalies?threshold=0.2` | Meters above their trailing baseline |
+| `GET` | `/api/audit/events?entityId=` | Capped audit trail; private/operator surface |
+| `GET` | `/api/mcp/tools` | MCP catalogue with schemas and annotations |
+| `POST` | `/api/mcp/tools/{name}/invoke` | Allowlisted MCP tool call with transcript and audit |
+| `POST` | `/api/mcp/chat` | Private-mode chat over read-only MCP tools |
 
 Swagger UI is available at `http://localhost:8080/swagger` in Development.
 
-Errors use RFC 7807 Problem Details. A duplicate reading returns `409`, an invalid value or date
-returns `400`, a missing meter returns `404`, and writes on the public demo return `403`.
+Errors use RFC 7807 Problem Details. A duplicate reading returns `409`, an invalid preview returns
+`200` with `valid=false` and field errors, a tampered token returns `400`, an expired token returns
+`410`, a missing meter returns `404`, a missing service key returns `401`, and writes on the public
+demo return `403`.
+
+### Guarded writes
+
+`POST /api/meters/{id}/readings` no longer accepts a raw date and value. The caller must first call
+`preview`, which validates the reading, checks the duplicate period and returns a token:
+
+```json
+{
+  "valid": true,
+  "duplicate": false,
+  "previousReading": 1880,
+  "projectedChangePercent": 166.0,
+  "proposalId": "…",
+  "confirmationToken": "<payload>.<signature>",
+  "expiresAt": "2026-12-03T15:05:00Z"
+}
+```
+
+The token is HMAC-SHA256 signed with `Features:ConfirmationSigningKey`, expires after five minutes,
+is bound to the exact meter, date, value and source, and is single-use. `record_reading` takes only
+the token, so the model cannot change a value between preview and write. The audit row uses the
+proposal id as its idempotency key; replaying the same token returns the original reading instead of
+creating a duplicate. A write and its audit row are saved in one transaction.
+
+Local writes require the signing key. Compose supplies a development key; a private deployment must
+set `METERWATCH_CONFIRMATION_KEY` or `Features:ConfirmationSigningKey` from a secret store.
 
 ### Anomaly rule
 
@@ -203,16 +254,20 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 41 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 61 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
-the real HTTP pipeline. The MCP server has 15 protocol and transport tests; the chat suite covers
-malformed provider output, tool denial, redaction, timeout, budget and tool-call limits. The React
-suite has 6 tests covering formatting and the anomaly panel.
+the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
+service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 21 protocol
+and transport tests, including the guarded preview -> record flow and error mapping. The chat suite
+covers malformed provider output, invalid answer JSON, abstention, sources, tool denial, redaction,
+timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 6 tests
+covering formatting and the anomaly panel.
 
 The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 26 live checks (22 passed, 4 skipped).
 With writes enabled locally the suite is 26 passed and 4 skipped. It builds and starts the Compose stack, waits for readiness, exercises the real
-write form, asserts no horizontal overflow, and runs axe-core against the console and the open write
-form. It requires Docker and cleans up any manual readings before and after the run.
+preview -> confirm write form, asserts no horizontal overflow, and runs axe-core against the console
+and the open write form. It requires Docker and cleans up any manual readings before and after the
+run.
 
 Terraform is validated without Azure credentials:
 
@@ -220,6 +275,21 @@ Terraform is validated without Azure credentials:
 terraform -chdir=infra/terraform/environments/demo init -backend=false
 terraform -chdir=infra/terraform/environments/demo validate
 ```
+
+### Operational controls
+
+- PR CI runs the .NET, web and Terraform gates, pins every action to a commit SHA, and scans the API,
+  MCP and web images with Trivy at `CRITICAL` severity.
+- The whole `/api` surface has a coarse fixed-window rate limit keyed on the immediate peer. The MCP
+  gateway has a stricter limit. Behind the web proxy this is a shared bucket, not a per-browser
+  limit; a trusted edge should replace it.
+- Every Explorer and chat tool call writes an audit event with actor, tool, argument hash, status,
+  latency and correlation id. The audit read endpoint is private/operator-only.
+- The private chat endpoint can require a service key, has an explicit request timeout, retries
+  transient provider failures, and records an explicit stop reason.
+- The daily chat budget is a shared PostgreSQL row, not a process counter.
+- Terraform creates 5xx and latency metric alerts when `BUDGET_CONTACT_EMAIL` or `ALERT_EMAIL` is set.
+- The short incident runbook is [docs/runbooks/incident-response.md](docs/runbooks/incident-response.md).
 
 ## Demo data
 
@@ -255,6 +325,7 @@ rg-meter-watch-demo
 ├── user-assigned identity  AcrPull + Key Vault Secrets User
 ├── Key Vault  PostgreSQL password and connection string
 ├── Log Analytics + Application Insights
+├── optional 5xx and latency metric alerts with an email action group
 └── optional monthly budget with 80% and 100% alerts
 ```
 
@@ -420,13 +491,12 @@ See [docs/adr/0001-read-only-public-demo.md](docs/adr/0001-read-only-public-demo
 
 Deliberately out of scope for the portfolio window:
 
-- Authentication, authorisation and per-landlord tenant isolation.
-- Audit trail and idempotency keys for writes.
+- Named-user authentication, authorisation, RBAC and per-landlord tenant isolation.
+- A persisted proposal/approval record with an assignee and an approval screen.
 - CSV import pipeline for real meter readings.
-- Rate limiting, WAF and request size limits at the edge.
+- WAF, trusted per-client edge limits and request-size limits.
 - Seasonal/weather-normalised anomaly detection with backtesting.
 - Private endpoints for ACR and Key Vault, NAT for stable egress, custom domain and WAF.
 - Backup and point-in-time-restore policy with a tested restore.
-- Alert rules on 5xx rate, latency and database connections; log retention tuning.
+- Database-connection alerts and log retention tuning.
 - Moving the generated database password out of Terraform state with write-only arguments.
-- Playwright against the deployed URL, including the read-only assertion in the browser.

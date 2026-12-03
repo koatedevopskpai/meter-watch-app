@@ -2,7 +2,7 @@
 
 - Shared source: the local-only `agentic-engineering-standards` repository, `v1.0.0` (not published)
 - Date: 2026-12-03
-- Status: phase 5A is read-only; phase 5B covers writes and human approval
+- Status: phase 5A read tools and phase 5B guarded writes are implemented; the public demo stays read-only
 
 This section was moved out of the shared template so the standard stays project-neutral.
 
@@ -21,35 +21,39 @@ This section was moved out of the shared template so the standard stays project-
 | Layer | State |
 |---|---|
 | 0 | Deterministic domain, EF Core schema, seeded data and API |
-| 1 | Private, read-only chat loop with tool-call, token and daily-request caps; malformed output and timeouts become `llm_unavailable` |
-| 2 | Answers come from MCP tool data; citations and formal abstention are still thin |
-| 3 | Five read-only MCP tools with input/output schemas, allowlist, timeouts and redacted errors |
-| 4 | Not implemented |
-| 5 | Not implemented; phase 5B |
-| 6 | Not implemented |
-| 7 | 41 API, 15 MCP server, 6 web tests; adversarial map; 21/21 live verifier; 22 live browser checks; raw stdio session |
-| 8 | Public read-only demo; private chat is server-side only; auth and edge rate limiting are future work |
+| 1 | Strict JSON answer contract, explicit stop reasons, request timeout, caller cancellation, transient-provider retry, tool/token caps and a database-backed daily budget |
+| 2 | Answers carry deterministically extracted sources and an abstention flag; the system prompt treats tool output as data, never instructions |
+| 3 | Five read-only MCP tools plus guarded `preview_reading` / `record_reading` in private mode; input/output schemas, fixed allowlist, timeouts, redacted errors and a per-call audit event |
+| 4 | Not implemented; no memory layer |
+| 5 | Guarded write: short-lived HMAC confirmation token, exact-value binding, single-use idempotency key, service-key gate, one transactional audit row; no user identity or assignee approval UI |
+| 6 | Not implemented; no document or photo intake |
+| 7 | 61 API, 21 MCP server, 6 web tests; adversarial map; 21/21 live verifier; 22 live browser checks; raw stdio session |
+| 8 | Service key for writes/private chat, global API rate limit, 5xx/latency alerts, runbook, SHA-pinned CI actions and Trivy image scans; no user auth or trusted per-client edge limit |
 
 Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), including the
 [MCP Explorer screenshots](../evidence/phase-5/mcp-desktop-1440.png), the
-[live tool call](../evidence/phase-5/mcp-live-call.json) and the
-[raw stdio session](../evidence/phase-5/stdio-session.md) and the [adversarial test map](../evidence/phase-5/adversarial-tests.md). The repository also has PR CI for the
-.NET, web and Terraform checks.
+[live tool call](../evidence/phase-5/mcp-live-call.json), the
+[raw stdio session](../evidence/phase-5/stdio-session.md), the
+[adversarial test map](../evidence/phase-5/adversarial-tests.md), the
+[guarded write evidence](../evidence/phase-5/guarded-writes.md) and the
+[controls evidence](../evidence/phase-5/controls.md). The repository also has PR CI for the .NET,
+web, Terraform and container-scan checks.
 
 ## Remaining gaps against the standard
 
-- **Layer 1:** the chat loop still needs a strict response contract, retry policy and
-  cancellation/stop states. Malformed provider output and timeouts are now controlled failures.
-- **Layer 2:** the assistant should cite the tool records it used and abstain when no tool result
-  supports the answer.
-- **Layer 3:** each MCP tool call should emit an audit event with actor, tool, argument hash, result
-  status and latency.
-- **Layer 5:** writes are correctly deferred. Do not expose `record_reading` until the proposal,
-  separate approval, expiry, idempotency and audit flow exists.
-- **Layer 8:** no authentication or edge rate limiting; keep the public surface read-only and chat
-  private until those controls exist. The MCP limit is keyed on the immediate peer, so behind the
-  proxy it is a global bucket, not per-client. The chat endpoint still accepts client-supplied
-  assistant turns; that is low risk only while chat is private.
+- **Layer 3:** the fixed allowlist is intersected with the server's annotations, but the MCP server
+  and gateway are separate processes and must stay in sync. A contract test covers the catalogue.
+- **Layer 4:** no memory or user preferences. This is deliberate; there is no consented data to
+  remember.
+- **Layer 5:** the confirmation token is the approval artifact. There is no authenticated property
+  manager, no assignee, and no persisted proposal table. Do not claim "approved by a named user"
+  until that identity layer exists.
+- **Layer 6:** no documents, photos or field-location preservation.
+- **Layer 7:** the adversarial set is deterministic or simulated; there is no live-model quality
+  evaluation and no real-user trial.
+- **Layer 8:** the service key is shared-secret authentication, not user auth. The rate limit is
+  keyed on the immediate peer, so behind the web proxy it is a shared bucket. A trusted edge should
+  replace it before public chat or writes.
 
 The operating rule is the standard's core rule: model output is untrusted text, not authority. The
 application authorises the exact action at the action boundary.

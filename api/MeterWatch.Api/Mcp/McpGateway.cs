@@ -22,7 +22,9 @@ public sealed record McpToolInfo(
     JsonElement InputSchema,
     JsonElement OutputSchema,
     JsonElement Annotations,
-    bool ReadOnly);
+    bool ReadOnly,
+    bool Destructive = false,
+    bool Idempotent = true);
 
 public sealed record McpCallResult(
     string Tool,
@@ -47,7 +49,7 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
 
     // The server's readOnlyHint is necessary but not sufficient. Keep a fixed second gate so a
     // mislabelled tool cannot become callable.
-    private static readonly HashSet<string> AllowedToolNames =
+    private static readonly HashSet<string> AllowedReadToolNames =
     [
         "list_properties",
         "get_property",
@@ -56,12 +58,21 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
         "get_portfolio_summary",
     ];
 
+    private static readonly HashSet<string> AllowedWriteToolNames =
+    [
+        "preview_reading",
+        "record_reading",
+    ];
+
     private static readonly SemaphoreSlim InitLock = new(1, 1);
 
     private readonly string _serverUrl = configuration["Mcp:ServerUrl"] ?? "http://localhost:8081/mcp";
+    private readonly bool _writesEnabled = configuration.GetValue<bool>("Features:WritesEnabled");
     private long _requestId;
 
     public bool IsEnabled => configuration.GetValue<bool>("Mcp:Enabled");
+
+    public bool WritesEnabled => _writesEnabled;
 
     public string? ServerProtocolVersion =>
         cache.TryGetValue(SessionCacheKey, out string? version) ? version : null;
@@ -91,10 +102,7 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
         }
 
         var allowed = tools.EnumerateArray()
-            .Where(tool => IsReadOnly(tool)
-                && tool.TryGetProperty("name", out var nameElement)
-                && nameElement.ValueKind == JsonValueKind.String
-                && AllowedToolNames.Contains(nameElement.GetString()!))
+            .Where(tool => IsAllowed(tool, _writesEnabled))
             .Select(tool => new McpToolInfo(
                 tool.GetProperty("name").GetString()!,
                 tool.TryGetProperty("description", out var description)
@@ -109,7 +117,9 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
                 tool.TryGetProperty("annotations", out var annotations)
                     ? annotations.Clone()
                     : JsonDocument.Parse("{}").RootElement.Clone(),
-                true))
+                IsReadOnly(tool),
+                IsDestructive(tool),
+                IsIdempotent(tool)))
             .ToList();
 
         cache.Set(ToolsCacheKey, allowed, TimeSpan.FromSeconds(60));
@@ -237,7 +247,13 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
     private async Task PostNotificationAsync(JsonObject notification, CancellationToken cancellationToken)
     {
         using var content = new StringContent(notification.ToJsonString(), Encoding.UTF8, "application/json");
-        using var response = await http.PostAsync(_serverUrl, content, cancellationToken);
+        using var message = new HttpRequestMessage(HttpMethod.Post, _serverUrl)
+        {
+            Content = content,
+        };
+        message.Headers.TryAddWithoutValidation("X-Mcp-Gateway", "true");
+
+        using var response = await http.SendAsync(message, cancellationToken);
         if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Accepted or HttpStatusCode.NoContent))
         {
             throw new McpUnavailableException($"The MCP server rejected the notification with HTTP {(int)response.StatusCode}.");
@@ -247,7 +263,13 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
     private async Task<JsonElement> PostAsync(JsonObject request, CancellationToken cancellationToken)
     {
         using var content = new StringContent(request.ToJsonString(), Encoding.UTF8, "application/json");
-        using var response = await http.PostAsync(_serverUrl, content, cancellationToken);
+        using var message = new HttpRequestMessage(HttpMethod.Post, _serverUrl)
+        {
+            Content = content,
+        };
+        message.Headers.TryAddWithoutValidation("X-Mcp-Gateway", "true");
+
+        using var response = await http.SendAsync(message, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -263,11 +285,50 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
         return body.Clone();
     }
 
+    private static bool IsAllowed(JsonElement tool, bool writesEnabled)
+    {
+        if (!tool.TryGetProperty("name", out var nameElement)
+            || nameElement.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        var name = nameElement.GetString()!;
+        if (AllowedReadToolNames.Contains(name))
+        {
+            return IsReadOnly(tool);
+        }
+
+        if (!writesEnabled || !AllowedWriteToolNames.Contains(name))
+        {
+            return false;
+        }
+
+        // Preview is read-only; record must be explicitly destructive.
+        return name == "preview_reading" ? IsReadOnly(tool) : IsDestructive(tool);
+    }
+
     private static bool IsReadOnly(JsonElement tool)
+    {
+        return GetAnnotation(tool, "readOnlyHint") == JsonValueKind.True;
+    }
+
+    private static bool IsDestructive(JsonElement tool)
+    {
+        return GetAnnotation(tool, "destructiveHint") == JsonValueKind.True;
+    }
+
+    private static bool IsIdempotent(JsonElement tool)
+    {
+        return GetAnnotation(tool, "idempotentHint") != JsonValueKind.False;
+    }
+
+    private static JsonValueKind GetAnnotation(JsonElement tool, string name)
     {
         return tool.TryGetProperty("annotations", out var annotations)
             && annotations.ValueKind == JsonValueKind.Object
-            && annotations.TryGetProperty("readOnlyHint", out var readOnly)
-            && readOnly.ValueKind == JsonValueKind.True;
+            && annotations.TryGetProperty(name, out var value)
+                ? value.ValueKind
+                : JsonValueKind.Undefined;
     }
 }

@@ -154,6 +154,11 @@ resource "azurerm_container_app" "api" {
       }
 
       env {
+        name  = "METERWATCH_WRITES_ENABLED"
+        value = tostring(var.writes_enabled)
+      }
+
+      env {
         name  = "METERWATCH_THRESHOLD_PERCENT"
         value = tostring(var.anomaly_threshold_percent)
       }
@@ -224,6 +229,11 @@ resource "azurerm_container_app" "web" {
       env {
         name  = "API_UPSTREAM"
         value = azurerm_container_app.api.ingress[0].fqdn
+      }
+
+      env {
+        name  = "WRITE_API_KEY"
+        value = ""
       }
     }
   }

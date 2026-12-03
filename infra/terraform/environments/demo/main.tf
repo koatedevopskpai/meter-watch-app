@@ -10,9 +10,10 @@ locals {
     owner       = var.owner
   }
 
-  api_image = "${azurerm_container_registry.main.login_server}/meterwatch-api:${var.image_tag}"
-  web_image = "${azurerm_container_registry.main.login_server}/meterwatch-web:${var.image_tag}"
-  mcp_image = "${azurerm_container_registry.main.login_server}/meterwatch-mcp:${var.image_tag}"
+  api_image   = "${azurerm_container_registry.main.login_server}/meterwatch-api:${var.image_tag}"
+  web_image   = "${azurerm_container_registry.main.login_server}/meterwatch-web:${var.image_tag}"
+  mcp_image   = "${azurerm_container_registry.main.login_server}/meterwatch-mcp:${var.image_tag}"
+  alert_email = var.alert_email != "" ? var.alert_email : var.budget_contact_email
 
   postgres_connection_string = join(";", [
     "Host=${azurerm_postgresql_flexible_server.main.fqdn}",

@@ -30,7 +30,9 @@ test.describe('write flow', () => {
     await card.getByRole('button', { name: 'Add reading' }).click();
     await card.locator('input[type="date"]').fill(availableReadingDate());
     await card.locator('input[type="number"]').fill('5000');
-    await card.getByRole('button', { name: 'Save reading' }).click();
+    await card.getByRole('button', { name: 'Preview reading' }).click();
+    await expect(card.getByRole('group', { name: 'Confirm reading' })).toBeVisible();
+    await card.getByRole('button', { name: 'Confirm reading' }).click();
 
     await expect(card.locator('.meter-value')).toContainText('5,000');
     await expect(page.locator('.anomaly-row')).toHaveCount(3);
@@ -47,13 +49,14 @@ test.describe('write flow', () => {
     await card.getByRole('button', { name: 'Add reading' }).click();
     await card.locator('input[type="date"]').fill(date);
     await card.locator('input[type="number"]').fill('100');
-    await card.getByRole('button', { name: 'Save reading' }).click();
+    await card.getByRole('button', { name: 'Preview reading' }).click();
+    await card.getByRole('button', { name: 'Confirm reading' }).click();
     await expect(card.locator('.meter-value')).toContainText('100');
 
     await card.getByRole('button', { name: 'Add reading' }).click();
     await card.locator('input[type="date"]').fill(date);
     await card.locator('input[type="number"]').fill('200');
-    await card.getByRole('button', { name: 'Save reading' }).click();
+    await card.getByRole('button', { name: 'Preview reading' }).click();
 
     await expect(card.getByRole('alert')).toContainText('already exists');
     await expect(card.locator('.meter-value')).toContainText('100');

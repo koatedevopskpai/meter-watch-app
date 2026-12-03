@@ -1,6 +1,8 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using MeterWatch.Api.Configuration;
+using MeterWatch.Api.Security;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MeterWatch.Api.Mcp;
 
@@ -41,8 +43,10 @@ public static class McpEndpoints
                         tool.Annotations,
                         available = true,
                         tool.ReadOnly,
+                        tool.Destructive,
+                        tool.Idempotent,
                     }),
-                    writesEnabled = configuration.GetValue<bool>("Features:WritesEnabled"),
+                    writesEnabled = gateway.WritesEnabled,
                     chatEnabled = LlmChatService.IsEnabled(configuration),
                 });
             }
@@ -55,7 +59,10 @@ public static class McpEndpoints
         group.MapPost("/tools/{name}/invoke", async (
             string name,
             JsonElement body,
+            HttpContext context,
             McpGateway gateway,
+            IAuditWriter audit,
+            ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
             if (!gateway.IsEnabled)
@@ -69,9 +76,19 @@ public static class McpEndpoints
                     ? argumentElement
                     : JsonDocument.Parse("{}").RootElement;
 
+            var actor = ActorFrom(context);
+            var correlationId = CorrelationIdFrom(context);
+            var status = "error";
+            string? errorCode = null;
+            var durationMs = 0L;
+
             try
             {
                 var result = await gateway.CallToolAsync(name, arguments, cancellationToken);
+                durationMs = result.DurationMs;
+                status = result.IsError ? "error" : "ok";
+                errorCode = result.IsError ? "tool_error" : null;
+
                 return Results.Ok(new
                 {
                     tool = result.Tool,
@@ -87,12 +104,16 @@ public static class McpEndpoints
             }
             catch (McpToolNotAllowedException exception)
             {
+                status = "denied";
+                errorCode = "tool_not_allowed";
                 return Results.Json(
                     new { error = "tool_not_allowed", detail = exception.Message },
                     statusCode: StatusCodes.Status403Forbidden);
             }
             catch (McpProtocolException exception)
             {
+                status = "rejected";
+                errorCode = "mcp_protocol_error";
                 return Results.Json(
                     new
                     {
@@ -104,13 +125,38 @@ public static class McpEndpoints
             }
             catch (McpUnavailableException exception)
             {
+                status = "unavailable";
+                errorCode = "mcp_unavailable";
                 return McpUnavailable(exception.Message);
+            }
+            catch (Exception exception)
+            {
+                status = "error";
+                errorCode = "tool_failed";
+                loggerFactory.CreateLogger("McpInvoke").LogError(exception, "MCP tool invocation failed.");
+                return Results.Json(
+                    new { error = "tool_failed", detail = "The tool call failed." },
+                    statusCode: StatusCodes.Status500InternalServerError);
+            }
+            finally
+            {
+                await AuditAsync(audit, new ToolCallAudit(
+                    actor,
+                    name,
+                    arguments.GetRawText(),
+                    status,
+                    durationMs,
+                    "explorer",
+                    correlationId,
+                    errorCode), loggerFactory, cancellationToken);
             }
         });
 
         group.MapPost("/chat", async (
             JsonElement body,
+            HttpContext context,
             LlmChatService chat,
+            IOptions<FeatureOptions> features,
             IConfiguration configuration,
             ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
@@ -120,6 +166,14 @@ public static class McpEndpoints
                 return Results.Json(
                     new { error = "chat_disabled", detail = "Chat is private mode only." },
                     statusCode: StatusCodes.Status404NotFound);
+            }
+
+            if (features.Value.RequireChatKey
+                && !ApiKeyAuth.IsAuthorized(context, features.Value.ChatApiKey))
+            {
+                return Results.Json(
+                    new { error = "unauthorized", detail = "A chat service key is required." },
+                    statusCode: StatusCodes.Status401Unauthorized);
             }
 
             if (body.ValueKind != JsonValueKind.Object
@@ -145,16 +199,30 @@ public static class McpEndpoints
 
             try
             {
-                var result = await chat.ChatAsync(messages, cancellationToken);
+                var result = await chat.ChatAsync(
+                    messages,
+                    cancellationToken,
+                    CorrelationIdFrom(context));
+
                 return Results.Ok(new
                 {
                     message = result.Message,
+                    abstain = result.Abstain,
+                    stopReason = result.StopReason.ToString().ToLowerInvariant(),
+                    sources = result.Sources.Select(source => new
+                    {
+                        source.Tool,
+                        source.EntityType,
+                        source.EntityId,
+                        source.Label,
+                    }),
                     toolCalls = result.ToolCalls.Select(call => new
                     {
                         call.Name,
                         call.Arguments,
                         call.IsError,
                         call.DurationMs,
+                        call.ErrorCode,
                     }),
                     usage = result.Usage,
                 });
@@ -175,6 +243,34 @@ public static class McpEndpoints
         });
 
         return app;
+    }
+
+    private static async Task AuditAsync(
+        IAuditWriter audit,
+        ToolCallAudit record,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await audit.RecordToolCallAsync(record, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            loggerFactory.CreateLogger("McpAudit").LogWarning(exception, "Could not write the tool-call audit event.");
+        }
+    }
+
+    private static string ActorFrom(HttpContext context)
+    {
+        var actor = context.Request.Headers["X-Actor"].FirstOrDefault();
+        return string.IsNullOrWhiteSpace(actor) ? "public-explorer" : actor;
+    }
+
+    private static string CorrelationIdFrom(HttpContext context)
+    {
+        var correlation = context.Request.Headers["X-Correlation-Id"].FirstOrDefault();
+        return string.IsNullOrWhiteSpace(correlation) ? context.TraceIdentifier : correlation;
     }
 
     private static IResult McpUnavailable(string? detail = null)

@@ -5,6 +5,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MeterWatch.Api.Contracts;
 using MeterWatch.Api.Domain;
+using MeterWatch.Api.Mcp;
+using MeterWatch.Api.Security;
+using Microsoft.Extensions.Configuration;
 
 namespace MeterWatch.Api.Tests;
 
@@ -192,41 +195,61 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
     }
 
     [Fact]
-    public async Task A_manual_reading_can_be_added_and_duplicates_are_rejected()
+    public async Task A_previewed_reading_is_recorded_once_and_replays_idempotently()
     {
         var client = _factory.CreateClient();
         var meter = await FindMeter(client, "E-1003");
-        var request = new { readingDate = "2024-06-15", value = 123.456m };
+        var readingDate = "2024-06-15";
 
-        var created = await client.PostAsJsonAsync($"/api/meters/{meter.Id}/readings", request);
+        var first = await PreviewAsync(client, meter.Id, readingDate, 123.456m);
+        var second = await PreviewAsync(client, meter.Id, readingDate, 123.456m);
 
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var reading = await created.Content.ReadFromJsonAsync<ReadingDto>(Json);
-        Assert.NotNull(reading);
-        Assert.Equal(123.456m, reading.Value);
-        Assert.Equal(ReadingSource.Manual, reading.Source);
+        Assert.True(first.Preview.Valid);
+        Assert.NotNull(first.Preview.ConfirmationToken);
+        Assert.True(second.Preview.Valid);
 
-        var duplicate = await client.PostAsJsonAsync($"/api/meters/{meter.Id}/readings", request);
+        var created = await RecordAsync(client, meter.Id, first.Preview.ConfirmationToken!);
+        Assert.True(
+            created.StatusCode == HttpStatusCode.Created,
+            await created.Content.ReadAsStringAsync());
+        var recorded = await created.Content.ReadFromJsonAsync<RecordedReadingDto>(Json);
+        Assert.NotNull(recorded);
+        Assert.False(recorded.IdempotentReplay);
+        Assert.Equal(123.456m, recorded.Reading.Value);
+        Assert.Equal(ReadingSource.Manual, recorded.Reading.Source);
 
+        var replay = await RecordAsync(client, meter.Id, first.Preview.ConfirmationToken!);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        var replayed = await replay.Content.ReadFromJsonAsync<RecordedReadingDto>(Json);
+        Assert.NotNull(replayed);
+        Assert.True(replayed.IdempotentReplay);
+        Assert.Equal(recorded.Reading.Id, replayed.Reading.Id);
+        Assert.Equal(recorded.AuditId, replayed.AuditId);
+
+        var duplicate = await RecordAsync(client, meter.Id, second.Preview.ConfirmationToken!);
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
     }
 
     [Fact]
-    public async Task Invalid_readings_are_rejected()
+    public async Task Invalid_readings_are_rejected_by_preview_before_a_token_is_issued()
     {
         var client = _factory.CreateClient();
         var meter = await FindMeter(client, "E-1003");
         var future = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7);
 
-        var negative = await client.PostAsJsonAsync(
-            $"/api/meters/{meter.Id}/readings",
-            new { readingDate = "2024-06-16", value = -1m });
-        var futureDated = await client.PostAsJsonAsync(
-            $"/api/meters/{meter.Id}/readings",
-            new { readingDate = future.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), value = 10m });
+        var negative = await PreviewAsync(client, meter.Id, "2024-06-16", -1m);
+        var futureDated = await PreviewAsync(
+            client,
+            meter.Id,
+            future.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            10m);
 
-        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, futureDated.StatusCode);
+        Assert.False(negative.Preview.Valid);
+        Assert.Null(negative.Preview.ConfirmationToken);
+        Assert.Contains(negative.Preview.Errors, error => error.Contains("greater than zero", StringComparison.OrdinalIgnoreCase));
+        Assert.False(futureDated.Preview.Valid);
+        Assert.Null(futureDated.Preview.ConfirmationToken);
+        Assert.Contains(futureDated.Preview.Errors, error => error.Contains("future", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -236,15 +259,216 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
         var client = readOnlyFactory.CreateClient();
         var meter = await FindMeter(client, "E-1003");
 
-        var response = await client.PostAsJsonAsync(
-            $"/api/meters/{meter.Id}/readings",
+        var preview = await client.PostAsJsonAsync(
+            $"/api/meters/{meter.Id}/readings/preview",
             new { readingDate = "2024-06-17", value = 10m });
+        var record = await client.PostAsJsonAsync(
+            $"/api/meters/{meter.Id}/readings",
+            new { confirmationToken = "not-a-token" });
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, preview.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, record.StatusCode);
 
         var config = await client.GetFromJsonAsync<AppConfigDto>("/api/config", Json);
         Assert.NotNull(config);
         Assert.False(config.WritesEnabled);
+    }
+
+    [Fact]
+    public async Task A_tampered_confirmation_token_is_rejected()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+        var preview = await PreviewAsync(client, meter.Id, "2024-06-18", 50m);
+        var token = preview.Preview.ConfirmationToken!;
+        var tampered = (token[0] == 'A' ? 'B' : 'A') + token[1..];
+
+        var response = await RecordAsync(client, meter.Id, tampered);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_expired_confirmation_token_is_rejected()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+        var past = new TestTimeProvider(new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Features:ConfirmationSigningKey"] = "test-confirmation-signing-key-32-characters",
+                ["Features:ConfirmationTokenMinutes"] = "1",
+            })
+            .Build();
+        var tokens = new ConfirmationTokenService(
+            Microsoft.Extensions.Options.Options.Create(new MeterWatch.Api.Configuration.FeatureOptions
+            {
+                ConfirmationSigningKey = "test-confirmation-signing-key-32-characters",
+                ConfirmationTokenMinutes = 1,
+            }),
+            past);
+        var proposal = tokens.Create(meter.Id, new DateOnly(2024, 6, 19), 25m, ReadingSource.Manual);
+        var expiredToken = tokens.Sign(proposal);
+
+        var response = await RecordAsync(client, meter.Id, expiredToken);
+
+        Assert.Equal(HttpStatusCode.Gone, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Write_and_audit_endpoints_require_the_service_key_when_configured()
+    {
+        using var securedFactory = new MeterWatchAppFactory(
+            postgres.ConnectionString,
+            requireWriteKey: true,
+            writeApiKey: "expected-write-key");
+        var client = securedFactory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+
+        var missing = await client.PostAsJsonAsync(
+            $"/api/meters/{meter.Id}/readings/preview",
+            new { readingDate = "2024-06-20", value = 10m });
+        Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
+
+        using var securedRequest = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/meters/{meter.Id}/readings/preview")
+        {
+            Content = JsonContent.Create(new { readingDate = "2024-06-20", value = 10m }),
+        };
+        securedRequest.Headers.Add("X-Api-Key", "expected-write-key");
+
+        var allowed = await client.SendAsync(securedRequest);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+
+        var auditWithoutKey = await client.GetAsync("/api/audit/events");
+        Assert.Equal(HttpStatusCode.Unauthorized, auditWithoutKey.StatusCode);
+
+        var sidecarWithoutKey = await client.PostAsJsonAsync("/api/audit/tool-calls", new
+        {
+            tool = "find_abnormal_use",
+            argumentsJson = "{}",
+            status = "ok",
+            durationMs = 1,
+            source = "stdio",
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, sidecarWithoutKey.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_recorded_reading_writes_one_audit_event()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+        var preview = await PreviewAsync(client, meter.Id, "2024-06-21", 75m);
+        var recordedResponse = await RecordAsync(client, meter.Id, preview.Preview.ConfirmationToken!);
+        var recorded = await recordedResponse.Content.ReadFromJsonAsync<RecordedReadingDto>(Json);
+
+        var events = await client.GetFromJsonAsync<List<AuditEventResponse>>(
+            $"/api/audit/events?entityId={recorded!.Reading.Id}",
+            Json);
+
+        Assert.NotNull(events);
+        var created = Assert.Single(events, entry => entry.Action == "reading.created");
+        Assert.Equal("meter_reading", created.EntityType);
+        Assert.Equal(preview.Preview.ProposalId, created.IdempotencyKey);
+        Assert.NotNull(created.After);
+        Assert.NotNull(created.Details);
+    }
+
+    [Fact]
+    public async Task Audit_is_not_public_when_writes_are_disabled()
+    {
+        using var readOnlyFactory = new MeterWatchAppFactory(postgres.ConnectionString, writesEnabled: false);
+        var client = readOnlyFactory.CreateClient();
+
+        var get = await client.GetAsync("/api/audit/events");
+        var post = await client.PostAsJsonAsync("/api/audit/tool-calls", new
+        {
+            tool = "find_abnormal_use",
+            argumentsJson = "{}",
+            status = "ok",
+            durationMs = 1,
+            source = "stdio",
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, post.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_sidecar_tool_call_writes_an_audit_event()
+    {
+        var client = _factory.CreateClient();
+        var correlationId = $"sidecar-{Guid.NewGuid():N}";
+
+        var response = await client.PostAsJsonAsync("/api/audit/tool-calls", new
+        {
+            tool = "find_abnormal_use",
+            argumentsJson = """{"utility":"Water"}""",
+            status = "ok",
+            durationMs = 12,
+            source = "stdio",
+            actor = "mcp-local",
+            correlationId,
+            errorCode = (string?)null,
+        });
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+
+        var events = await client.GetFromJsonAsync<List<AuditEventResponse>>(
+            "/api/audit/events?action=mcp.tool.called&limit=100",
+            Json);
+        var entry = Assert.Single(events!, item => item.CorrelationId == correlationId);
+        Assert.Equal("mcp-local", entry.Actor);
+        Assert.Equal("stdio", entry.Source);
+        Assert.NotNull(entry.Details);
+        Assert.Equal("find_abnormal_use", entry.Details!.Value.GetProperty("tool").GetString());
+        Assert.Equal("ok", entry.Details.Value.GetProperty("status").GetString());
+        Assert.Equal(12, entry.Details.Value.GetProperty("durationMs").GetInt64());
+    }
+
+    [Fact]
+    public async Task Chat_requires_the_service_key_when_configured()
+    {
+        using var securedFactory = new MeterWatchAppFactory(
+            postgres.ConnectionString,
+            chatEnabled: true,
+            requireChatKey: true,
+            chatApiKey: "expected-chat-key");
+        var client = securedFactory.CreateClient();
+        var body = new { messages = new[] { new { role = "user", content = "hello" } } };
+
+        var missing = await client.PostAsJsonAsync("/api/mcp/chat", body);
+        Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
+
+        using var allowedRequest = new HttpRequestMessage(HttpMethod.Post, "/api/mcp/chat")
+        {
+            Content = JsonContent.Create(body),
+        };
+        allowedRequest.Headers.Add("X-Api-Key", "expected-chat-key");
+
+        var allowed = await client.SendAsync(allowedRequest);
+        Assert.Equal(HttpStatusCode.BadGateway, allowed.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_whole_api_is_rate_limited_after_the_configured_budget()
+    {
+        using var limitedFactory = new MeterWatchAppFactory(postgres.ConnectionString)
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("RateLimiting:ApiPermitLimit", "1");
+                builder.UseSetting("RateLimiting:ApiWindowSeconds", "60");
+            });
+        var client = limitedFactory.CreateClient();
+
+        var first = await client.GetAsync("/api/config");
+        var second = await client.GetAsync("/api/config");
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
     }
 
     [Fact]
@@ -258,6 +482,29 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
     }
 
     public void Dispose() => _factory.Dispose();
+
+    private static async Task<(ReadingPreviewDto Preview, string? Token)> PreviewAsync(
+        HttpClient client,
+        Guid meterId,
+        string readingDate,
+        decimal value)
+    {
+        var response = await client.PostAsJsonAsync(
+            $"/api/meters/{meterId}/readings/preview",
+            new { readingDate, value });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var preview = await response.Content.ReadFromJsonAsync<ReadingPreviewDto>(Json);
+        Assert.NotNull(preview);
+        return (preview, preview.ConfirmationToken);
+    }
+
+    private static Task<HttpResponseMessage> RecordAsync(HttpClient client, Guid meterId, string token)
+    {
+        return client.PostAsJsonAsync(
+            $"/api/meters/{meterId}/readings",
+            new { confirmationToken = token });
+    }
 
     private static async Task<MeterSummary> FindMeter(HttpClient client, string serialNumber)
     {
@@ -280,4 +527,18 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
     }
 
     public sealed record HealthResponse(string Status, Dictionary<string, string> Checks);
+
+    public sealed record AuditEventResponse(
+        Guid Id,
+        DateTimeOffset OccurredAt,
+        string Actor,
+        string Action,
+        string EntityType,
+        Guid? EntityId,
+        JsonElement? Before,
+        JsonElement? After,
+        string? IdempotencyKey,
+        string Source,
+        string? CorrelationId,
+        JsonElement? Details);
 }
