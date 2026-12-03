@@ -20,7 +20,7 @@ public sealed class MeterWatchApiClient
 
         var baseUrl = configuration["METERWATCH_API_URL"] ?? "http://localhost:5080";
         _http.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
-        _http.Timeout = TimeSpan.FromSeconds(20);
+        _http.Timeout = TimeSpan.FromSeconds(10);
     }
 
     public async Task<IReadOnlyList<PropertySummary>> ListPropertiesAsync(CancellationToken cancellationToken)
@@ -53,13 +53,36 @@ public sealed class MeterWatchApiClient
             request.Headers.TryAddWithoutValidation("X-Api-Key", _apiKey);
         }
 
-        using var response = await _http.SendAsync(request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        try
         {
-            return default;
-        }
+            using var response = await _http.SendAsync(request, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return default;
+            }
 
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new McpUpstreamException($"The Meter Watch API returned HTTP {(int)response.StatusCode}.");
+            }
+
+            return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+        }
+        catch (McpUpstreamException)
+        {
+            throw;
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new McpUpstreamException("The Meter Watch API request failed.", exception);
+        }
+        catch (TaskCanceledException exception)
+        {
+            throw new McpUpstreamException("The Meter Watch API request timed out.", exception);
+        }
+        catch (System.Text.Json.JsonException exception)
+        {
+            throw new McpUpstreamException("The Meter Watch API returned an invalid response.", exception);
+        }
     }
 }

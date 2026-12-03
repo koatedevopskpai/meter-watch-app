@@ -33,16 +33,28 @@ public sealed class McpTools(MeterWatchApiClient api)
             Schema(new
             {
                 meterId = UuidProperty("Meter id from get_property."),
-                take = new { type = "integer", minimum = 1, maximum = MaxReadings, @default = 12, description = "Number of readings to return." },
+                take = new
+                {
+                    type = "integer",
+                    minimum = 1,
+                    maximum = MaxReadings,
+                    @default = 12,
+                    description = "Number of readings to return.",
+                },
             }, "meterId"),
             true),
         new(
             "find_abnormal_use",
-            "Find meters whose latest reading is above the current 20% threshold.",
+            "Find meters whose latest reading is above the configured anomaly threshold.",
             Schema(new
             {
-                propertyId = StringProperty("Optional property id filter."),
-                utility = new { type = "string", @enum = new[] { "Electricity", "Gas", "Water" }, description = "Optional utility filter." },
+                propertyId = UuidProperty("Optional property id filter."),
+                utility = new
+                {
+                    type = "string",
+                    @enum = new[] { "Electricity", "Gas", "Water" },
+                    description = "Optional utility filter.",
+                },
             }),
             true),
         new(
@@ -54,6 +66,11 @@ public sealed class McpTools(MeterWatchApiClient api)
 
     public async Task<object> CallAsync(string name, JsonElement arguments, CancellationToken cancellationToken)
     {
+        var descriptor = Descriptors.FirstOrDefault(tool => tool.Name == name)
+            ?? throw new McpInvalidParamsException($"Unknown tool '{name}'.");
+
+        ValidateArguments(descriptor, arguments);
+
         return name switch
         {
             "list_properties" => await ListProperties(GetOptionalString(arguments, "query"), cancellationToken),
@@ -63,11 +80,11 @@ public sealed class McpTools(MeterWatchApiClient api)
                 GetOptionalInt(arguments, "take") ?? 12,
                 cancellationToken),
             "find_abnormal_use" => await FindAbnormalUse(
-                GetOptionalString(arguments, "propertyId"),
+                GetOptionalGuid(arguments, "propertyId"),
                 GetOptionalString(arguments, "utility"),
                 cancellationToken),
             "get_portfolio_summary" => await GetPortfolioSummary(cancellationToken),
-            _ => throw new KeyNotFoundException($"Unknown tool '{name}'."),
+            _ => throw new McpInvalidParamsException($"Unknown tool '{name}'."),
         };
     }
 
@@ -115,23 +132,21 @@ public sealed class McpTools(MeterWatchApiClient api)
     private async Task<object> GetMeterReadings(Guid meterId, int take, CancellationToken cancellationToken)
     {
         var capped = Math.Clamp(take, 1, MaxReadings);
-        var readings = await api.GetReadingsAsync(meterId, capped, cancellationToken);
+        var readings = await api.GetReadingsAsync(meterId, capped + 1, cancellationToken);
+        var truncated = readings.Count > capped;
+        var items = readings
+            .Take(capped)
+            .Select(r => new { r.Id, r.ReadingDate, r.Value, r.Source, r.RecordedAt })
+            .ToList();
 
-        return new
-        {
-            meterId,
-            items = readings.Select(r => new { r.Id, r.ReadingDate, r.Value, r.Source, r.RecordedAt }),
-            count = readings.Count,
-            truncated = readings.Count == capped,
-        };
+        return new { meterId, items, count = items.Count, truncated };
     }
 
-    private async Task<object> FindAbnormalUse(string? propertyId, string? utility, CancellationToken cancellationToken)
+    private async Task<object> FindAbnormalUse(Guid? propertyId, string? utility, CancellationToken cancellationToken)
     {
         var anomalies = await api.ListAnomaliesAsync(cancellationToken);
         var filtered = anomalies
-            .Where(a => string.IsNullOrWhiteSpace(propertyId)
-                || string.Equals(a.PropertyId.ToString(), propertyId, StringComparison.OrdinalIgnoreCase))
+            .Where(a => propertyId is null || a.PropertyId == propertyId.Value)
             .Where(a => string.IsNullOrWhiteSpace(utility)
                 || string.Equals(a.UtilityType, utility, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(a => a.ChangePercent)
@@ -154,6 +169,92 @@ public sealed class McpTools(MeterWatchApiClient api)
                 .OrderBy(g => g.Key)
                 .Select(g => new { utility = g.Key, anomalies = g.Count() }),
         };
+    }
+
+    private static void ValidateArguments(ToolDescriptor descriptor, JsonElement arguments)
+    {
+        if (arguments.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        {
+            return;
+        }
+
+        if (arguments.ValueKind != JsonValueKind.Object)
+        {
+            throw new McpInvalidParamsException("Tool arguments must be a JSON object.");
+        }
+
+        var properties = descriptor.InputSchema["properties"] as JsonObject ?? new JsonObject();
+        foreach (var argument in arguments.EnumerateObject())
+        {
+            if (!properties.TryGetPropertyValue(argument.Name, out var schemaNode)
+                || schemaNode is not JsonObject schema)
+            {
+                throw new McpInvalidParamsException($"Unknown argument '{argument.Name}'.");
+            }
+
+            ValidateValue(argument.Name, argument.Value, schema);
+        }
+
+        if (descriptor.InputSchema["required"] is JsonArray required)
+        {
+            foreach (var requiredNode in required)
+            {
+                var requiredName = requiredNode?.GetValue<string>();
+                if (requiredName is not null && !arguments.TryGetProperty(requiredName, out _))
+                {
+                    throw new McpInvalidParamsException($"Missing required argument '{requiredName}'.");
+                }
+            }
+        }
+    }
+
+    private static void ValidateValue(string name, JsonElement value, JsonObject schema)
+    {
+        var type = schema["type"]?.GetValue<string>();
+        switch (type)
+        {
+            case "string":
+                if (value.ValueKind != JsonValueKind.String)
+                {
+                    throw new McpInvalidParamsException($"Argument '{name}' must be a string.");
+                }
+
+                var text = value.GetString()!;
+                if (schema["enum"] is JsonArray allowed
+                    && !allowed.Any(item => item?.GetValue<string>() == text))
+                {
+                    var values = string.Join(", ", allowed.Select(item => item?.GetValue<string>()));
+                    throw new McpInvalidParamsException($"Argument '{name}' must be one of: {values}.");
+                }
+
+                if (schema["format"]?.GetValue<string>() == "uuid"
+                    && !Guid.TryParse(text, out _))
+                {
+                    throw new McpInvalidParamsException($"Argument '{name}' must be a UUID.");
+                }
+
+                break;
+
+            case "integer":
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number))
+                {
+                    throw new McpInvalidParamsException($"Argument '{name}' must be an integer.");
+                }
+
+                if (schema["minimum"] is JsonValue minimum && number < minimum.GetValue<int>())
+                {
+                    throw new McpInvalidParamsException(
+                        $"Argument '{name}' must be at least {minimum.GetValue<int>()}.");
+                }
+
+                if (schema["maximum"] is JsonValue maximum && number > maximum.GetValue<int>())
+                {
+                    throw new McpInvalidParamsException(
+                        $"Argument '{name}' must be at most {maximum.GetValue<int>()}.");
+                }
+
+                break;
+        }
     }
 
     private static JsonObject Schema(object properties, params string[] required)
@@ -186,6 +287,12 @@ public sealed class McpTools(MeterWatchApiClient api)
                 : null;
     }
 
+    private static Guid? GetOptionalGuid(JsonElement arguments, string name)
+    {
+        var raw = GetOptionalString(arguments, name);
+        return raw is null ? null : Guid.Parse(raw);
+    }
+
     private static int? GetOptionalInt(JsonElement arguments, string name)
     {
         return arguments.ValueKind == JsonValueKind.Object
@@ -200,6 +307,6 @@ public sealed class McpTools(MeterWatchApiClient api)
         var raw = GetOptionalString(arguments, name);
         return Guid.TryParse(raw, out var value)
             ? value
-            : throw new ArgumentException($"'{name}' must be a UUID.");
+            : throw new McpInvalidParamsException($"Argument '{name}' must be a UUID.");
     }
 }

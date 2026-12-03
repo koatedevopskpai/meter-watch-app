@@ -13,6 +13,13 @@ public sealed class McpServer(McpTools tools)
     public const string ServerName = "meter-watch";
     public const string ServerVersion = "0.1.0";
 
+    private static readonly string[] SupportedProtocolVersions =
+    [
+        ProtocolVersion,
+        "2025-03-26",
+        "2024-11-05",
+    ];
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<JsonNode?> HandleAsync(JsonElement request, CancellationToken cancellationToken)
@@ -25,7 +32,14 @@ public sealed class McpServer(McpTools tools)
         }
 
         var method = methodElement.GetString()!;
-        var id = request.TryGetProperty("id", out var idElement) ? JsonNode.Parse(idElement.GetRawText()) : null;
+
+        // JSON-RPC notifications have no id and must never receive a response.
+        if (!request.TryGetProperty("id", out var idElement))
+        {
+            return null;
+        }
+
+        var id = JsonNode.Parse(idElement.GetRawText())!;
 
         try
         {
@@ -34,7 +48,7 @@ public sealed class McpServer(McpTools tools)
                 case "initialize":
                     return Response(id, new JsonObject
                     {
-                        ["protocolVersion"] = ProtocolVersion,
+                        ["protocolVersion"] = NegotiateVersion(request),
                         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                         ["serverInfo"] = new JsonObject
                         {
@@ -45,6 +59,7 @@ public sealed class McpServer(McpTools tools)
                     });
 
                 case "notifications/initialized":
+                case "notifications/cancelled":
                     return null;
 
                 case "ping":
@@ -65,11 +80,15 @@ public sealed class McpServer(McpTools tools)
         }
         catch (Exception exception)
         {
-            return Error(id, -32603, exception.Message);
+            Console.Error.WriteLine($"MCP request '{method}' failed: {exception}");
+            return Error(id, -32603, "Internal error.");
         }
     }
 
-    private async Task<JsonNode?> CallToolAsync(JsonNode? id, JsonElement request, CancellationToken cancellationToken)
+    private async Task<JsonNode> CallToolAsync(
+        JsonNode id,
+        JsonElement request,
+        CancellationToken cancellationToken)
     {
         if (!request.TryGetProperty("params", out var parameters)
             || !parameters.TryGetProperty("name", out var nameElement)
@@ -82,6 +101,11 @@ public sealed class McpServer(McpTools tools)
         var arguments = parameters.TryGetProperty("arguments", out var argumentElement)
             ? argumentElement
             : default;
+
+        if (arguments.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
+        {
+            return Error(id, -32602, "tools/call params.arguments must be an object.");
+        }
 
         try
         {
@@ -100,18 +124,40 @@ public sealed class McpServer(McpTools tools)
                 ["isError"] = false,
             });
         }
+        catch (McpInvalidParamsException exception)
+        {
+            return Error(id, -32602, exception.Message);
+        }
+        catch (McpUpstreamException exception)
+        {
+            Console.Error.WriteLine($"MCP tool '{name}' upstream failure: {exception}");
+            return ToolError(id, "The Meter Watch API is unavailable. Try again shortly.");
+        }
+        catch (KeyNotFoundException exception)
+        {
+            return ToolError(id, exception.Message);
+        }
         catch (Exception exception)
         {
-            return Response(id, new JsonObject
-            {
-                ["content"] = new JsonArray(new JsonObject
-                {
-                    ["type"] = "text",
-                    ["text"] = exception.Message,
-                }),
-                ["isError"] = true,
-            });
+            Console.Error.WriteLine($"MCP tool '{name}' failed: {exception}");
+            return ToolError(id, "The tool failed. Try a narrower request.");
         }
+    }
+
+    private static string NegotiateVersion(JsonElement request)
+    {
+        if (request.TryGetProperty("params", out var parameters)
+            && parameters.TryGetProperty("protocolVersion", out var versionElement)
+            && versionElement.ValueKind == JsonValueKind.String)
+        {
+            var requested = versionElement.GetString();
+            if (requested is not null && SupportedProtocolVersions.Contains(requested))
+            {
+                return requested;
+            }
+        }
+
+        return ProtocolVersion;
     }
 
     private static JsonObject ToToolNode(ToolDescriptor tool)
@@ -131,7 +177,7 @@ public sealed class McpServer(McpTools tools)
         };
     }
 
-    private static JsonObject Response(JsonNode? id, JsonNode result)
+    private static JsonObject Response(JsonNode id, JsonNode result)
     {
         return new JsonObject
         {
@@ -139,6 +185,19 @@ public sealed class McpServer(McpTools tools)
             ["id"] = id,
             ["result"] = result,
         };
+    }
+
+    private static JsonObject ToolError(JsonNode id, string message)
+    {
+        return Response(id, new JsonObject
+        {
+            ["content"] = new JsonArray(new JsonObject
+            {
+                ["type"] = "text",
+                ["text"] = message,
+            }),
+            ["isError"] = true,
+        });
     }
 
     private static JsonObject Error(JsonNode? id, int code, string message)
