@@ -34,7 +34,8 @@ The portfolio claim is not "I added MCP". It is:
 - API additions for usage, portfolio summary, preview, monthly report and audit.
 - A local service write key, so the MCP process is not automatically trusted just because it can
   reach the API.
-- An internal MCP server sidecar and a narrow API gateway that acts as a real MCP client.
+- An internal MCP server sidecar and a narrow API gateway that speaks MCP JSON-RPC; the
+  `initialize` lifecycle is a P1 follow-up.
 - An **MCP Explorer** page in the React console: tool catalogue, runner, result viewer, transcript,
   session log and boundary notes.
 - An optional **private chat mode** for the owner's runs: a server-side OpenAI-compatible chat loop
@@ -105,7 +106,8 @@ Rules:
 - The MCP server maps Problem Details to structured tool errors; it does not reimplement rules.
 - Stdout is reserved for the MCP protocol. Logs go to stderr.
 - Read tools are paginated and capped. No tool returns an unbounded table.
-- The gateway is a real MCP client. It does not call the API directly or fake a transcript.
+- The gateway speaks MCP JSON-RPC over the internal bridge. It does not call the API directly or
+  fake a transcript. The `initialize` lifecycle is a P1 follow-up.
 - The gateway allowlists tools, validates arguments against the tool schema, rate-limits anonymous
   callers and refuses write tools when `Features:WritesEnabled=false`.
 
@@ -222,7 +224,7 @@ gateway allows in the current environment:
 ```
 
 The gateway never returns the MCP server URL, service key, upstream headers or connection strings.
-The transcript is generated from the real MCP client session, not assembled by the UI.
+The transcript is generated from the actual MCP JSON-RPC exchange, not assembled by the UI.
 
 `POST /api/mcp/chat` is available only when `chatEnabled` is true. It accepts a bounded message
 list and returns the assistant message plus the tool calls that were executed:
@@ -561,7 +563,7 @@ connection strings appear in tool output.
   `find_abnormal_use` and inspect the JSON-RPC transcript.
 - Disabled write tools are visible and explain why they are disabled; no write can be triggered
   from the public Explorer.
-- The transcript is produced by the real MCP client session, not by the UI.
+- The transcript is produced by the actual MCP JSON-RPC exchange, not by the UI.
 - The MCP page passes axe and works at 375px.
 - The public demo has `chatEnabled=false`; the chat tab is visible but disabled and no model key is
   requested or used.
@@ -578,7 +580,7 @@ connection strings appear in tool output.
 | MCP protocol drift | Contract tests for initialize/tools/list/tools/call; verify with MCP Inspector |
 | Scope creep into rules and tasks | 5A ships on the current global rule; 5B is separate |
 | "Security theatre" criticism | Be explicit: service key is not user auth; the raw MCP endpoint is internal |
-| "The Explorer is a mock" criticism | The gateway is a real MCP client; the transcript is captured from the session |
+| "The Explorer is a mock" criticism | The gateway sends real JSON-RPC calls; the transcript is captured from the exchange |
 | Anonymous abuse of the gateway | Allowlist, schema validation, per-IP rate limit and read-only tools |
 | Model cost or key abuse | Chat is private-only, server-side, capped and budgeted; the public demo never enables it |
 | Prompt injection through tool output | Read-only tools, no secrets in tool output, bounded context and output tokens |

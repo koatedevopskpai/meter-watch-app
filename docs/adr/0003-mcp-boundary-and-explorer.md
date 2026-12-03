@@ -23,9 +23,10 @@ that posture.
   HTTP bridge** for the demo gateway. The bridge is not a public Streamable HTTP endpoint.
 - Run the HTTP transport as an internal sidecar in the API Container App. It has no ingress and is
   reached at `http://localhost:8081`.
-- Add an allowlisted API gateway (`/api/mcp/tools`, `/api/mcp/tools/{name}/invoke`) that is a real
-  MCP client. It validates tool names and arguments, rate-limits anonymous callers and refuses write
-  tools while writes are disabled.
+- Add an allowlisted API gateway (`/api/mcp/tools`, `/api/mcp/tools/{name}/invoke`) that speaks MCP
+  JSON-RPC (`tools/list`, `tools/call`). The `initialize` lifecycle is a P1 follow-up. It validates
+  tool names and arguments, rate-limits anonymous callers and refuses write tools while writes are
+  disabled.
 - Add an **MCP Explorer** page to the React console. It lists the live tool catalogue, runs read
   tools, shows the JSON-RPC transcript and keeps a browser-session call log.
 - In the public demo, expose read tools and `preview_reading`; render `record_reading` disabled. In
@@ -58,7 +59,7 @@ Negative:
 
 Mitigations:
 
-- The gateway's transcript comes from the real MCP session; the UI never fabricates it.
+- The gateway's transcript comes from the actual MCP JSON-RPC exchange; the UI never fabricates it.
 - Tool schemas are fetched from the server, not hard-coded in the browser.
 - Contract tests cover the catalogue, error mapping, allowlist and disabled writes.
 - The Explorer degrades to `mcp_unavailable` if the sidecar is unhealthy; the rest of the console
