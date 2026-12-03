@@ -35,7 +35,36 @@ public sealed record ReadingDto(
     ReadingSource Source,
     DateTimeOffset RecordedAt);
 
-public sealed record CreateReadingRequest(DateOnly ReadingDate, decimal Value);
+public sealed record PreviewReadingRequest(
+    DateOnly ReadingDate,
+    decimal Value,
+    ReadingSource? Source);
+
+public sealed record RecordReadingRequest(string ConfirmationToken);
+
+public sealed record MeterPreviewDto(
+    Guid Id,
+    string SerialNumber,
+    string Unit,
+    Guid PropertyId,
+    string PropertyName);
+
+public sealed record ReadingPreviewDto(
+    bool Valid,
+    IReadOnlyList<string> Errors,
+    MeterPreviewDto? Meter,
+    bool Duplicate,
+    decimal? PreviousReading,
+    decimal? BaselineAverage,
+    decimal? ProjectedChangePercent,
+    string? ProposalId,
+    string? ConfirmationToken,
+    DateTimeOffset? ExpiresAt);
+
+public sealed record RecordedReadingDto(
+    ReadingDto Reading,
+    Guid AuditId,
+    bool IdempotentReplay);
 
 public sealed record AnomalyDto(
     Guid MeterId,
@@ -51,3 +80,13 @@ public sealed record AnomalyDto(
     int BaselineSampleCount);
 
 public sealed record AppConfigDto(bool WritesEnabled, string Environment);
+
+public sealed record ToolCallAuditRequest(
+    string Tool,
+    string? ArgumentsJson,
+    string? Status,
+    long DurationMs,
+    string? Source,
+    string? Actor,
+    string? CorrelationId,
+    string? ErrorCode);

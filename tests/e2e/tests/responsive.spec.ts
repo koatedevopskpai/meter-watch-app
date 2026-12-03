@@ -39,7 +39,12 @@ test.describe('responsive layout', () => {
 
     await expect(card.locator('input[type="date"]')).toBeVisible();
     await expect(card.locator('input[type="number"]')).toBeVisible();
-    await expect(card.getByRole('button', { name: 'Save reading' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Preview reading' })).toBeVisible();
+
+    await card.locator('input[type="date"]').fill('2024-02-02');
+    await card.locator('input[type="number"]').fill('100');
+    await card.getByRole('button', { name: 'Preview reading' }).click();
+    await expect(card.getByRole('group', { name: 'Confirm reading' })).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

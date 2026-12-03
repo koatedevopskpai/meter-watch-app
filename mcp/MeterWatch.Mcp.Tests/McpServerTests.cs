@@ -88,6 +88,101 @@ public sealed class McpServerTests
     }
 
     [Fact]
+    public async Task Write_tools_are_not_advertised_when_writes_are_disabled()
+    {
+        var response = await CallAsync(
+            CreateServer(),
+            """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""");
+
+        var names = response!["result"]!["tools"]!.AsArray()
+            .Select(item => item!["name"]!.GetValue<string>())
+            .ToList();
+
+        Assert.DoesNotContain("preview_reading", names);
+        Assert.DoesNotContain("record_reading", names);
+    }
+
+    [Fact]
+    public async Task Write_tools_are_advertised_when_writes_are_enabled()
+    {
+        var response = await CallAsync(
+            CreateServer(writesEnabled: true),
+            """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""");
+
+        var tools = response!["result"]!["tools"]!.AsArray();
+        var preview = tools.First(item => item!["name"]!.GetValue<string>() == "preview_reading");
+        var record = tools.First(item => item!["name"]!.GetValue<string>() == "record_reading");
+
+        Assert.True(preview!["annotations"]!["readOnlyHint"]!.GetValue<bool>());
+        Assert.False(preview["annotations"]!["destructiveHint"]!.GetValue<bool>());
+        Assert.False(preview["annotations"]!["idempotentHint"]!.GetValue<bool>());
+        Assert.False(record!["annotations"]!["readOnlyHint"]!.GetValue<bool>());
+        Assert.True(record["annotations"]!["destructiveHint"]!.GetValue<bool>());
+        Assert.True(record["annotations"]!["idempotentHint"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Preview_then_record_sends_only_the_token_to_the_api()
+    {
+        var handler = new WriteStubHandler();
+        var server = CreateServer(handler, writesEnabled: true);
+
+        var preview = await CallAsync(
+            server,
+            """{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"preview_reading","arguments":{"meterId":"11111111-1111-1111-1111-111111111111","readingDate":"2026-12-01","value":5000}}}""");
+
+        Assert.True(preview!["result"] is not null, preview?.ToJsonString());
+        var previewResult = preview!["result"]!;
+        Assert.True(previewResult["structuredContent"] is not null, preview.ToJsonString());
+        Assert.True(
+            previewResult["structuredContent"]!["valid"]?.GetValue<bool>() == true,
+            preview.ToJsonString());
+        var token = previewResult["structuredContent"]!["confirmationToken"]!.GetValue<string>();
+        Assert.True(previewResult["structuredContent"]!["valid"]!.GetValue<bool>());
+
+        var recordRequest = JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 21,
+            method = "tools/call",
+            @params = new
+            {
+                name = "record_reading",
+                arguments = new { confirmationToken = token },
+            },
+        });
+        var record = await CallAsync(server, recordRequest);
+
+        Assert.Null(record!["error"]);
+        Assert.False(record["result"]!["isError"]!.GetValue<bool>());
+        Assert.False(record["result"]!["structuredContent"]!["idempotentReplay"]!.GetValue<bool>());
+        Assert.Contains("/api/meters/11111111-1111-1111-1111-111111111111/readings", handler.RecordPath);
+        Assert.Contains(token, handler.RecordBody);
+    }
+
+    [Fact]
+    public async Task Record_reading_requires_a_token()
+    {
+        var response = await CallAsync(
+            CreateServer(writesEnabled: true),
+            """{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"record_reading","arguments":{}}}""");
+
+        Assert.Equal(-32602, response!["error"]!["code"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task An_api_error_maps_to_structured_tool_error()
+    {
+        var handler = new WriteStubHandler { PreviewStatus = HttpStatusCode.Forbidden };
+        var response = await CallAsync(
+            CreateServer(handler, writesEnabled: true),
+            """{"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"preview_reading","arguments":{"meterId":"11111111-1111-1111-1111-111111111111","readingDate":"2026-12-01","value":5000}}}""");
+
+        Assert.True(response!["result"]!["isError"]!.GetValue<bool>());
+        Assert.Equal("writes_disabled", response["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Invalid_enum_is_invalid_params()
     {
         var response = await CallAsync(
@@ -123,6 +218,11 @@ public sealed class McpServerTests
         string? capturedQuery = null;
         var handler = new StubHandler(request =>
         {
+            if (request.Method == HttpMethod.Post)
+            {
+                return JsonResponse("{}");
+            }
+
             capturedQuery = request.RequestUri!.Query;
             return JsonResponse("""
                 [{"id":"11111111-1111-1111-1111-111111111111","name":"Elm House","addressLine1":"77 Elm Grove","postcode":"BS1 5TT","meterCount":2}]
@@ -136,6 +236,35 @@ public sealed class McpServerTests
         Assert.Contains("query=Elm", capturedQuery);
         Assert.Contains("limit=101", capturedQuery);
         Assert.Equal(1, response!["result"]!["structuredContent"]!["count"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task A_direct_tool_call_posts_a_sidecar_audit_event()
+    {
+        string? auditBody = null;
+        var handler = new StubHandler(request =>
+        {
+            if (request.Method == HttpMethod.Post
+                && request.RequestUri!.AbsolutePath.EndsWith("/api/audit/tool-calls", StringComparison.Ordinal))
+            {
+                auditBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return JsonResponse("{}");
+            }
+
+            return JsonResponse("[]");
+        });
+
+        var response = await CallAsync(
+            CreateServer(handler),
+            """{"jsonrpc":"2.0","id":30,"method":"tools/call","params":{"name":"list_properties","arguments":{}}}""");
+
+        Assert.Null(response!["error"]);
+        Assert.NotNull(auditBody);
+        using var document = JsonDocument.Parse(auditBody);
+        Assert.Equal("list_properties", document.RootElement.GetProperty("tool").GetString());
+        Assert.Equal("ok", document.RootElement.GetProperty("status").GetString());
+        Assert.Equal("stdio", document.RootElement.GetProperty("source").GetString());
+        Assert.True(document.RootElement.GetProperty("durationMs").GetInt64() >= 0);
     }
 
     [Fact]
@@ -181,12 +310,13 @@ public sealed class McpServerTests
         Assert.Equal(5, content["count"]!.GetValue<int>());
     }
 
-    private static McpServer CreateServer(HttpMessageHandler? handler = null)
+    private static McpServer CreateServer(HttpMessageHandler? handler = null, bool writesEnabled = false)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["METERWATCH_API_URL"] = "http://api.test",
+                ["METERWATCH_WRITES_ENABLED"] = writesEnabled.ToString(),
             })
             .Build();
 
@@ -247,6 +377,96 @@ public sealed class McpServerTests
             CancellationToken cancellationToken)
         {
             return Task.FromResult(respond(request));
+        }
+    }
+
+    private sealed class WriteStubHandler : HttpMessageHandler
+    {
+        private const string MeterId = "11111111-1111-1111-1111-111111111111";
+        private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
+        public HttpStatusCode PreviewStatus { get; set; } = HttpStatusCode.OK;
+
+        public string RecordPath { get; private set; } = string.Empty;
+
+        public string RecordBody { get; private set; } = string.Empty;
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            var body = request.Content is null
+                ? string.Empty
+                : await request.Content.ReadAsStringAsync(cancellationToken);
+
+            if (request.RequestUri!.AbsolutePath.EndsWith("/readings/preview", StringComparison.Ordinal))
+            {
+                if (PreviewStatus != HttpStatusCode.OK)
+                {
+                    return new HttpResponseMessage(PreviewStatus)
+                    {
+                        Content = new StringContent(
+                            """{"error":"writes_disabled","detail":"Writes are disabled."}""",
+                            Encoding.UTF8,
+                            "application/json"),
+                    };
+                }
+
+                return JsonResponse(JsonSerializer.Serialize(new
+                {
+                    valid = true,
+                    errors = Array.Empty<string>(),
+                    meter = new
+                    {
+                        id = MeterId,
+                        serialNumber = "E-1003",
+                        unit = "kWh",
+                        propertyId = "22222222-2222-2222-2222-222222222222",
+                        propertyName = "Elm House",
+                    },
+                    duplicate = false,
+                    previousReading = 1880,
+                    baselineAverage = 1880,
+                    projectedChangePercent = 166.0,
+                    proposalId = "proposal-1",
+                    confirmationToken = Token,
+                    expiresAt = "2026-12-01T12:05:00Z",
+                }, WebJson));
+            }
+
+            if (request.RequestUri.AbsolutePath.EndsWith("/readings", StringComparison.Ordinal))
+            {
+                RecordPath = request.RequestUri.AbsolutePath;
+                RecordBody = body;
+                return JsonResponse(JsonSerializer.Serialize(new
+                {
+                    reading = new
+                    {
+                        id = "33333333-3333-3333-3333-333333333333",
+                        readingDate = "2026-12-01",
+                        value = 5000,
+                        source = "Manual",
+                        recordedAt = "2026-12-01T12:00:00Z",
+                    },
+                    auditId = "44444444-4444-4444-4444-444444444444",
+                    idempotentReplay = false,
+                }, WebJson));
+            }
+
+            return JsonResponse("[]");
+        }
+
+        private static string Token
+        {
+            get
+            {
+                var payload = Convert.ToBase64String(
+                        Encoding.UTF8.GetBytes($$"""{"mid":"{{MeterId}}"}"""))
+                    .TrimEnd('=')
+                    .Replace('+', '-')
+                    .Replace('/', '_');
+                return $"{payload}.signature";
+            }
         }
     }
 }

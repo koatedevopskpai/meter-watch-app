@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -10,7 +11,9 @@ public sealed record ToolDescriptor(
     string Description,
     JsonObject InputSchema,
     JsonObject OutputSchema,
-    bool ReadOnly);
+    bool ReadOnly,
+    bool Destructive = false,
+    bool Idempotent = true);
 
 public sealed class McpTools(MeterWatchApiClient api, IConfiguration configuration)
 {
@@ -19,10 +22,16 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
     private const int MaxReadings = 50;
 
     private static readonly string[] Utilities = ["Electricity", "Gas", "Water"];
+    private static readonly string[] ReadingSources = ["Manual", "Import"];
 
     private readonly string _thresholdPercent = configuration["METERWATCH_THRESHOLD_PERCENT"] ?? "20";
+    private readonly bool _writesEnabled = configuration.GetValue("METERWATCH_WRITES_ENABLED", false);
 
-    public IReadOnlyList<ToolDescriptor> Descriptors =>
+    public IReadOnlyList<ToolDescriptor> Descriptors => _writesEnabled
+        ? [.. ReadDescriptors, PreviewReadingDescriptor, RecordReadingDescriptor]
+        : ReadDescriptors;
+
+    private IReadOnlyList<ToolDescriptor> ReadDescriptors =>
     [
         new(
             "list_properties",
@@ -109,30 +118,148 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
             true),
     ];
 
-    public async Task<object> CallAsync(string name, JsonElement arguments, CancellationToken cancellationToken)
-    {
-        var descriptor = Descriptors.FirstOrDefault(tool => tool.Name == name)
-            ?? throw new McpInvalidParamsException($"Unknown tool '{name}'.");
-
-        ValidateArguments(descriptor, arguments);
-
-        return name switch
+    private static ToolDescriptor PreviewReadingDescriptor => new(
+        "preview_reading",
+        "Validate a reading and issue a short-lived, single-use confirmation token. This does not write. " +
+        "Call record_reading with the token to commit the exact previewed values.",
+        Schema(new
         {
-            "list_properties" => await ListProperties(GetOptionalString(arguments, "query"), cancellationToken),
-            "get_property" => await GetProperty(RequireGuid(arguments, "propertyId"), cancellationToken),
-            "get_meter_readings" => await GetMeterReadings(
-                RequireGuid(arguments, "meterId"),
-                GetOptionalInt(arguments, "take") ?? 12,
-                GetOptionalDate(arguments, "from"),
-                GetOptionalDate(arguments, "to"),
-                cancellationToken),
-            "find_abnormal_use" => await FindAbnormalUse(
-                GetOptionalGuid(arguments, "propertyId"),
-                GetOptionalString(arguments, "utility"),
-                cancellationToken),
-            "get_portfolio_summary" => await GetPortfolioSummary(cancellationToken),
-            _ => throw new McpInvalidParamsException($"Unknown tool '{name}'."),
-        };
+            meterId = UuidProperty("Meter id from get_property."),
+            readingDate = DateProperty("Reading date (YYYY-MM-DD), not in the future."),
+            value = NumberProperty("Reading value. Must be greater than zero."),
+            source = new
+            {
+                type = "string",
+                @enum = ReadingSources,
+                description = "Optional reading source. Defaults to Manual.",
+            },
+        }, "meterId", "readingDate", "value"),
+        OutputSchema(new
+        {
+            valid = new { type = "boolean" },
+            errors = ArrayOfStrings(),
+            meter = new { type = "object" },
+            duplicate = new { type = "boolean" },
+            previousReading = new { type = "number" },
+            baselineAverage = new { type = "number" },
+            projectedChangePercent = new { type = "number" },
+            proposalId = new { type = "string" },
+            confirmationToken = new { type = "string" },
+            expiresAt = new { type = "string" },
+        }),
+        true,
+        false,
+        false);
+
+    private static ToolDescriptor RecordReadingDescriptor => new(
+        "record_reading",
+        "Commit a previewed reading. Takes only the confirmation token; the meter, date, value and source " +
+        "are inside the signed token, so they cannot be changed between preview and record. " +
+        "The same token returns the original reading instead of creating a duplicate.",
+        Schema(new
+        {
+            confirmationToken = StringProperty("Token returned by preview_reading."),
+        }, "confirmationToken"),
+        OutputSchema(new
+        {
+            reading = new { type = "object" },
+            auditId = new { type = "string" },
+            idempotentReplay = new { type = "boolean" },
+        }),
+        false,
+        true,
+        true);
+
+    public async Task<object> CallAsync(
+        string name,
+        JsonElement arguments,
+        CancellationToken cancellationToken,
+        bool audit = true,
+        string auditSource = "stdio")
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var status = "ok";
+        string? errorCode = null;
+
+        try
+        {
+            var descriptor = Descriptors.FirstOrDefault(tool => tool.Name == name)
+                ?? throw new McpInvalidParamsException($"Unknown tool '{name}'.");
+
+            ValidateArguments(descriptor, arguments);
+
+            return name switch
+            {
+                "list_properties" => await ListProperties(GetOptionalString(arguments, "query"), cancellationToken),
+                "get_property" => await GetProperty(RequireGuid(arguments, "propertyId"), cancellationToken),
+                "get_meter_readings" => await GetMeterReadings(
+                    RequireGuid(arguments, "meterId"),
+                    GetOptionalInt(arguments, "take") ?? 12,
+                    GetOptionalDate(arguments, "from"),
+                    GetOptionalDate(arguments, "to"),
+                    cancellationToken),
+                "find_abnormal_use" => await FindAbnormalUse(
+                    GetOptionalGuid(arguments, "propertyId"),
+                    GetOptionalString(arguments, "utility"),
+                    cancellationToken),
+                "get_portfolio_summary" => await GetPortfolioSummary(cancellationToken),
+                "preview_reading" => await PreviewReading(
+                    RequireGuid(arguments, "meterId"),
+                    RequireDate(arguments, "readingDate"),
+                    RequireDecimal(arguments, "value"),
+                    GetOptionalString(arguments, "source") ?? "Manual",
+                    cancellationToken),
+                "record_reading" => await RecordReading(
+                    RequireString(arguments, "confirmationToken"),
+                    cancellationToken),
+                _ => throw new McpInvalidParamsException($"Unknown tool '{name}'."),
+            };
+        }
+        catch (McpInvalidParamsException)
+        {
+            status = "invalid";
+            errorCode = "invalid_params";
+            throw;
+        }
+        catch (McpApiException exception)
+        {
+            status = "error";
+            errorCode = exception.Code;
+            throw;
+        }
+        catch (McpUpstreamException)
+        {
+            status = "unavailable";
+            errorCode = "api_unavailable";
+            throw;
+        }
+        catch (Exception)
+        {
+            status = "error";
+            errorCode = "tool_failed";
+            throw;
+        }
+        finally
+        {
+            stopwatch.Stop();
+
+            if (audit)
+            {
+                var argumentsJson = arguments.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                    ? "{}"
+                    : arguments.GetRawText();
+
+                await api.RecordToolCallAsync(
+                    name,
+                    argumentsJson,
+                    status,
+                    stopwatch.ElapsedMilliseconds,
+                    auditSource,
+                    correlationId: null,
+                    errorCode,
+                    cancellationToken);
+            }
+        }
     }
 
     private async Task<object> ListProperties(string? query, CancellationToken cancellationToken)
@@ -219,6 +346,40 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
             byUtility = anomalies.GroupBy(a => a.UtilityType)
                 .OrderBy(g => g.Key)
                 .Select(g => new { utility = g.Key, anomalies = g.Count() }),
+        };
+    }
+
+    private async Task<object> PreviewReading(
+        Guid meterId,
+        DateOnly readingDate,
+        decimal value,
+        string source,
+        CancellationToken cancellationToken)
+    {
+        var preview = await api.PreviewReadingAsync(meterId, readingDate, value, source, cancellationToken);
+        return new
+        {
+            preview.Valid,
+            preview.Errors,
+            preview.Meter,
+            preview.Duplicate,
+            preview.PreviousReading,
+            preview.BaselineAverage,
+            preview.ProjectedChangePercent,
+            preview.ProposalId,
+            preview.ConfirmationToken,
+            preview.ExpiresAt,
+        };
+    }
+
+    private async Task<object> RecordReading(string confirmationToken, CancellationToken cancellationToken)
+    {
+        var record = await api.RecordReadingAsync(confirmationToken, cancellationToken);
+        return new
+        {
+            record.Reading,
+            record.AuditId,
+            record.IdempotentReplay,
         };
     }
 
@@ -311,6 +472,28 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
                 }
 
                 break;
+
+            case "number":
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out var decimalValue))
+                {
+                    throw new McpInvalidParamsException($"Argument '{name}' must be a number.");
+                }
+
+                if (schema["minimum"] is JsonValue decimalMinimum
+                    && decimalValue < decimalMinimum.GetValue<decimal>())
+                {
+                    throw new McpInvalidParamsException(
+                        $"Argument '{name}' must be at least {decimalMinimum.GetValue<decimal>()}.");
+                }
+
+                if (schema["maximum"] is JsonValue decimalMaximum
+                    && decimalValue > decimalMaximum.GetValue<decimal>())
+                {
+                    throw new McpInvalidParamsException(
+                        $"Argument '{name}' must be at most {decimalMaximum.GetValue<decimal>()}.");
+                }
+
+                break;
         }
     }
 
@@ -347,7 +530,12 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
 
     private static object DateProperty(string description) => new { type = "string", format = "date", description };
 
+    private static object NumberProperty(string description) =>
+        new { type = "number", minimum = 0.001m, description };
+
     private static object ArrayOfObjects() => new { type = "array", items = new { type = "object" } };
+
+    private static object ArrayOfStrings() => new { type = "array", items = new { type = "string" } };
 
     private static string? GetOptionalString(JsonElement arguments, string name)
     {
@@ -387,5 +575,29 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
         return Guid.TryParse(raw, out var value)
             ? value
             : throw new McpInvalidParamsException($"Argument '{name}' must be a UUID.");
+    }
+
+    private static DateOnly RequireDate(JsonElement arguments, string name)
+    {
+        var raw = GetOptionalString(arguments, name);
+        return DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var value)
+            ? value
+            : throw new McpInvalidParamsException($"Argument '{name}' must be a date in YYYY-MM-DD format.");
+    }
+
+    private static decimal RequireDecimal(JsonElement arguments, string name)
+    {
+        return arguments.ValueKind == JsonValueKind.Object
+            && arguments.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.Number
+            && value.TryGetDecimal(out var number)
+                ? number
+                : throw new McpInvalidParamsException($"Argument '{name}' must be a number.");
+    }
+
+    private static string RequireString(JsonElement arguments, string name)
+    {
+        return GetOptionalString(arguments, name)
+            ?? throw new McpInvalidParamsException($"Argument '{name}' is required.");
     }
 }

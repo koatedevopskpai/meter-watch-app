@@ -1,6 +1,6 @@
 # Phase 5 plan: Meter Watch MCP boundary
 
-- Status: 5A live with P0–P2 hardening — read tools, filters, output schemas, MCP Explorer and private chat; guarded writes/audit remain 5B
+- Status: 5A and the guarded-write 5B increment are implemented — read tools, MCP Explorer, private chat, per-call audit, grounded answers, service-key controls and the preview -> record flow; the public demo stays read-only
 - Evidence: [phase 5](../evidence/phase-5/README.md)
 - Depends on: phase 4 (Azure demo and teardown) being complete
 - Owner: Koate
@@ -43,24 +43,33 @@ Implemented in the current build:
   8 KB cap on tool results sent to the chat model.
 - Tests, screenshots and a sanitised session transcript.
 
-The public demo exposes the five read tools only. The monthly report, `list_meters`, `get_meter`,
-`check_usage` and the `preview_reading` -> `record_reading` flow are 5B. No write tool is advertised
-by the MCP server, so the Explorer shows a Writes note rather than a disabled tool. The public demo
-also keeps `LlmChatEnabled=false`; chat is a private-mode feature.
+The public demo exposes the five read tools only. The guarded `preview_reading` -> `record_reading`
+flow is implemented for local and private mode behind `METERWATCH_WRITES_ENABLED=true` and
+`Features:WritesEnabled=true`; the public demo advertises neither tool. The monthly report,
+`list_meters`, `get_meter`, `check_usage`, per-meter rules and review tasks remain future work. The
+public demo also keeps `LlmChatEnabled=false`; chat is a private-mode feature.
 
-### 5B — operational depth, separate decision
+### 5B — operational depth
+
+Implemented in this increment:
+
+- Guarded `preview_reading` -> `record_reading` flow with an HMAC confirmation token, five-minute
+  expiry, exact-value binding, single-use idempotency key and a transactional audit row.
+- A confirmed-write flow in the Explorer for local/private environments with writes enabled.
+- Write and audit service-key gate, plus private-chat service-key gate.
+- Per-call audit for Explorer and chat tool calls.
+- Grounded chat answers with sources and an explicit abstention flag.
+
+Still future work:
 
 - `list_meters`, `get_meter` and `check_usage` read tools.
 - Monthly report tool.
-- Guarded `preview_reading` -> `record_reading` flow with a signed confirmation token and audit.
 - Per-meter rules with effective dates and rule versions.
 - Reading status: provisional, approved, estimated.
 - Review tasks with assignment and closure.
-- Real user identity and authorisation.
-- A confirmed-write flow in the Explorer for local/demo environments with writes enabled.
+- Real user identity, roles and a persisted approval record.
 
-5B is not required to ship 5A, but the report and task stories are weaker without it. Do not claim
-"approved data" or "assigned tasks" until 5B exists.
+Do not claim "approved data", "assigned tasks" or "approved by a named user" until those exist.
 
 ### Non-goals
 
@@ -143,16 +152,18 @@ The current rule is the existing global 20% over a trailing three-period average
 | `check_usage` | `meterId`, `period` (`YYYY-MM`) | current, previous, change %, baseline, threshold, rule version, status |
 
 `check_usage` status values: `within_threshold`, `above_threshold`, `insufficient_history`.
-### Write flow (5B — not in the current build)
+### Write flow (5B — implemented for local/private mode)
 
 | Tool | Input | Output |
 |---|---|---|
-| `preview_reading` | `meterId`, `readingDate`, `value`, `source?` | resolved meter, duplicate flag, validation errors, previous reading, projected change, `confirmationToken`, `expiresAt` |
-| `record_reading` | `confirmationToken` | created reading, audit id |
+| `preview_reading` | `meterId`, `readingDate`, `value`, `source?` | resolved meter, duplicate flag, validation errors, previous reading, projected change, `proposalId`, `confirmationToken`, `expiresAt` |
+| `record_reading` | `confirmationToken` | created reading, audit id, `idempotentReplay` |
 
 `record_reading` takes **only the token**. The meter, period, value and source are inside the signed
 payload, so the model cannot change a value between preview and write. To change anything, call
-`preview_reading` again.
+`preview_reading` again. The token expires after five minutes. The proposal id is the audit
+idempotency key; replaying the token returns the original reading instead of creating a duplicate.
+The public demo keeps both tools unadvertised because `Features:WritesEnabled=false`.
 
 ### Report (5B — not in the current build)
 
@@ -190,15 +201,15 @@ level, even though the database rejects duplicate periods.
 | `GET` | `/api/meters/{id}/usage?period=YYYY-MM` | Usage, baseline, threshold, rule version |
 | `GET` | `/api/portfolio/summary?period=YYYY-MM` | Portfolio totals, coverage, anomalies |
 | `POST` | `/api/meters/{id}/readings/preview` | Validate and issue a confirmation token |
-| `POST` | `/api/meters/{id}/readings` | Existing write, extended to require a token and key |
-| `GET` | `/api/reports/monthly?propertyId=&period=` | Structured report data |
-| `GET` | `/api/audit/events?entityId=` | Audit trail for evidence, key-protected |
+| `POST` | `/api/meters/{id}/readings` | Commit a previewed reading; token only, plus the write key when configured |
+| `GET` | `/api/reports/monthly?propertyId=&period=` | Structured report data (future) |
+| `GET` | `/api/audit/events?entityId=` | Capped audit trail; private/operator surface, key-protected when configured |
 | `GET` | `/api/mcp/tools` | Tool catalogue for the Explorer, with schemas and annotations |
 | `POST` | `/api/mcp/tools/{name}/invoke` | Allowlisted MCP tool call; returns result, error, latency and transcript |
-| `POST` | `/api/mcp/chat` | Private-mode chat loop over read-only MCP tools; `404` when disabled |
+| `POST` | `/api/mcp/chat` | Private-mode chat loop over read-only MCP tools; `404` when disabled, `401` when the chat key is required |
 
-Implemented in 5A: the three `/api/mcp/*` routes and the existing read endpoints. The usage,
-portfolio summary, preview, record, monthly report and audit rows below are 5B.
+Implemented: the three `/api/mcp/*` routes, the read endpoints, preview, record and audit. The usage,
+portfolio summary, monthly report, rules and task routes remain future work.
 ### MCP Explorer API
 
 `GET /api/mcp/tools` returns the tool catalogue the sidecar advertises, filtered to the tools the
@@ -538,19 +549,17 @@ connection strings appear in tool output.
 
 ### Evidence
 
-5A evidence is captured in `docs/evidence/phase-5/`. The preview/confirmed-write and audit items below are 5B and are not in the current build.
+Evidence is captured in `docs/evidence/phase-5/`:
 
-- A sanitised transcript showing:
-  1. `find_abnormal_use` against the seeded data,
-  2. `check_usage` for one meter,
-  3. a rejected duplicate,
-  4. a preview and confirmed write,
-  5. the audit event.
+- A sanitised transcript showing `find_abnormal_use` against the seeded data, a rejected duplicate,
+  a preview and confirmed write, and the audit event (local/private mode).
 - Screenshots of the MCP Explorer: tool catalogue, a live result and the transcript at desktop and
   375px.
 - A live call from the public demo showing the same result as a local MCP client.
 - `dotnet test` output including the API, MCP and gateway tests.
 - The exact MCP client configuration used.
+- The [guarded write evidence](../evidence/phase-5/guarded-writes.md) and
+  [controls evidence](../evidence/phase-5/controls.md).
 
 ## 8. Milestones
 
@@ -562,7 +571,9 @@ connection strings appear in tool output.
 | 5.3 | P0 protocol hardening | Done |
 | 5.4 | P1 initialize lifecycle, readOnly allowlist and catalogue cache | Done |
 | 5.5 | Evidence and deploy | Done |
-| 5B | Report, preview/record/audit, rules, tasks | Planned |
+| 5.6 | Per-call audit, grounded answers, retry/timeout, persistent budget, auth and edge limits | Done |
+| 5.7 | Guarded preview/record, confirmation token, idempotency and write audit | Done |
+| 5B | Report, usage tools, rules, tasks, user identity and persisted approval | Planned |
 
 ## 9. Acceptance criteria (5A)
 
@@ -582,13 +593,19 @@ connection strings appear in tool output.
 - The README explains the boundary and the local setup in under five minutes.
 - No secret appears in tool output, logs or the evidence transcript.
 
-### 5B acceptance (not in this build)
+### 5B guarded-write acceptance (implemented)
 
 - A duplicate reading is rejected with `duplicate_reading`.
-- A tampered or expired confirmation token is rejected.
+- A tampered token returns `400`; an expired token returns `410`; a wrong-meter token returns `400`.
 - A confirmed write creates exactly one reading and one audit event.
-- With writes disabled, the write tool returns `writes_disabled`.
-- Monthly report totals, per-meter rules, reading status and review tasks are implemented.
+- Replaying the same token returns the original reading and audit id, not a duplicate.
+- With writes disabled, preview and record return `403` and the MCP server does not advertise them.
+- With the write key required, a missing key returns `401`.
+- Explorer and chat tool calls write one `mcp.tool.called` audit event each.
+- The chat answer includes sources and an abstention flag; invalid answer JSON becomes an abstention.
+- The daily budget is shared across instances.
+- Monthly report totals, per-meter rules, reading status, review tasks and named-user approval are
+  **not** implemented.
 
 ## 10. Risks
 

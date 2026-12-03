@@ -14,7 +14,8 @@ public sealed class McpGatewayTests
           {"name":"list_properties","description":"List","inputSchema":{"type":"object"},"outputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
           {"name":"find_abnormal_use","description":"Find","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
           {"name":"read_only_but_not_allowlisted","description":"Not allowed","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
-          {"name":"record_reading","description":"Write","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":false}}
+          {"name":"preview_reading","description":"Preview","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true,"destructiveHint":false}},
+          {"name":"record_reading","description":"Write","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true}}
         ]}}
         """;
 
@@ -29,8 +30,21 @@ public sealed class McpGatewayTests
         Assert.Equal(2, tools.Count);
         Assert.All(tools, tool => Assert.True(tool.ReadOnly));
         Assert.DoesNotContain(tools, tool => tool.Name == "record_reading");
+        Assert.DoesNotContain(tools, tool => tool.Name == "preview_reading");
         Assert.DoesNotContain(tools, tool => tool.Name == "read_only_but_not_allowlisted");
         Assert.Equal("object", tools[0].OutputSchema.GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Lists_the_guarded_write_tools_only_when_writes_are_enabled()
+    {
+        var handler = new StubHandler(Tools);
+        var gateway = CreateGateway(handler, writesEnabled: true);
+
+        var tools = await gateway.ListToolsAsync(CancellationToken.None);
+
+        Assert.Contains(tools, tool => tool.Name == "preview_reading" && tool.ReadOnly && !tool.Destructive);
+        Assert.Contains(tools, tool => tool.Name == "record_reading" && !tool.ReadOnly && tool.Destructive && tool.Idempotent);
     }
 
     [Fact]
@@ -92,13 +106,14 @@ public sealed class McpGatewayTests
         Assert.DoesNotContain("mcp.test", result.TranscriptResponse.GetRawText());
     }
 
-    private static McpGateway CreateGateway(StubHandler handler)
+    private static McpGateway CreateGateway(StubHandler handler, bool writesEnabled = false)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Mcp:Enabled"] = "true",
                 ["Mcp:ServerUrl"] = "http://mcp.test/mcp",
+                ["Features:WritesEnabled"] = writesEnabled.ToString(),
             })
             .Build();
 

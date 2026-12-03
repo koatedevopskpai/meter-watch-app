@@ -88,6 +88,12 @@ variable "budget_contact_email" {
   default     = ""
 }
 
+variable "alert_email" {
+  description = "Email for operational alerts. Falls back to budget_contact_email when empty."
+  type        = string
+  default     = ""
+}
+
 variable "teardown_hours" {
   description = "Hours after deployment before the demo resource group is deleted."
   type        = number

@@ -5,10 +5,13 @@ Before adding or changing an agent, MCP tool, memory, or write path, read
 follow the layer gates it describes.
 
 - Model output is untrusted text, not authority.
-- The public demo is read-only. Do not add a write tool without the phase 5B proposal, approval,
-  expiry, idempotency and audit flow.
+- The public demo is read-only. Write tools stay behind `Features:WritesEnabled=true`, the
+  `preview_reading` -> `record_reading` confirmation-token flow, the service-key gate and the
+  transactional audit row. Read ADR 0004 before changing that flow.
 - Every MCP tool needs a purpose, least-privilege permission, bounded parameters, a typed result and
-  an audit event. Per-call audit is still a gap; do not claim it exists.
+  an audit event. Explorer and chat calls now write `mcp.tool.called`; do not add a tool that
+  bypasses the audit writer.
 - Keep evidence factual: name the command, the commit, the observed result and any skipped checks.
-- Run the PR CI (`.github/workflows/ci.yml`) before proposing a merge.
+- Run the PR CI (`.github/workflows/ci.yml`) before proposing a merge. It includes the container
+  image scan.
 - Do not commit secrets, private data, logs or runtime artefacts.

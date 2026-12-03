@@ -17,7 +17,18 @@ interface SessionEntry {
 interface ChatEntry {
   role: 'user' | 'assistant';
   content: string;
+  abstain?: boolean;
+  sources?: McpChatResult['sources'];
   toolCalls?: McpChatResult['toolCalls'];
+}
+
+function readConfirmationToken(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || !('confirmationToken' in value)) {
+    return null;
+  }
+
+  const token = (value as { confirmationToken?: unknown }).confirmationToken;
+  return typeof token === 'string' ? token : null;
 }
 
 export function McpExplorer() {
@@ -160,7 +171,13 @@ export function McpExplorer() {
       );
       setChat((current) => [
         ...current,
-        { role: 'assistant', content: result.message, toolCalls: result.toolCalls },
+        {
+          role: 'assistant',
+          content: result.message,
+          abstain: result.abstain,
+          sources: result.sources,
+          toolCalls: result.toolCalls,
+        },
       ]);
     } catch (caught) {
       setError(
@@ -242,7 +259,9 @@ export function McpExplorer() {
                 >
                   <span className="mcp-tool-name">{tool.name}</span>
                   <span className="mcp-tool-description">{tool.description}</span>
-                  <span className="mcp-tool-badge">{tool.readOnly ? 'read-only' : 'write'}</span>
+                  <span className="mcp-tool-badge">
+                    {tool.readOnly ? 'read-only' : tool.destructive ? 'write' : 'action'}
+                  </span>
                 </button>
               ))}
             </div>
@@ -251,8 +270,8 @@ export function McpExplorer() {
               <strong>Writes</strong>
               <p>
                 {catalogue.writesEnabled
-                  ? 'Writes are enabled in this environment.'
-                  : 'Writes are disabled in the public demo. Phase 5B adds the guarded preview -> confirm flow.'}
+                  ? 'Writes are enabled. Preview a reading, then run record_reading with the token. Every write is audited.'
+                  : 'Writes are disabled in the public demo. The preview -> confirm write flow is available only in local or private mode.'}
               </p>
             </div>
           </aside>
@@ -319,6 +338,25 @@ export function McpExplorer() {
             <pre className="mcp-code" aria-live="polite">
               {resultText}
             </pre>
+            {readConfirmationToken(call.result.structuredContent) && (
+              <button
+                type="button"
+                className="mcp-secondary"
+                onClick={() => {
+                  const token = readConfirmationToken(call.result.structuredContent);
+                  if (!token) {
+                    return;
+                  }
+
+                  setSelected('record_reading');
+                  setArgs(JSON.stringify({ confirmationToken: token }, null, 2));
+                  setCall(null);
+                  setShowTranscript(false);
+                }}
+              >
+                Use token in record_reading
+              </button>
+            )}
             <button
               type="button"
               className="link-button"
@@ -364,6 +402,17 @@ export function McpExplorer() {
                     chat.map((entry, index) => (
                       <div key={index} className={`mcp-chat-entry ${entry.role}`}>
                         <p>{entry.content}</p>
+                        {entry.abstain && <span className="mcp-abstain">Abstained</span>}
+                        {entry.sources && entry.sources.length > 0 && (
+                          <ul className="mcp-sources">
+                            {entry.sources.map((source) => (
+                              <li key={`${source.tool}-${source.entityType}-${source.entityId ?? source.label}`}>
+                                <code>{source.tool}</code>
+                                {source.label ?? source.entityId ?? source.entityType}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         {entry.toolCalls && entry.toolCalls.length > 0 && (
                           <ul>
                             {entry.toolCalls.map((toolCall) => (

@@ -53,7 +53,15 @@ app.MapPost("/mcp", async (HttpRequest request, McpServer server, CancellationTo
 
     using (document)
     {
-        var response = await server.HandleAsync(document.RootElement, cancellationToken);
+        // The API gateway writes its own per-call audit event; the sidecar only audits direct
+        // stdio/HTTP clients so the Explorer path is not double-counted.
+        var isGateway = request.Headers.ContainsKey("X-Mcp-Gateway");
+        var response = await server.HandleAsync(
+            document.RootElement,
+            cancellationToken,
+            isGateway ? "gateway" : "mcp-http",
+            auditToolCalls: !isGateway);
+
         return response is null
             ? Results.Accepted()
             : Results.Text(response.ToJsonString(), "application/json");

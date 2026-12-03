@@ -28,7 +28,12 @@ test.describe('accessibility', () => {
 
     const card = page.locator('.meter-card').filter({ hasText: 'E-1003' });
     await card.getByRole('button', { name: 'Add reading' }).click();
-    await expect(card.getByRole('button', { name: 'Save reading' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Preview reading' })).toBeVisible();
+
+    await card.locator('input[type="date"]').fill('2024-02-02');
+    await card.locator('input[type="number"]').fill('100');
+    await card.getByRole('button', { name: 'Preview reading' }).click();
+    await expect(card.getByRole('group', { name: 'Confirm reading' })).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
