@@ -20,6 +20,7 @@ builder.Services.AddDbContext<MeterWatchDbContext>(options =>
     options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure(3)));
 
 builder.Services.Configure<FeatureOptions>(builder.Configuration.GetSection(FeatureOptions.SectionName));
+builder.Services.Configure<AnomalyOptions>(builder.Configuration.GetSection(AnomalyOptions.SectionName));
 builder.Services.AddSingleton(TimeProvider.System);
 
  builder.Services.AddMemoryCache();

@@ -1,7 +1,10 @@
+using MeterWatch.Api.Configuration;
 using MeterWatch.Api.Contracts;
 using MeterWatch.Api.Data;
+using MeterWatch.Api.Domain;
 using MeterWatch.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace MeterWatch.Api.Endpoints;
 
@@ -10,11 +13,15 @@ public static class AnomalyEndpoints
     public static IEndpointRouteBuilder MapAnomalyEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/anomalies", async Task<IResult> (
+                Guid? propertyId,
+                UtilityType? utility,
+                int? limit,
                 decimal? threshold,
+                IOptions<AnomalyOptions> anomalyOptions,
                 MeterWatchDbContext db,
                 CancellationToken cancellationToken) =>
             {
-                var effectiveThreshold = threshold ?? AnomalyDetector.DefaultThreshold;
+                var effectiveThreshold = threshold ?? anomalyOptions.Value.ThresholdPercent / 100m;
 
                 if (effectiveThreshold <= 0m || effectiveThreshold >= 5m)
                 {
@@ -24,15 +31,25 @@ public static class AnomalyEndpoints
                     });
                 }
 
-                var meters = await db.Meters
+                var metersQuery = db.Meters
                     .AsNoTracking()
                     .Include(m => m.Property)
                     .Include(m => m.Readings
                         .OrderByDescending(r => r.ReadingDate)
                         .Take(AnomalyDetector.BaselineWindow + 1))
-                    .AsSplitQuery()
-                    .ToListAsync(cancellationToken);
+                    .AsSplitQuery();
 
+                if (propertyId is not null)
+                {
+                    metersQuery = metersQuery.Where(m => m.PropertyId == propertyId);
+                }
+
+                if (utility is not null)
+                {
+                    metersQuery = metersQuery.Where(m => m.UtilityType == utility);
+                }
+
+                var meters = await metersQuery.ToListAsync(cancellationToken);
                 var anomalies = new List<AnomalyDto>();
 
                 foreach (var meter in meters)
@@ -57,15 +74,16 @@ public static class AnomalyEndpoints
                         evaluation.BaselineSampleCount));
                 }
 
+                var resultLimit = Math.Clamp(limit ?? 50, 1, 100);
                 return TypedResults.Ok(anomalies
                     .OrderByDescending(a => a.ChangePercent)
                     .ThenBy(a => a.SerialNumber)
+                    .Take(resultLimit)
                     .ToList());
             })
             .WithTags("Anomalies")
             .WithName("ListAnomalies")
             .WithSummary("List meters whose latest reading is above their trailing three-period average.");
-
         return app;
     }
 }

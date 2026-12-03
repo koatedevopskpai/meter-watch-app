@@ -16,9 +16,19 @@ public static class MeterEndpoints
         group.MapGet("/{meterId:guid}/readings", async Task<IResult> (
                 Guid meterId,
                 int? take,
+                DateOnly? from,
+                DateOnly? to,
                 MeterWatchDbContext db,
                 CancellationToken cancellationToken) =>
             {
+                if (from is not null && to is not null && from > to)
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["from"] = ["'from' must be earlier than or equal to 'to'."],
+                    });
+                }
+
                 var meterExists = await db.Meters
                     .AsNoTracking()
                     .AnyAsync(m => m.Id == meterId, cancellationToken);
@@ -29,9 +39,21 @@ public static class MeterEndpoints
                 }
 
                 var limit = Math.Clamp(take ?? 12, 1, 120);
-                var readings = await db.Readings
+                var readingsQuery = db.Readings
                     .AsNoTracking()
-                    .Where(r => r.MeterId == meterId)
+                    .Where(r => r.MeterId == meterId);
+
+                if (from is not null)
+                {
+                    readingsQuery = readingsQuery.Where(r => r.ReadingDate >= from);
+                }
+
+                if (to is not null)
+                {
+                    readingsQuery = readingsQuery.Where(r => r.ReadingDate <= to);
+                }
+
+                var readings = await readingsQuery
                     .OrderByDescending(r => r.ReadingDate)
                     .Take(limit)
                     .Select(r => new ReadingDto(r.Id, r.ReadingDate, r.Value, r.Source, r.RecordedAt))
@@ -40,7 +62,7 @@ public static class MeterEndpoints
                 return TypedResults.Ok(readings);
             })
             .WithName("ListMeterReadings")
-            .WithSummary("List a meter's readings, newest first.");
+            .WithSummary("List a meter's readings, newest first, optionally filtered by date range.");
 
         group.MapPost("/{meterId:guid}/readings", async Task<IResult> (
                 Guid meterId,

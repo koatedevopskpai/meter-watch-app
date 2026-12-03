@@ -10,11 +10,26 @@ public static class PropertyEndpoints
     {
         var group = app.MapGroup("/api/properties").WithTags("Properties");
 
-        group.MapGet("/", async (MeterWatchDbContext db, CancellationToken cancellationToken) =>
+        group.MapGet("/", async (
+                string? query,
+                int? limit,
+                MeterWatchDbContext db,
+                CancellationToken cancellationToken) =>
             {
-                var properties = await db.Properties
-                    .AsNoTracking()
+                var resultLimit = Math.Clamp(limit ?? 100, 1, 200);
+                var propertiesQuery = db.Properties.AsNoTracking();
+
+                if (!string.IsNullOrWhiteSpace(query))
+                {
+                    var term = query.Trim();
+                    propertiesQuery = propertiesQuery.Where(p =>
+                        EF.Functions.ILike(p.Name, $"%{term}%")
+                        || EF.Functions.ILike(p.AddressLine1, $"%{term}%"));
+                }
+
+                var properties = await propertiesQuery
                     .OrderBy(p => p.Name)
+                    .Take(resultLimit)
                     .Select(p => new PropertySummary(
                         p.Id,
                         p.Name,
@@ -26,7 +41,7 @@ public static class PropertyEndpoints
                 return TypedResults.Ok(properties);
             })
             .WithName("ListProperties")
-            .WithSummary("List managed properties with meter counts.");
+            .WithSummary("List managed properties with meter counts, optionally filtered by query.");
 
         group.MapGet("/{propertyId:guid}", async Task<IResult> (
                 Guid propertyId,

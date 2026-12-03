@@ -115,6 +115,67 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
     }
 
     [Fact]
+    public async Task Properties_can_be_filtered_and_limited()
+    {
+        var client = _factory.CreateClient();
+
+        var filtered = await client.GetFromJsonAsync<List<PropertySummary>>(
+            "/api/properties?query=Elm&limit=1",
+            Json);
+        var limited = await client.GetFromJsonAsync<List<PropertySummary>>(
+            "/api/properties?limit=2",
+            Json);
+
+        Assert.NotNull(filtered);
+        Assert.Single(filtered);
+        Assert.Equal("Elm House", filtered[0].Name);
+        Assert.NotNull(limited);
+        Assert.Equal(2, limited.Count);
+    }
+
+    [Fact]
+    public async Task Anomalies_can_be_filtered_and_limited()
+    {
+        var client = _factory.CreateClient();
+        var properties = await client.GetFromJsonAsync<List<PropertySummary>>("/api/properties", Json);
+        var northgate = properties!.Single(p => p.Name == "Northgate Court");
+
+        var water = await client.GetFromJsonAsync<List<AnomalyDto>>("/api/anomalies?utility=Water", Json);
+        var northgateOnly = await client.GetFromJsonAsync<List<AnomalyDto>>(
+            $"/api/anomalies?propertyId={northgate.Id}&limit=1",
+            Json);
+
+        Assert.NotNull(water);
+        Assert.Single(water);
+        Assert.Equal("W-3002", water[0].SerialNumber);
+        Assert.NotNull(northgateOnly);
+        Assert.Single(northgateOnly);
+        Assert.Equal("E-1001", northgateOnly[0].SerialNumber);
+    }
+
+    [Fact]
+    public async Task Readings_can_be_filtered_by_date_range()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1001");
+        var all = await client.GetFromJsonAsync<List<ReadingDto>>(
+            $"/api/meters/{meter.Id}/readings?take=50",
+            Json);
+        var latest = all![0].ReadingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        var ranged = await client.GetFromJsonAsync<List<ReadingDto>>(
+            $"/api/meters/{meter.Id}/readings?from={latest}&to={latest}",
+            Json);
+        var invalid = await client.GetAsync(
+            $"/api/meters/{meter.Id}/readings?from=2026-12-31&to=2026-01-01");
+
+        Assert.NotNull(ranged);
+        Assert.NotEmpty(ranged);
+        Assert.All(ranged, reading => Assert.Equal(all[0].ReadingDate, reading.ReadingDate));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
     public async Task Readings_are_returned_newest_first_and_limited()
     {
         var client = _factory.CreateClient();
