@@ -123,12 +123,15 @@ Deployed in `aecbbff` (the C/D/E code first shipped in `5abcaad`; click-to-run i
   database-backed daily budget, chat/write service keys, whole-API rate limit, 5xx/latency alerts,
   runbook, SHA-pinned CI actions and Trivy image scans.
 - **Guarded writes:** `preview_reading` -> `record_reading` with a five-minute HMAC token, exact-value
-  binding, single-use idempotency key, write-key gate and transactional audit. The public demo keeps
+  binding, proposal-id idempotency key, write-key gate and transactional audit. The public demo keeps
   writes and chat off and advertises the five read tools only.
 - **Explorer UX:** clicking a read tool runs it with seeded arguments, shows a plain-language result
   summary and scrolls to the result; the result card sits directly under the runner in the main
   column, and write-flow tools still require explicit arguments.
-- **Tests:** 61 API, 21 MCP server, 6 web tests. The failure map is in
+- **Security review:** the write gate, server-assigned audit actor, per-client forwarded rate limit,
+  non-root images, evidence redaction and CI hardening are recorded in
+  [security-review.md](security-review.md).
+- **Tests:** 66 API, 22 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
 - **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; clicking a read tool in the

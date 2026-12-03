@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { repoRoot, resetManualReadings } from './support/db';
 
-const readyUrl = `${process.env.E2E_BASE_URL ?? 'http://localhost:5173'}/health/ready`;
+const readyUrl = `${process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173'}/health/ready`;
 
 export default async function globalSetup(): Promise<void> {
   execFileSync('docker', ['compose', 'up', '-d', '--build', '--wait'], {

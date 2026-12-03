@@ -20,49 +20,37 @@
 ```json
 {
   "meter": "E-1003",
-  "readingDate": "2024-03-04",
+  "readingDate": "2024-03-05",
   "previewValid": true,
-  "proposalId": "72616534a21c4d4090cdb23c3c6a77f7",
-  "expiresAt": "2026-12-03T16:00:09.6901733+00:00",
+  "proposalId": "150649098fa1469f8ee8f585146bda45",
   "recordIsError": false,
-  "readingId": "6c1a2595-7c1b-4d26-adba-78bb26d3f623",
-  "auditId": "122666b2-a16f-4526-a6b6-6b9c440491ae",
+  "readingId": "641be9cf-0ee3-4888-bdfd-bb81a3a84578",
+  "auditId": "b5c2c739-1cdc-43f4-a06f-cbfb6a6242e9",
   "replayIsError": false,
-  "replayReadingId": "6c1a2595-7c1b-4d26-adba-78bb26d3f623",
-  "replayAuditId": "122666b2-a16f-4526-a6b6-6b9c440491ae",
+  "replayReadingId": "641be9cf-0ee3-4888-bdfd-bb81a3a84578",
+  "replayAuditId": "b5c2c739-1cdc-43f4-a06f-cbfb6a6242e9",
   "replayIdempotent": true,
   "writeAuditAction": "reading.created",
-  "writeAuditActor": "mcp-local",
-  "writeAuditIdempotencyKey": "72616534a21c4d4090cdb23c3c6a77f7",
+  "writeAuditActor": "mcp",
+  "writeAuditIdempotencyKey": "150649098fa1469f8ee8f585146bda45",
   "sidecarAudit": [
     {
       "tool": "record_reading",
       "status": "ok",
-      "actor": "mcp-local",
+      "actor": "mcp",
       "source": "mcp-http",
-      "durationMs": 8,
-      "argumentHash": "e7d412e3b3ee3b328788dbee6df82048196dabcdb1a129e9df3ae5de98152e76"
+      "durationMs": 11,
+      "argumentHash": "661a9ecbea03fcb5beb40090ec4173e1d67bff2209689db4ce7bf2f521306941"
     },
     {
       "tool": "record_reading",
       "status": "ok",
-      "actor": "mcp-local",
+      "actor": "mcp",
       "source": "mcp-http",
-      "durationMs": 9,
-      "argumentHash": "e7d412e3b3ee3b328788dbee6df82048196dabcdb1a129e9df3ae5de98152e76"
+      "durationMs": 11,
+      "argumentHash": "661a9ecbea03fcb5beb40090ec4173e1d67bff2209689db4ce7bf2f521306941"
     }
-  ],
-  "gatewayAudit": [
-    {
-      "tool": "find_abnormal_use",
-      "status": "ok",
-      "actor": "public-explorer",
-      "source": "explorer",
-      "durationMs": 7,
-      "argumentHash": "dd7088bd3146b81d62ab11664614420db81aa5e7ff4893333188b55baa5d6e18"
-    }
-  ],
-  "gatewayAnomalies": 2
+  ]
 }
 ```
 
@@ -70,12 +58,14 @@
 
 - The preview returned a proposal and a token; the record call accepted only the token.
 - The same token produced the same reading id and audit id, with `idempotentReplay=true`.
-- The write audit row is `reading.created`, actor `mcp-local`, and its idempotency key is the proposal
-  id.
-- The direct sidecar calls wrote `mcp.tool.called` events with source `mcp-http`, actor `mcp-local`,
-  argument hashes and latency.
-- The Explorer gateway call wrote a separate `mcp.tool.called` event with source `explorer`, actor
-  `public-explorer`; the gateway marks its sidecar requests so the sidecar does not double-audit them.
+- The write audit row is `reading.created`; its idempotency key is the proposal id.
+- The direct sidecar calls wrote `mcp.tool.called` events with source `mcp-http`, argument hashes and
+  latency.
+- The actor is `mcp`, assigned by the API from the trusted `X-Client` channel. A caller-supplied
+  `X-Actor` is ignored.
+- The Explorer gateway path writes a separate `mcp.tool.called` event with source `explorer` and
+  actor `public-explorer`; the gateway marks its sidecar requests so the sidecar does not
+  double-audit them.
 
 ## Limits
 

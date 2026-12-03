@@ -75,7 +75,27 @@ metadata.
 - Service key for private chat when configured.
 - Coarse global rate limit for `/api`, plus the stricter MCP policy.
 - 5xx and latency metric alerts, and a short incident runbook.
-- CI actions pinned to commit SHAs; Trivy image scans at `CRITICAL` severity.
+- CI actions pinned to commit SHAs; Trivy image scans at `CRITICAL,HIGH` severity.
+
+### Security review follow-up
+
+- The browser Explorer has a second write gate, `Features:ExplorerWritesEnabled` (default false).
+  Write tools are not listed or invoked through the Explorer unless both the write path and this
+  gate are on. A private API/MCP client can still write with the service key. Do not enable this
+  gate on a publicly reachable web tier; the proxy-injected key is an operator convenience, not
+  user authentication.
+- Outside Development/Testing the API refuses to start with `WritesEnabled=true` and
+  `RequireWriteKey=false`. The demo Terraform validates `writes_enabled=false`, so the public
+  deployment cannot accidentally enable writes.
+- The audit actor is server-assigned. Caller `X-Actor` and `X-Correlation-Id` are ignored;
+  `X-Client` is a channel label set by the sidecar or overwritten by nginx. The web proxy strips
+  any key from `/api/audit/`, so the audit surface is not proxied with the write key.
+- `ForwardedHeaders` trusts `X-Forwarded-For` only from the configured private proxy networks, so
+  the rate limit is per client rather than one shared nginx bucket.
+- The API, MCP and web images run as non-root. The web image uses
+  `nginxinc/nginx-unprivileged` on port 8080.
+- CI adds Playwright e2e, CodeQL, Gitleaks, a NuGet vulnerability audit, a non-root image check and
+  HIGH/CRITICAL Trivy scans.
 
 ## Consequences
 

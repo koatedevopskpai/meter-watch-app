@@ -68,11 +68,14 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
 
     private readonly string _serverUrl = configuration["Mcp:ServerUrl"] ?? "http://localhost:8081/mcp";
     private readonly bool _writesEnabled = configuration.GetValue<bool>("Features:WritesEnabled");
+    private readonly bool _explorerWritesEnabled = configuration.GetValue<bool>("Features:ExplorerWritesEnabled");
     private long _requestId;
 
     public bool IsEnabled => configuration.GetValue<bool>("Mcp:Enabled");
 
     public bool WritesEnabled => _writesEnabled;
+
+    public bool ExplorerWritesEnabled => _explorerWritesEnabled;
 
     public string? ServerProtocolVersion =>
         cache.TryGetValue(SessionCacheKey, out string? version) ? version : null;
@@ -102,7 +105,7 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
         }
 
         var allowed = tools.EnumerateArray()
-            .Where(tool => IsAllowed(tool, _writesEnabled))
+            .Where(tool => IsAllowed(tool, _writesEnabled, _explorerWritesEnabled))
             .Select(tool => new McpToolInfo(
                 tool.GetProperty("name").GetString()!,
                 tool.TryGetProperty("description", out var description)
@@ -285,7 +288,7 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
         return body.Clone();
     }
 
-    private static bool IsAllowed(JsonElement tool, bool writesEnabled)
+    private static bool IsAllowed(JsonElement tool, bool writesEnabled, bool explorerWritesEnabled)
     {
         if (!tool.TryGetProperty("name", out var nameElement)
             || nameElement.ValueKind != JsonValueKind.String)
@@ -299,7 +302,7 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
             return IsReadOnly(tool);
         }
 
-        if (!writesEnabled || !AllowedWriteToolNames.Contains(name))
+        if (!writesEnabled || !explorerWritesEnabled || !AllowedWriteToolNames.Contains(name))
         {
             return false;
         }

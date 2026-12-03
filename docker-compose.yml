@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: meterwatch
       POSTGRES_PASSWORD: localdev
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -27,6 +27,7 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__MeterWatch: Host=db;Port=5432;Database=meterwatch;Username=meterwatch;Password=localdev
       Features__WritesEnabled: "true"
+      Features__ExplorerWritesEnabled: "true"
       Features__RequireWriteKey: ${METERWATCH_REQUIRE_WRITE_KEY:-false}
       Features__WriteApiKey: ${METERWATCH_API_KEY:-}
       Features__RequireChatKey: ${METERWATCH_REQUIRE_CHAT_KEY:-false}
@@ -42,7 +43,7 @@ services:
       LlmChat__BaseUrl: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       LlmChat__Model: ${OPENAI_MODEL:-gpt-4o-mini}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -54,12 +55,11 @@ services:
     environment:
       METERWATCH_API_URL: http://api:8080
       METERWATCH_API_KEY: ${METERWATCH_API_KEY:-}
-      METERWATCH_ACTOR: ${METERWATCH_ACTOR:-mcp-local}
       METERWATCH_WRITES_ENABLED: "true"
       METERWATCH_THRESHOLD_PERCENT: ${ANOMALY_THRESHOLD_PERCENT:-20}
       ASPNETCORE_URLS: http://+:8081
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
       - api
 
@@ -70,7 +70,7 @@ services:
       API_UPSTREAM: api:8080
       WRITE_API_KEY: ${METERWATCH_API_KEY:-}
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:8080"
     depends_on:
       - api
 

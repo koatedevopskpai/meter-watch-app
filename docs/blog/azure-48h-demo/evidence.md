@@ -8,6 +8,10 @@
 - Resource group: `rg-meter-watch-demo` (`uksouth`)
 - Tags: `project=meter-watch`, `environment=demo`, `managed_by=terraform`, `owner=koate`
 
+Data hygiene: meter, property and reading IDs in this evidence are synthetic seed data. Real
+subscription, resource and network identifiers are redacted. No keys, connection strings or model
+credentials are recorded.
+
 ## Resources at capture time
 
 | Name | Type |
@@ -22,7 +26,7 @@
 | `kv-mw-demo-dzuqdq` | `Microsoft.KeyVault/vaults` |
 | `log-mw-demo-dzuqdq` | `Microsoft.OperationalInsights/workspaces` |
 | `pe-mw-demo-dzuqdq-postgres` | `Microsoft.Network/privateEndpoints` |
-| `pe-mw-demo-dzuqdq-postgres.nic.0c74f404-1e70-4610-b5db-b9e5b8305dab` | `Microsoft.Network/networkInterfaces` |
+| `pe-mw-demo-dzuqdq-postgres.nic.<nic-guid-redacted>` | `Microsoft.Network/networkInterfaces` |
 | `privatelink.postgres.database.azure.com` | `Microsoft.Network/privateDnsZones` |
 | `privatelink.postgres.database.azure.com/link-mw-demo-dzuqdq-postgres` | `Microsoft.Network/privateDnsZones/virtualNetworkLinks` |
 | `psql-mw-demo-dzuqdq` | `Microsoft.DBforPostgreSQL/flexibleServers` |
@@ -57,7 +61,7 @@ touched.
 - [Output] Identity endpoint: http://localhost/metadata/identity/oauth2/token
 - [Output] Requesting an Azure Resource Manager token.
 - [Output] Token acquired.
-- [Output] Delete URI: [https://management.azure.com/subscriptions/5157399a-2300-4967-96e9-6a38962740d3/resourcegroups/rg-mw-teardown-test?api-version=2021-04-01]
+- [Output] Delete URI: [https://management.azure.com/subscriptions/&lt;subscription-id-redacted&gt;/resourcegroups/rg-mw-teardown-test?api-version=2021-04-01]
 - [Output] Delete request accepted for 'rg-mw-teardown-test'.
 - [Output] Resource group 'rg-mw-teardown-test' is no longer visible (HTTP 404); teardown complete.
 

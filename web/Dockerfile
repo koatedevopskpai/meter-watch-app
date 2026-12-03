@@ -7,7 +7,10 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.30-alpine AS final
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS final
+USER root
+RUN apk upgrade --no-cache
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
+USER nginx
+EXPOSE 8080

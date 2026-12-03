@@ -1,9 +1,9 @@
 namespace MeterWatch.Api.Mcp;
 
 /// <summary>
-/// Rate-limit key for the MCP gateway. The API is internal and a caller can forge
-/// X-Forwarded-For, so the limit is keyed on the immediate peer. Behind the web proxy this is
-/// effectively a global bucket for the demo; it cannot be bypassed with a header.
+/// Rate-limit key for the MCP gateway. ForwardedHeaders has already resolved X-Forwarded-For for
+/// trusted proxies before this runs. If the request did not come through a trusted proxy, this is
+/// the immediate peer and cannot be bypassed with a header.
 /// </summary>
 public static class McpRateLimitKey
 {

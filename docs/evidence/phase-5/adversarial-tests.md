@@ -39,8 +39,12 @@ dotnet test mcp/MeterWatch.Mcp.Tests/MeterWatch.Mcp.Tests.csproj
 | Write/audit key | `Write_and_audit_endpoints_require_the_service_key_when_configured` | integration | PASS |
 | Chat key | `Chat_requires_the_service_key_when_configured` | integration | PASS |
 | Per-call audit event | `A_tool_call_writes_one_audit_event_with_a_hash_not_the_raw_arguments` | PostgreSQL | PASS |
-| Sidecar audit endpoint | `A_sidecar_tool_call_writes_an_audit_event` | integration | PASS |
+| Sidecar audit endpoint | `A_sidecar_tool_call_writes_an_audit_event_with_a_server_assigned_actor` | integration | PASS |
 | Direct sidecar tool-call audit | `A_direct_tool_call_posts_a_sidecar_audit_event` | simulated | PASS |
+| Audit ignores `X-Actor` | `Write_audit_actor_comes_from_the_client_label_not_the_actor_header` | PostgreSQL | PASS |
+| Explorer write gate | `Does_not_list_write_tools_when_the_explorer_gate_is_off` | deterministic | PASS |
+| Sidecar sends the service key | `Preview_and_record_send_the_service_key_to_the_api` | simulated | PASS |
+| Per-client forwarded rate limit | `Forwarded_client_addresses_get_separate_rate_limit_buckets` | integration | PASS |
 | Write audit event | `A_recorded_reading_writes_one_audit_event` | PostgreSQL | PASS |
 | Public demo write denial | `Writes_are_forbidden_when_the_public_demo_switch_is_off` | integration | PASS |
 | Public demo audit denial | `Audit_is_not_public_when_writes_are_disabled` | integration | PASS |

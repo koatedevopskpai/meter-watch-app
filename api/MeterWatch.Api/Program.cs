@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Serialization;
 using MeterWatch.Api.Configuration;
 using MeterWatch.Api.Data;
@@ -6,8 +7,10 @@ using MeterWatch.Api.Health;
 using MeterWatch.Api.Mcp;
 using MeterWatch.Api.Security;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,7 +18,19 @@ var builder = WebApplication.CreateBuilder(args);
 const string LocalConnectionString =
     "Host=localhost;Port=5434;Database=meterwatch;Username=meterwatch;Password=localdev";
 
-var connectionString = builder.Configuration.GetConnectionString("MeterWatch") ?? LocalConnectionString;
+var connectionString = builder.Configuration.GetConnectionString("MeterWatch");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
+    {
+        connectionString = LocalConnectionString;
+    }
+    else
+    {
+        throw new InvalidOperationException(
+            "ConnectionStrings:MeterWatch is required outside Development/Testing.");
+    }
+}
 
 builder.Services.AddDbContext<MeterWatchDbContext>(options =>
     options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure(3)));
@@ -31,6 +46,31 @@ builder.Services.AddScoped<IAuditWriter, DatabaseAuditWriter>();
 builder.Services.AddSingleton<ConfirmationTokenService>();
 builder.Services.AddHttpClient<McpGateway>(client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<LlmChatService>(client => client.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+
+    // Test/local direct callers arrive on loopback. Private networks cover the Docker bridge and
+    // the Azure Container Apps subnet; only these proxies may supply X-Forwarded-For.
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(IPAddress.Loopback, 8));
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(IPAddress.IPv6Loopback, 128));
+
+    foreach (var network in builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
+    {
+        var parts = network.Split('/');
+        if (parts.Length == 2
+            && IPAddress.TryParse(parts[0], out var address)
+            && int.TryParse(parts[1], out var prefixLength))
+        {
+            options.KnownNetworks.Add(
+                new Microsoft.AspNetCore.HttpOverrides.IPNetwork(address, prefixLength));
+        }
+    }
+});
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -66,7 +106,7 @@ builder.Services.AddRateLimiter(options =>
 
     options.AddPolicy("mcp", httpContext =>
     {
-        // The API is internal and X-Forwarded-For is caller-controlled; use the immediate peer.
+        // ForwardedHeaders has already resolved the trusted client address.
         return RateLimitPartition.GetFixedWindowLimiter(
             $"mcp:{McpRateLimitKey.From(httpContext)}",
             _ => new FixedWindowRateLimiterOptions
@@ -111,6 +151,16 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+var features = app.Services.GetRequiredService<IOptions<FeatureOptions>>().Value;
+if (features.WritesEnabled
+    && !features.RequireWriteKey
+    && !app.Environment.IsDevelopment()
+    && !app.Environment.IsEnvironment("Testing"))
+{
+    throw new InvalidOperationException(
+        "Features:WritesEnabled requires Features:RequireWriteKey outside Development/Testing.");
+}
+
 if (args.Contains("--bootstrap", StringComparer.OrdinalIgnoreCase))
 {
     await DatabaseBootstrapper.RunAsync(app.Services, app.Configuration, app.Logger);
@@ -119,6 +169,7 @@ if (args.Contains("--bootstrap", StringComparer.OrdinalIgnoreCase))
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseForwardedHeaders();
 app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())

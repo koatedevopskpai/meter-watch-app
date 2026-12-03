@@ -46,7 +46,7 @@ public static class McpEndpoints
                         tool.Destructive,
                         tool.Idempotent,
                     }),
-                    writesEnabled = gateway.WritesEnabled,
+                    writesEnabled = gateway.WritesEnabled && gateway.ExplorerWritesEnabled,
                     chatEnabled = LlmChatService.IsEnabled(configuration),
                 });
             }
@@ -61,6 +61,7 @@ public static class McpEndpoints
             JsonElement body,
             HttpContext context,
             McpGateway gateway,
+            IOptions<FeatureOptions> features,
             IAuditWriter audit,
             ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
@@ -70,11 +71,18 @@ public static class McpEndpoints
                 return McpUnavailable();
             }
 
-            var arguments = body.ValueKind == JsonValueKind.Object
+            JsonElement arguments;
+            if (body.ValueKind == JsonValueKind.Object
                 && body.TryGetProperty("arguments", out var argumentElement)
-                && argumentElement.ValueKind == JsonValueKind.Object
-                    ? argumentElement
-                    : JsonDocument.Parse("{}").RootElement;
+                && argumentElement.ValueKind == JsonValueKind.Object)
+            {
+                arguments = argumentElement;
+            }
+            else
+            {
+                using var empty = JsonDocument.Parse("{}");
+                arguments = empty.RootElement.Clone();
+            }
 
             var actor = ActorFrom(context);
             var correlationId = CorrelationIdFrom(context);
@@ -84,6 +92,35 @@ public static class McpEndpoints
 
             try
             {
+                // The Explorer is a browser surface. Even when the API/MCP write path is enabled
+                // for a private client, browser writes need a second explicit gate and, when
+                // configured, the service key.
+                if (name is "preview_reading" or "record_reading")
+                {
+                    if (!features.Value.WritesEnabled || !features.Value.ExplorerWritesEnabled)
+                    {
+                        status = "denied";
+                        errorCode = "explorer_writes_disabled";
+                        return Results.Json(
+                            new
+                            {
+                                error = "tool_not_allowed",
+                                detail = "Explorer writes are disabled in this environment.",
+                            },
+                            statusCode: StatusCodes.Status403Forbidden);
+                    }
+
+                    if (features.Value.RequireWriteKey
+                        && !ApiKeyAuth.IsAuthorized(context, features.Value.WriteApiKey))
+                    {
+                        status = "denied";
+                        errorCode = "unauthorized";
+                        return Results.Json(
+                            new { error = "unauthorized", detail = "A write service key is required." },
+                            statusCode: StatusCodes.Status401Unauthorized);
+                    }
+                }
+
                 var result = await gateway.CallToolAsync(name, arguments, cancellationToken);
                 durationMs = result.DurationMs;
                 status = result.IsError ? "error" : "ok";
@@ -261,17 +298,9 @@ public static class McpEndpoints
         }
     }
 
-    private static string ActorFrom(HttpContext context)
-    {
-        var actor = context.Request.Headers["X-Actor"].FirstOrDefault();
-        return string.IsNullOrWhiteSpace(actor) ? "public-explorer" : actor;
-    }
+    private static string ActorFrom(HttpContext context) => "public-explorer";
 
-    private static string CorrelationIdFrom(HttpContext context)
-    {
-        var correlation = context.Request.Headers["X-Correlation-Id"].FirstOrDefault();
-        return string.IsNullOrWhiteSpace(correlation) ? context.TraceIdentifier : correlation;
-    }
+    private static string CorrelationIdFrom(HttpContext context) => RequestIdentity.CorrelationId(context);
 
     private static IResult McpUnavailable(string? detail = null)
     {

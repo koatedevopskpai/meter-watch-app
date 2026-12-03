@@ -161,6 +161,34 @@ public sealed class McpServerTests
     }
 
     [Fact]
+    public async Task Preview_and_record_send_the_service_key_to_the_api()
+    {
+        var handler = new WriteStubHandler();
+        var server = CreateServer(handler, writesEnabled: true, apiKey: "test-write-key");
+
+        var preview = await CallAsync(
+            server,
+            """{"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"preview_reading","arguments":{"meterId":"11111111-1111-1111-1111-111111111111","readingDate":"2026-12-01","value":5000}}}""");
+
+        var token = preview!["result"]!["structuredContent"]!["confirmationToken"]!.GetValue<string>();
+        var recordRequest = JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 25,
+            method = "tools/call",
+            @params = new
+            {
+                name = "record_reading",
+                arguments = new { confirmationToken = token },
+            },
+        });
+        await CallAsync(server, recordRequest);
+
+        Assert.Equal("test-write-key", handler.PreviewApiKey);
+        Assert.Equal("test-write-key", handler.RecordApiKey);
+    }
+
+    [Fact]
     public async Task Record_reading_requires_a_token()
     {
         var response = await CallAsync(
@@ -310,13 +338,17 @@ public sealed class McpServerTests
         Assert.Equal(5, content["count"]!.GetValue<int>());
     }
 
-    private static McpServer CreateServer(HttpMessageHandler? handler = null, bool writesEnabled = false)
+    private static McpServer CreateServer(
+        HttpMessageHandler? handler = null,
+        bool writesEnabled = false,
+        string? apiKey = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["METERWATCH_API_URL"] = "http://api.test",
                 ["METERWATCH_WRITES_ENABLED"] = writesEnabled.ToString(),
+                ["METERWATCH_API_KEY"] = apiKey,
             })
             .Build();
 
@@ -391,6 +423,10 @@ public sealed class McpServerTests
 
         public string RecordBody { get; private set; } = string.Empty;
 
+        public string? PreviewApiKey { get; private set; }
+
+        public string? RecordApiKey { get; private set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
@@ -401,6 +437,10 @@ public sealed class McpServerTests
 
             if (request.RequestUri!.AbsolutePath.EndsWith("/readings/preview", StringComparison.Ordinal))
             {
+                PreviewApiKey = request.Headers.TryGetValues("X-Api-Key", out var previewKeys)
+                    ? previewKeys.FirstOrDefault()
+                    : null;
+
                 if (PreviewStatus != HttpStatusCode.OK)
                 {
                     return new HttpResponseMessage(PreviewStatus)
@@ -438,6 +478,9 @@ public sealed class McpServerTests
             {
                 RecordPath = request.RequestUri.AbsolutePath;
                 RecordBody = body;
+                RecordApiKey = request.Headers.TryGetValues("X-Api-Key", out var recordKeys)
+                    ? recordKeys.FirstOrDefault()
+                    : null;
                 return JsonResponse(JsonSerializer.Serialize(new
                 {
                     reading = new
