@@ -45,7 +45,8 @@ Phase 5 adds a reviewer-facing MCP surface. The console has an **MCP Explorer** 
 The browser calls the API gateway, which completes the MCP `initialize` lifecycle and calls the
 server over JSON-RPC. The MCP server runs as an internal sidecar in the API Container App; it has no
 ingress and no database credentials. The same server also supports stdio for Claude Desktop,
-OpenCode and MCP Inspector.
+OpenCode and MCP Inspector. A raw stdio session against the live API is in
+[docs/evidence/phase-5/stdio-session.md](docs/evidence/phase-5/stdio-session.md).
 
 Local stack:
 
