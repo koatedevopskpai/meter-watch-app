@@ -1,25 +1,40 @@
 # Phase 5 evidence: MCP Explorer
 
 - Status: live in the rebuilt demo; P0–P2, Phase A/B and Phase C/D/E hardening deployed
-- Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:23Z (teardown unchanged by the P0 redeploy)
+- Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:23Z (teardown unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `9bc478ff9c29d1013ccaae28274ff025f8f278ad`
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47118596452
+- Deployed commit: `5abcaad27fedbb9c8f92da7c5a90fe8ef852540c`
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47147823827
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261203-140405.md](smoke-20261203-140405.md) — **21/21 checks pass**, including:
+[smoke-20261203-162731.md](smoke-20261203-162731.md) — **23/23 checks pass**, including:
 
 | Check | Result |
 |---|---|
 | MCP catalogue available | PASS — 5 tools |
 | MCP chat disabled in public demo | PASS — `chatEnabled=false` |
+| MCP write tools hidden | PASS — no `preview_reading` or `record_reading` |
+| Audit endpoint private in public demo | PASS — HTTP 404 |
 | MCP read tool returns anomalies | PASS — 2 anomalies |
 | MCP transcript hides upstream endpoints | PASS — no internal host or port |
 | MCP sidecar present | PASS — `api` and `mcp` containers |
+
+Live boundary checks on the deployed build:
+
+| Check | Result |
+|---|---|
+| `/api/config` writes | `writesEnabled=false` |
+| `/api/mcp/tools` | 5 read tools, `protocolVersion=2025-06-18` |
+| `/api/mcp/chat` | disabled |
+| `/api/audit/events` | HTTP 404 |
+| `/api/meters/{id}/readings/preview` | HTTP 403 |
+| `/api/meters/{id}/readings` | HTTP 403 |
+| Teardown schedule | `2026-12-04T20:23:00+00:00` |
+| Metric alerts | `api-5xx`, `api-latency`; action group `ag-mw-demo-za1v6b` |
 
 The sidecar has no ingress and no public URL. The only public MCP surface is the allowlisted
 `/api/mcp/*` gateway.
@@ -96,7 +111,7 @@ next section records the work that closed most of them.
 
 ## Phase C/D/E: audit, grounding, controls and guarded writes
 
-Deployed in `PENDING_COMMIT`:
+Deployed in `5abcaad`:
 
 - **Audit:** one `mcp.tool.called` event per Explorer/chat call with actor, tool, SHA-256 argument
   hash, status, latency, source and correlation id; one `reading.created` event per confirmed write,
@@ -113,6 +128,11 @@ Deployed in `PENDING_COMMIT`:
 - **Tests:** 61 API, 21 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
+- **Live:** verifier **23/23**; browser suite **22 passed, 4 skipped**; the public demo exposes five
+  read tools, writes and chat off, audit 404, preview/record 403; teardown unchanged.
+- **Local guarded write:** preview -> record -> idempotent replay, one `reading.created` audit row,
+  sidecar `mcp.tool.called` rows and a separate Explorer gateway audit row; see
+  [guarded-write-local.md](guarded-write-local.md).
 
 Known limits remain: no named-user approval/RBAC, no persisted proposal/assignee record, the edge
 limit is a shared bucket behind the proxy, and there is no live-model quality evaluation.

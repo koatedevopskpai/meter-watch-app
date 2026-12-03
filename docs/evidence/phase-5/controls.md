@@ -94,10 +94,14 @@ Evidence:
 ## Operations
 
 - Terraform creates 5xx and latency metric alerts when `BUDGET_CONTACT_EMAIL` or `ALERT_EMAIL` is
-  set.
+  set. The deployed demo has `alert-mw-demo-za1v6b-api-5xx`, `alert-mw-demo-za1v6b-api-latency` and
+  action group `ag-mw-demo-za1v6b`.
 - The runbook is [docs/runbooks/incident-response.md](../../runbooks/incident-response.md).
 - CI actions are pinned to commit SHAs.
-- CI builds the API, MCP and web images and scans them with Trivy at `CRITICAL` severity.
+- CI builds the API, MCP and web images and scans them with Trivy at `CRITICAL` severity. The first
+  run found three Alpine CVEs in the web image; the base image moved to `nginx:1.30-alpine` and the
+  rescan was clean.
+- The deployed public demo returns `404` for `/api/audit/events` and `403` for preview/record.
 
 ## Known limits
 
