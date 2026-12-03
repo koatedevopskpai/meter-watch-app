@@ -17,25 +17,23 @@ therefore also ships an **MCP Explorer** page in the console: a deterministic MC
 the tools, runs the read-only ones against seeded data, shows the JSON-RPC transcript and explains
 what is deliberately unavailable in the public demo.
 
-The portfolio claim is not "I added MCP". It is:
+The 5A portfolio claim is not "I added MCP". It is:
 
-> I treated the agent as an untrusted client: read-only by default, scoped writes, preview and
-> confirmation, idempotency, audit, and no database credentials in the tool process. A reviewer can
-> inspect the whole boundary from the browser.
+> I treated the agent as an untrusted client: read-only by default, schema-validated tools, no
+> database credentials in the tool process, and an inspectable boundary in the browser.
+
+The 5B target adds scoped writes, preview and confirmation, idempotency and audit.
 
 ## 2. Scope
 
 ### 5A — the shippable increment
 
-- Six read tools: properties, meters, usage, abnormal use, portfolio summary, and meter detail.
-- One guarded write flow, deferred to 5B in the first build: `preview_reading` → `record_reading`
-  using a signed confirmation token.
-- One report tool: deterministic monthly totals plus coverage, with commentary left to the model.
-- API additions for usage, portfolio summary, preview, monthly report and audit.
-- A local service write key, so the MCP process is not automatically trusted just because it can
-  reach the API.
-- An internal MCP server sidecar and a narrow API gateway that speaks MCP JSON-RPC; the
-  `initialize` lifecycle is a P1 follow-up.
+Implemented in the current build:
+
+- Five read tools: `list_properties`, `get_property`, `get_meter_readings`,
+  `find_abnormal_use`, `get_portfolio_summary`.
+- An internal MCP server sidecar and a narrow API gateway that completes the `initialize`
+  lifecycle, derives the allowlist from `readOnlyHint` and caches the catalogue.
 - An **MCP Explorer** page in the React console: tool catalogue, runner, result viewer, transcript,
   session log and boundary notes.
 - An optional **private chat mode** for the owner's runs: a server-side OpenAI-compatible chat loop
@@ -43,14 +41,16 @@ The portfolio claim is not "I added MCP". It is:
   reviewer for a model key.
 - Tests, screenshots and a sanitised session transcript.
 
-The public demo exposes the read tools, the monthly report and `preview_reading`. `record_reading`
-is visible in the Explorer with a disabled state and an explanation; it is enabled only when writes
-are enabled locally. This keeps the public API read-only while still showing the whole tool surface.
-The public demo also keeps `LlmChatEnabled=false`; chat is a private-mode feature.
+The public demo exposes the five read tools only. The monthly report, `list_meters`, `get_meter`,
+`check_usage` and the `preview_reading` -> `record_reading` flow are 5B. No write tool is advertised
+by the MCP server, so the Explorer shows a Writes note rather than a disabled tool. The public demo
+also keeps `LlmChatEnabled=false`; chat is a private-mode feature.
 
 ### 5B — operational depth, separate decision
 
-- Guarded preview → record write flow with a signed confirmation token and audit events.
+- `list_meters`, `get_meter` and `check_usage` read tools.
+- Monthly report tool.
+- Guarded `preview_reading` -> `record_reading` flow with a signed confirmation token and audit.
 - Per-meter rules with effective dates and rule versions.
 - Reading status: provisional, approved, estimated.
 - Review tasks with assignment and closure.
@@ -106,8 +106,8 @@ Rules:
 - The MCP server maps Problem Details to structured tool errors; it does not reimplement rules.
 - Stdout is reserved for the MCP protocol. Logs go to stderr.
 - Read tools are paginated and capped. No tool returns an unbounded table.
-- The gateway speaks MCP JSON-RPC over the internal bridge. It does not call the API directly or
-  fake a transcript. The `initialize` lifecycle is a P1 follow-up.
+- The gateway speaks MCP JSON-RPC over the internal bridge, completes the `initialize` lifecycle
+  and caches the catalogue. It does not call the API directly or fake a transcript.
 - The gateway allowlists tools, validates arguments against the tool schema, rate-limits anonymous
   callers and refuses write tools when `Features:WritesEnabled=false`.
 
@@ -119,20 +119,29 @@ prompts and documentation.
 
 ### Read tools
 
+Implemented in 5A:
+
 | Tool | Input | Output |
 |---|---|---|
 | `list_properties` | `query?` | id, name, address, postcode, meter count |
+| `get_property` | `propertyId` | property, time zone, meters with latest and previous reading |
+| `get_meter_readings` | `meterId`, `take?` (1–50) | readings newest first, count, `truncated` |
+| `find_abnormal_use` | `propertyId?`, `utility?` | flagged meters, change %, baseline, reading date |
+| `get_portfolio_summary` | none | property, meter and anomaly counts by utility |
+
+The current rule is the existing global 20% over a trailing three-period average. Per-meter rules are
+5B. `get_meter_readings` uses `take + 1` internally so `truncated` is accurate.
+
+5B read tools (not implemented):
+
+| Tool | Input | Output |
+|---|---|---|
 | `list_meters` | `propertyId?`, `utility?` | id, serial, utility, unit, latest reading and date |
 | `get_meter` | `meterId` | meter, latest and previous reading, installed date, current rule |
 | `check_usage` | `meterId`, `period` (`YYYY-MM`) | current, previous, change %, baseline, threshold, rule version, status |
-| `find_abnormal_use` | `propertyId?`, `utility?` | flagged meters, change %, baseline, rule version, reading date |
-| `get_portfolio_summary` | `period` | per-property and per-utility totals, coverage, anomaly count |
 
 `check_usage` status values: `within_threshold`, `above_threshold`, `insufficient_history`.
-No threshold override argument in 5A. In 5A the rule is the existing global 20% over a trailing
-three-period average, identified as `global-v1`. Per-meter rules are 5B.
-
-### Write flow
+### Write flow (5B — not in the current build)
 
 | Tool | Input | Output |
 |---|---|---|
@@ -143,16 +152,16 @@ three-period average, identified as `global-v1`. Per-meter rules are 5B.
 payload, so the model cannot change a value between preview and write. To change anything, call
 `preview_reading` again.
 
-### Report
+### Report (5B — not in the current build)
 
 | Tool | Input | Output |
 |---|---|---|
 | `generate_monthly_report` | `propertyId`, `period`, `format` (`markdown` or `json`) | deterministic totals, coverage, per-meter status, anomalies, commentary sections |
 
-Totals are computed in code. The model may write commentary; it may not invent numbers. In 5A,
+Totals are computed in code. The model may write commentary; it may not invent numbers. In 5B,
 reading status is reported as `imported` or `manual`; "approved" and "estimated" arrive with 5B.
 
-### Resources
+### Resources (5B candidate — not implemented)
 
 - `meterwatch://properties`
 - `meterwatch://properties/{id}`
@@ -160,7 +169,7 @@ reading status is reported as `imported` or `manual`; "approved" and "estimated"
 - `meterwatch://portfolio/{period}`
 - `meterwatch://reports/{propertyId}/{period}`
 
-### Prompts
+### Prompts (5B candidate — not implemented)
 
 - `triage-abnormal-use` — rank flagged meters and suggest the next check.
 - `monthly-report-commentary` — write commentary over supplied, computed figures.
@@ -186,6 +195,8 @@ level, even though the database rejects duplicate periods.
 | `POST` | `/api/mcp/tools/{name}/invoke` | Allowlisted MCP tool call; returns result, error, latency and transcript |
 | `POST` | `/api/mcp/chat` | Private-mode chat loop over read-only MCP tools; `404` when disabled |
 
+Implemented in 5A: the three `/api/mcp/*` routes and the existing read endpoints. The usage,
+portfolio summary, preview, record, monthly report and audit rows below are 5B.
 ### MCP Explorer API
 
 `GET /api/mcp/tools` returns the tool catalogue the sidecar advertises, filtered to the tools the
@@ -525,6 +536,8 @@ connection strings appear in tool output.
 
 ### Evidence
 
+5A evidence is captured in `docs/evidence/phase-5/`. The preview/confirmed-write and audit items below are 5B and are not in the current build.
+
 - A sanitised transcript showing:
   1. `find_abnormal_use` against the seeded data,
   2. `check_usage` for one meter,
@@ -539,39 +552,41 @@ connection strings appear in tool output.
 
 ## 8. Milestones
 
-| Step | Work | Exit criteria |
+| Step | Work | Status |
 |---|---|---|
-| 5.0 | This plan and ADR 0003 | Reviewed |
-| 5.1 | Usage, portfolio summary, report endpoints + tests | `dotnet test` green |
-| 5.2 | Preview token, write key, audit table + tests | Tamper and replay tests green |
-| 5.3 | MCP server, stdio + HTTP transports, tool tests | Tools listed by MCP Inspector |
-| 5.4 | MCP sidecar, API gateway and allowlist | Live `tools/call` from the gateway |
-| 5.5 | MCP Explorer UI, accessibility and UI tests | Reviewer can run a read tool from the console |
-| 5.6 | Evidence, README, client config, demo deploy | Screenshots and transcript reproduced from a clean run |
-| 5B | Rules, reading status, tasks, identity | Separate decision after 5A |
+| 5.0 | Plan and ADR 0003 | Done |
+| 5.1 | Five read tools, MCP server, sidecar and gateway | Done |
+| 5.2 | MCP Explorer and private chat | Done |
+| 5.3 | P0 protocol hardening | Done |
+| 5.4 | P1 initialize lifecycle, readOnly allowlist and catalogue cache | Done |
+| 5.5 | Evidence and deploy | Done |
+| 5B | Report, preview/record/audit, rules, tasks | Planned |
 
-## 9. Acceptance criteria
+## 9. Acceptance criteria (5A)
 
 - The MCP process has no database credentials.
-- `dotnet test` covers the new API, MCP and gateway behaviour.
+- `dotnet test` covers the API, MCP and gateway behaviour.
 - A read query returns real seeded data.
-- A duplicate reading is rejected with `duplicate_reading`.
-- A tampered or expired confirmation token is rejected.
-- A confirmed write creates exactly one reading and one audit event.
-- With writes disabled, the write tool returns `writes_disabled`.
-- A reviewer can navigate to **MCP Explorer** from the console header, see the tool catalogue, run
-  `find_abnormal_use` and inspect the JSON-RPC transcript.
-- Disabled write tools are visible and explain why they are disabled; no write can be triggered
-  from the public Explorer.
+- A reviewer can navigate to **MCP Explorer** from the console header, run `find_abnormal_use` and
+  inspect the JSON-RPC transcript.
+- Invalid tools and arguments return `-32602`; notifications receive no response.
+- No write tool is advertised by the MCP server; the Explorer explains that writes are 5B.
 - The transcript is produced by the actual MCP JSON-RPC exchange, not by the UI.
 - The MCP page passes axe and works at 375px.
-- The public demo has `chatEnabled=false`; the chat tab is visible but disabled and no model key is
-  requested or used.
+- The public demo has `chatEnabled=false`; the chat panel is disabled and no model key is requested.
 - In a private run with an OpenAI-compatible key, the chat answers using read-only MCP tools and
   shows the tool-call trace.
 - The provider key never appears in the browser bundle, API response, logs or evidence.
 - The README explains the boundary and the local setup in under five minutes.
 - No secret appears in tool output, logs or the evidence transcript.
+
+### 5B acceptance (not in this build)
+
+- A duplicate reading is rejected with `duplicate_reading`.
+- A tampered or expired confirmation token is rejected.
+- A confirmed write creates exactly one reading and one audit event.
+- With writes disabled, the write tool returns `writes_disabled`.
+- Monthly report totals, per-meter rules, reading status and review tasks are implemented.
 
 ## 10. Risks
 

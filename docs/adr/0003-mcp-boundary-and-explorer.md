@@ -24,13 +24,12 @@ that posture.
 - Run the HTTP transport as an internal sidecar in the API Container App. It has no ingress and is
   reached at `http://localhost:8081`.
 - Add an allowlisted API gateway (`/api/mcp/tools`, `/api/mcp/tools/{name}/invoke`) that speaks MCP
-  JSON-RPC (`tools/list`, `tools/call`). The `initialize` lifecycle is a P1 follow-up. It validates
-  tool names and arguments, rate-limits anonymous callers and refuses write tools while writes are
-  disabled.
+  JSON-RPC (`initialize`, `tools/list`, `tools/call`). It completes the lifecycle, derives the
+  allowlist from `readOnlyHint`, caches the catalogue, validates tool names and arguments,
+  rate-limits anonymous callers and refuses non-read-only tools.
 - Add an **MCP Explorer** page to the React console. It lists the live tool catalogue, runs read
   tools, shows the JSON-RPC transcript and keeps a browser-session call log.
-- In the public demo, expose read tools and `preview_reading`; render `record_reading` disabled. In
-  local mode, enable the preview → confirm write flow.
+- In the public demo, expose the five read tools only. `preview_reading`, `record_reading` and the guarded write flow are 5B; the Explorer shows a Writes note. In 5B, enable the preview -> confirm flow locally.
 - The public Explorer is deterministic: reviewers need no model key and the demo has no token
   spend. The same server works with Claude Desktop, OpenCode or MCP Inspector over stdio.
 - A **private chat mode** is available when `LlmChatEnabled=true`, using a server-side
@@ -45,8 +44,8 @@ Positive:
 - A reviewer can navigate to the boundary, run a real tool and see the protocol without installing
   anything.
 - The raw MCP server stays internal; the public surface is a narrow, allowlisted read-only gateway.
-- The MCP process still has no database credentials, and write confirmation remains a separate,
-  local-only path.
+- The MCP process still has no database credentials. The public 5A demo is read-only; 5B adds the
+  guarded write path.
 - The sidecar shares the API revision and costs nothing extra beyond the API replica.
 - The owner can demonstrate a real LLM chat privately without exposing a model key to reviewers.
 
@@ -61,7 +60,7 @@ Mitigations:
 
 - The gateway's transcript comes from the actual MCP JSON-RPC exchange; the UI never fabricates it.
 - Tool schemas are fetched from the server, not hard-coded in the browser.
-- Contract tests cover the catalogue, error mapping, allowlist and disabled writes.
+- Contract tests cover the catalogue, error mapping, read-only allowlist and disabled writes.
 - The Explorer degrades to `mcp_unavailable` if the sidecar is unhealthy; the rest of the console
   keeps working.
 - Chat is off by default, capped per session and per day, and the key is server-side only.

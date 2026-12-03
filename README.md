@@ -41,9 +41,10 @@ Phase 5 adds a reviewer-facing MCP surface. The console has an **MCP Explorer** 
 - a browser-session call log,
 - a disabled private-chat panel in the public demo.
 
-The browser calls the API gateway, which is a real MCP client. The MCP server runs as an internal
-sidecar in the API Container App; it has no ingress and no database credentials. The same server
-also supports stdio for Claude Desktop, OpenCode and MCP Inspector.
+The browser calls the API gateway, which completes the MCP `initialize` lifecycle and calls the
+server over JSON-RPC. The MCP server runs as an internal sidecar in the API Container App; it has no
+ingress and no database credentials. The same server also supports stdio for Claude Desktop,
+OpenCode and MCP Inspector.
 
 Local stack:
 
