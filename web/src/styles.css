@@ -831,6 +831,21 @@ button {
   gap: 20px;
 }
 
+.mcp-column {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+
+.mcp-result-panel {
+  border-color: #9fd8c8;
+  box-shadow: 0 14px 30px rgba(15, 118, 110, 0.14);
+}
+
+.mcp-result-panel .mcp-panel-head h3 {
+  font-size: 1.12rem;
+}
+
 .mcp-panel {
   display: grid;
   align-content: start;
