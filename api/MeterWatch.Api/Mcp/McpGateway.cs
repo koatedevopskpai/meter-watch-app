@@ -45,6 +45,17 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
         "2024-11-05",
     ];
 
+    // The server's readOnlyHint is necessary but not sufficient. Keep a fixed second gate so a
+    // mislabelled tool cannot become callable.
+    private static readonly HashSet<string> AllowedToolNames =
+    [
+        "list_properties",
+        "get_property",
+        "get_meter_readings",
+        "find_abnormal_use",
+        "get_portfolio_summary",
+    ];
+
     private static readonly SemaphoreSlim InitLock = new(1, 1);
 
     private readonly string _serverUrl = configuration["Mcp:ServerUrl"] ?? "http://localhost:8081/mcp";
@@ -80,7 +91,10 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
         }
 
         var allowed = tools.EnumerateArray()
-            .Where(IsReadOnly)
+            .Where(tool => IsReadOnly(tool)
+                && tool.TryGetProperty("name", out var nameElement)
+                && nameElement.ValueKind == JsonValueKind.String
+                && AllowedToolNames.Contains(nameElement.GetString()!))
             .Select(tool => new McpToolInfo(
                 tool.GetProperty("name").GetString()!,
                 tool.TryGetProperty("description", out var description)
