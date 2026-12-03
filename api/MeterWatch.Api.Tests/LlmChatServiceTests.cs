@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using MeterWatch.Api.Mcp;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 
 namespace MeterWatch.Api.Tests;
@@ -25,7 +26,7 @@ public sealed class LlmChatServiceTests
             })
             .Build();
 
-        var gateway = new McpGateway(new HttpClient(handler), configuration);
+        var gateway = new McpGateway(new HttpClient(handler), configuration, new MemoryCache(new MemoryCacheOptions()));
         var chat = new LlmChatService(new HttpClient(handler), configuration, gateway);
 
         var result = await chat.ChatAsync(
@@ -68,6 +69,16 @@ public sealed class LlmChatServiceTests
             {
                 using var document = JsonDocument.Parse(body);
                 var method = document.RootElement.GetProperty("method").GetString();
+                if (method == "initialize")
+                {
+                    return Json("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"meter-watch","version":"0.1.0"}}}""");
+                }
+
+                if (method == "notifications/initialized")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.Accepted);
+                }
+
                 var response = method == "tools/list"
                     ? """{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"find_abnormal_use","description":"Find","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}}]}}"""
                     : """{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"items\":[{\"serialNumber\":\"E-1001\"}]}"}],"isError":false}}""";

@@ -1,55 +1,69 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using MeterWatch.Api.Mcp;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 
 namespace MeterWatch.Api.Tests;
 
 public sealed class McpGatewayTests
 {
-    private static IConfiguration Configuration() =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Mcp:Enabled"] = "true",
-                ["Mcp:ServerUrl"] = "http://mcp.test/mcp",
-            })
-            .Build();
+    private const string Tools = """
+        {"jsonrpc":"2.0","id":1,"result":{"tools":[
+          {"name":"list_properties","description":"List","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
+          {"name":"find_abnormal_use","description":"Find","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
+          {"name":"record_reading","description":"Write","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":false}}
+        ]}}
+        """;
 
     [Fact]
-    public async Task Lists_only_allowlisted_tools()
+    public async Task Lists_only_tools_marked_read_only()
     {
-        const string response = """
-            {"jsonrpc":"2.0","id":1,"result":{"tools":[
-              {"name":"list_properties","description":"List","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
-              {"name":"record_reading","description":"Write","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":false}}
-            ]}}
-            """;
-
-        var gateway = CreateGateway(response);
+        var handler = new StubHandler(Tools);
+        var gateway = CreateGateway(handler);
 
         var tools = await gateway.ListToolsAsync(CancellationToken.None);
 
-        var tool = Assert.Single(tools);
-        Assert.Equal("list_properties", tool.Name);
-        Assert.True(tool.ReadOnly);
+        Assert.Equal(2, tools.Count);
+        Assert.All(tools, tool => Assert.True(tool.ReadOnly));
+        Assert.DoesNotContain(tools, tool => tool.Name == "record_reading");
     }
 
     [Fact]
-    public async Task Rejects_a_tool_outside_the_allowlist()
+    public async Task Initializes_once_and_caches_the_catalogue()
     {
-        var gateway = CreateGateway("""{"jsonrpc":"2.0","id":1,"result":{}}""");
+        var handler = new StubHandler(Tools);
+        var gateway = CreateGateway(handler);
+
+        await gateway.ListToolsAsync(CancellationToken.None);
+        await gateway.ListToolsAsync(CancellationToken.None);
+
+        Assert.Equal(1, handler.InitializeCount);
+        Assert.Equal(1, handler.NotificationCount);
+        Assert.Equal(1, handler.ToolsListCount);
+        Assert.Equal("2025-06-18", gateway.ServerProtocolVersion);
+    }
+
+    [Fact]
+    public async Task Rejects_a_tool_outside_the_read_only_catalogue()
+    {
+        var handler = new StubHandler(Tools);
+        var gateway = CreateGateway(handler);
 
         await Assert.ThrowsAsync<McpToolNotAllowedException>(() =>
             gateway.CallToolAsync("record_reading", default, CancellationToken.None));
+
+        Assert.Equal(0, handler.ToolsCallCount);
     }
 
     [Fact]
     public async Task Preserves_a_protocol_error_code()
     {
-        var gateway = CreateGateway("""
-            {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Argument 'utility' is invalid."}}
-            """);
+        var handler = new StubHandler(
+            Tools,
+            """{"jsonrpc":"2.0","id":2,"error":{"code":-32602,"message":"Argument 'utility' is invalid."}}""");
+        var gateway = CreateGateway(handler);
 
         var exception = await Assert.ThrowsAsync<McpProtocolException>(() =>
             gateway.CallToolAsync("find_abnormal_use", default, CancellationToken.None));
@@ -60,12 +74,11 @@ public sealed class McpGatewayTests
     [Fact]
     public async Task Returns_a_transcript_without_the_server_url()
     {
-        const string response = """
-            {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"ok"}],"isError":false}}
-            """;
-
-        var gateway = CreateGateway(response);
-        var arguments = System.Text.Json.JsonDocument.Parse("""{"query":"Elm"}""").RootElement;
+        var handler = new StubHandler(
+            Tools,
+            """{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"ok"}],"isError":false}}""");
+        var gateway = CreateGateway(handler);
+        var arguments = JsonDocument.Parse("""{"query":"Elm"}""").RootElement;
 
         var result = await gateway.CallToolAsync("list_properties", arguments, CancellationToken.None);
 
@@ -76,22 +89,70 @@ public sealed class McpGatewayTests
         Assert.DoesNotContain("mcp.test", result.TranscriptResponse.GetRawText());
     }
 
-    private static McpGateway CreateGateway(string response)
+    private static McpGateway CreateGateway(StubHandler handler)
     {
-        var handler = new StubHandler(response);
-        return new McpGateway(new HttpClient(handler), Configuration());
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Mcp:Enabled"] = "true",
+                ["Mcp:ServerUrl"] = "http://mcp.test/mcp",
+            })
+            .Build();
+
+        return new McpGateway(
+            new HttpClient(handler),
+            configuration,
+            new MemoryCache(new MemoryCacheOptions()));
     }
 
-    private sealed class StubHandler(string response) : HttpMessageHandler
+    private sealed class StubHandler(string toolsResponse, string? callResponse = null) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(
+        public int InitializeCount { get; private set; }
+        public int NotificationCount { get; private set; }
+        public int ToolsListCount { get; private set; }
+        public int ToolsCallCount { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            var body = request.Content is null
+                ? string.Empty
+                : await request.Content.ReadAsStringAsync(cancellationToken);
+            using var document = JsonDocument.Parse(body);
+            var method = document.RootElement.GetProperty("method").GetString();
+
+            switch (method)
             {
-                Content = new StringContent(response, Encoding.UTF8, "application/json"),
-            });
+                case "initialize":
+                    InitializeCount++;
+                    return Json("""
+                        {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"meter-watch","version":"0.1.0"}}}
+                        """);
+
+                case "notifications/initialized":
+                    NotificationCount++;
+                    return new HttpResponseMessage(HttpStatusCode.Accepted);
+
+                case "tools/list":
+                    ToolsListCount++;
+                    return Json(toolsResponse);
+
+                case "tools/call":
+                    ToolsCallCount++;
+                    return Json(callResponse ?? """{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"ok"}],"isError":false}}""");
+
+                default:
+                    return new HttpResponseMessage(HttpStatusCode.BadRequest);
+            }
+        }
+
+        private static HttpResponseMessage Json(string json)
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            };
         }
     }
 }

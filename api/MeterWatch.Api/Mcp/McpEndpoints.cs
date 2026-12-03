@@ -29,6 +29,7 @@ public static class McpEndpoints
                         name = "meter-watch",
                         version = "0.1.0",
                         transport = "internal-json-rpc",
+                        protocolVersion = gateway.ServerProtocolVersion,
                     },
                     tools = tools.Select(tool => new
                     {

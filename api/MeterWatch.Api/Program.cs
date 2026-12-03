@@ -22,6 +22,7 @@ builder.Services.AddDbContext<MeterWatchDbContext>(options =>
 builder.Services.Configure<FeatureOptions>(builder.Configuration.GetSection(FeatureOptions.SectionName));
 builder.Services.AddSingleton(TimeProvider.System);
 
+ builder.Services.AddMemoryCache();
  builder.Services.AddHttpClient<McpGateway>();
  builder.Services.AddHttpClient<LlmChatService>();
  builder.Services.AddRateLimiter(options =>

@@ -1,7 +1,9 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace MeterWatch.Api.Mcp;
 
@@ -29,24 +31,38 @@ public sealed record McpCallResult(
     JsonObject TranscriptRequest,
     JsonElement TranscriptResponse);
 
-public sealed class McpGateway(HttpClient http, IConfiguration configuration)
+public sealed class McpGateway(HttpClient http, IConfiguration configuration, IMemoryCache cache)
 {
-    private static readonly HashSet<string> AllowedTools =
+    private const string ToolsCacheKey = "mcp:tools";
+    private const string SessionCacheKey = "mcp:session";
+    private const string ClientProtocolVersion = "2025-06-18";
+
+    private static readonly HashSet<string> SupportedProtocolVersions =
     [
-        "list_properties",
-        "get_property",
-        "get_meter_readings",
-        "find_abnormal_use",
-        "get_portfolio_summary",
+        ClientProtocolVersion,
+        "2025-03-26",
+        "2024-11-05",
     ];
+
+    private static readonly SemaphoreSlim InitLock = new(1, 1);
 
     private readonly string _serverUrl = configuration["Mcp:ServerUrl"] ?? "http://localhost:8081/mcp";
     private long _requestId;
 
     public bool IsEnabled => configuration.GetValue<bool>("Mcp:Enabled");
 
+    public string? ServerProtocolVersion =>
+        cache.TryGetValue(SessionCacheKey, out string? version) ? version : null;
+
     public async Task<IReadOnlyList<McpToolInfo>> ListToolsAsync(CancellationToken cancellationToken)
     {
+        if (cache.TryGetValue(ToolsCacheKey, out IReadOnlyList<McpToolInfo>? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        await EnsureInitializedAsync(cancellationToken);
+
         var response = await PostAsync(new JsonObject
         {
             ["jsonrpc"] = "2.0",
@@ -62,10 +78,8 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration)
             throw new McpUnavailableException("The MCP server returned an invalid tools/list response.");
         }
 
-        return tools.EnumerateArray()
-            .Where(tool => tool.TryGetProperty("name", out var name)
-                && name.ValueKind == JsonValueKind.String
-                && AllowedTools.Contains(name.GetString()!))
+        var allowed = tools.EnumerateArray()
+            .Where(IsReadOnly)
             .Select(tool => new McpToolInfo(
                 tool.GetProperty("name").GetString()!,
                 tool.TryGetProperty("description", out var description)
@@ -77,10 +91,11 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration)
                 tool.TryGetProperty("annotations", out var annotations)
                     ? annotations.Clone()
                     : JsonDocument.Parse("{}").RootElement.Clone(),
-                !tool.TryGetProperty("annotations", out var annotation)
-                    || !annotation.TryGetProperty("readOnlyHint", out var readOnly)
-                    || readOnly.ValueKind != JsonValueKind.False))
+                true))
             .ToList();
+
+        cache.Set(ToolsCacheKey, allowed, TimeSpan.FromSeconds(60));
+        return allowed;
     }
 
     public async Task<McpCallResult> CallToolAsync(
@@ -88,7 +103,8 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration)
         JsonElement arguments,
         CancellationToken cancellationToken)
     {
-        if (!AllowedTools.Contains(tool))
+        var tools = await ListToolsAsync(cancellationToken);
+        if (!tools.Any(candidate => string.Equals(candidate.Name, tool, StringComparison.Ordinal)))
         {
             throw new McpToolNotAllowedException(tool);
         }
@@ -141,6 +157,75 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration)
             response.Clone());
     }
 
+    private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue(SessionCacheKey, out string? _))
+        {
+            return;
+        }
+
+        await InitLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (cache.TryGetValue(SessionCacheKey, out string? _))
+            {
+                return;
+            }
+
+            var response = await PostAsync(new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = Interlocked.Increment(ref _requestId),
+                ["method"] = "initialize",
+                ["params"] = new JsonObject
+                {
+                    ["protocolVersion"] = ClientProtocolVersion,
+                    ["capabilities"] = new JsonObject(),
+                    ["clientInfo"] = new JsonObject
+                    {
+                        ["name"] = "meter-watch-api",
+                        ["version"] = "1.0.0",
+                    },
+                },
+            }, cancellationToken);
+
+            if (!response.TryGetProperty("result", out var result)
+                || !result.TryGetProperty("protocolVersion", out var versionElement)
+                || versionElement.ValueKind != JsonValueKind.String)
+            {
+                throw new McpUnavailableException("The MCP server returned an invalid initialize response.");
+            }
+
+            var version = versionElement.GetString()!;
+            if (!SupportedProtocolVersions.Contains(version))
+            {
+                throw new McpUnavailableException($"The MCP server negotiated unsupported version '{version}'.");
+            }
+
+            await PostNotificationAsync(new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["method"] = "notifications/initialized",
+            }, cancellationToken);
+
+            cache.Set(SessionCacheKey, version, TimeSpan.FromMinutes(10));
+        }
+        finally
+        {
+            InitLock.Release();
+        }
+    }
+
+    private async Task PostNotificationAsync(JsonObject notification, CancellationToken cancellationToken)
+    {
+        using var content = new StringContent(notification.ToJsonString(), Encoding.UTF8, "application/json");
+        using var response = await http.PostAsync(_serverUrl, content, cancellationToken);
+        if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Accepted or HttpStatusCode.NoContent))
+        {
+            throw new McpUnavailableException($"The MCP server rejected the notification with HTTP {(int)response.StatusCode}.");
+        }
+    }
+
     private async Task<JsonElement> PostAsync(JsonObject request, CancellationToken cancellationToken)
     {
         using var content = new StringContent(request.ToJsonString(), Encoding.UTF8, "application/json");
@@ -158,5 +243,13 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration)
         }
 
         return body.Clone();
+    }
+
+    private static bool IsReadOnly(JsonElement tool)
+    {
+        return tool.TryGetProperty("annotations", out var annotations)
+            && annotations.ValueKind == JsonValueKind.Object
+            && annotations.TryGetProperty("readOnlyHint", out var readOnly)
+            && readOnly.ValueKind == JsonValueKind.True;
     }
 }
