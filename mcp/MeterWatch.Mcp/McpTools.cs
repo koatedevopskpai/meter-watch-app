@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Configuration;
 
 namespace MeterWatch.Mcp;
 
@@ -7,29 +9,49 @@ public sealed record ToolDescriptor(
     string Name,
     string Description,
     JsonObject InputSchema,
+    JsonObject OutputSchema,
     bool ReadOnly);
 
-public sealed class McpTools(MeterWatchApiClient api)
+public sealed class McpTools(MeterWatchApiClient api, IConfiguration configuration)
 {
     private const int MaxProperties = 100;
     private const int MaxAnomalies = 50;
     private const int MaxReadings = 50;
 
-    public IReadOnlyList<ToolDescriptor> Descriptors { get; } =
+    private static readonly string[] Utilities = ["Electricity", "Gas", "Water"];
+
+    private readonly string _thresholdPercent = configuration["METERWATCH_THRESHOLD_PERCENT"] ?? "20";
+
+    public IReadOnlyList<ToolDescriptor> Descriptors =>
     [
         new(
             "list_properties",
-            "List managed properties, optionally filtered by name or address.",
+            "List managed properties, optionally filtered by name or address. Use the returned ids with get_property.",
             Schema(new { query = StringProperty("Optional case-insensitive name or address filter.") }),
+            OutputSchema(new
+            {
+                items = ArrayOfObjects(),
+                count = new { type = "integer" },
+                truncated = new { type = "boolean" },
+            }),
             true),
         new(
             "get_property",
-            "Get one property and its meters, including the latest and previous reading.",
+            "Get one property and its meters, including the latest and previous reading. Use a property id from list_properties.",
             Schema(new { propertyId = UuidProperty("Property id from list_properties.") }, "propertyId"),
+            OutputSchema(new
+            {
+                id = new { type = "string" },
+                name = new { type = "string" },
+                addressLine1 = new { type = "string" },
+                postcode = new { type = "string" },
+                timeZoneId = new { type = "string" },
+                meters = ArrayOfObjects(),
+            }),
             true),
         new(
             "get_meter_readings",
-            "Get the most recent readings for one meter, newest first.",
+            "Get a meter's readings, newest first. Use a meter id from get_property. Optionally restrict the date range.",
             Schema(new
             {
                 meterId = UuidProperty("Meter id from get_property."),
@@ -41,26 +63,49 @@ public sealed class McpTools(MeterWatchApiClient api)
                     @default = 12,
                     description = "Number of readings to return.",
                 },
+                from = DateProperty("Optional inclusive start date (YYYY-MM-DD)."),
+                to = DateProperty("Optional inclusive end date (YYYY-MM-DD)."),
             }, "meterId"),
+            OutputSchema(new
+            {
+                meterId = new { type = "string" },
+                items = ArrayOfObjects(),
+                count = new { type = "integer" },
+                truncated = new { type = "boolean" },
+            }),
             true),
         new(
             "find_abnormal_use",
-            "Find meters whose latest reading is above the configured anomaly threshold.",
+            $"Find meters whose latest reading is above the configured {_thresholdPercent}% threshold. " +
+            "Filter by property or utility when the question is scoped.",
             Schema(new
             {
                 propertyId = UuidProperty("Optional property id filter."),
                 utility = new
                 {
                     type = "string",
-                    @enum = new[] { "Electricity", "Gas", "Water" },
+                    @enum = Utilities,
                     description = "Optional utility filter.",
                 },
+            }),
+            OutputSchema(new
+            {
+                items = ArrayOfObjects(),
+                count = new { type = "integer" },
+                truncated = new { type = "boolean" },
             }),
             true),
         new(
             "get_portfolio_summary",
-            "Summarise the portfolio: properties, meters and current anomalies by utility.",
+            "Summarise the portfolio: property, meter and current anomaly counts, grouped by utility.",
             Schema(new { }),
+            OutputSchema(new
+            {
+                properties = new { type = "integer" },
+                meters = new { type = "integer" },
+                anomalies = new { type = "integer" },
+                byUtility = ArrayOfObjects(),
+            }),
             true),
     ];
 
@@ -78,6 +123,8 @@ public sealed class McpTools(MeterWatchApiClient api)
             "get_meter_readings" => await GetMeterReadings(
                 RequireGuid(arguments, "meterId"),
                 GetOptionalInt(arguments, "take") ?? 12,
+                GetOptionalDate(arguments, "from"),
+                GetOptionalDate(arguments, "to"),
                 cancellationToken),
             "find_abnormal_use" => await FindAbnormalUse(
                 GetOptionalGuid(arguments, "propertyId"),
@@ -90,16 +137,14 @@ public sealed class McpTools(MeterWatchApiClient api)
 
     private async Task<object> ListProperties(string? query, CancellationToken cancellationToken)
     {
-        var properties = await api.ListPropertiesAsync(cancellationToken);
-        var filtered = properties
-            .Where(p => string.IsNullOrWhiteSpace(query)
-                || p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || p.AddressLine1.Contains(query, StringComparison.OrdinalIgnoreCase))
+        var properties = await api.ListPropertiesAsync(query, MaxProperties + 1, cancellationToken);
+        var truncated = properties.Count > MaxProperties;
+        var items = properties
             .Take(MaxProperties)
             .Select(p => new { p.Id, p.Name, p.AddressLine1, p.Postcode, p.MeterCount })
             .ToList();
 
-        return new { items = filtered, count = filtered.Count, truncated = properties.Count > MaxProperties };
+        return new { items, count = items.Count, truncated };
     }
 
     private async Task<object> GetProperty(Guid propertyId, CancellationToken cancellationToken)
@@ -129,10 +174,15 @@ public sealed class McpTools(MeterWatchApiClient api)
         };
     }
 
-    private async Task<object> GetMeterReadings(Guid meterId, int take, CancellationToken cancellationToken)
+    private async Task<object> GetMeterReadings(
+        Guid meterId,
+        int take,
+        DateOnly? from,
+        DateOnly? to,
+        CancellationToken cancellationToken)
     {
         var capped = Math.Clamp(take, 1, MaxReadings);
-        var readings = await api.GetReadingsAsync(meterId, capped + 1, cancellationToken);
+        var readings = await api.GetReadingsAsync(meterId, capped + 1, from, to, cancellationToken);
         var truncated = readings.Count > capped;
         var items = readings
             .Take(capped)
@@ -142,24 +192,25 @@ public sealed class McpTools(MeterWatchApiClient api)
         return new { meterId, items, count = items.Count, truncated };
     }
 
-    private async Task<object> FindAbnormalUse(Guid? propertyId, string? utility, CancellationToken cancellationToken)
+    private async Task<object> FindAbnormalUse(
+        Guid? propertyId,
+        string? utility,
+        CancellationToken cancellationToken)
     {
-        var anomalies = await api.ListAnomaliesAsync(cancellationToken);
-        var filtered = anomalies
-            .Where(a => propertyId is null || a.PropertyId == propertyId.Value)
-            .Where(a => string.IsNullOrWhiteSpace(utility)
-                || string.Equals(a.UtilityType, utility, StringComparison.OrdinalIgnoreCase))
+        var anomalies = await api.ListAnomaliesAsync(propertyId, utility, MaxAnomalies + 1, cancellationToken);
+        var truncated = anomalies.Count > MaxAnomalies;
+        var items = anomalies
             .OrderByDescending(a => a.ChangePercent)
             .Take(MaxAnomalies)
             .ToList();
 
-        return new { items = filtered, count = filtered.Count, truncated = anomalies.Count > MaxAnomalies };
+        return new { items, count = items.Count, truncated };
     }
 
     private async Task<object> GetPortfolioSummary(CancellationToken cancellationToken)
     {
-        var properties = await api.ListPropertiesAsync(cancellationToken);
-        var anomalies = await api.ListAnomaliesAsync(cancellationToken);
+        var properties = await api.ListPropertiesAsync(null, null, cancellationToken);
+        var anomalies = await api.ListAnomaliesAsync(null, null, null, cancellationToken);
         return new
         {
             properties = properties.Count,
@@ -227,10 +278,16 @@ public sealed class McpTools(MeterWatchApiClient api)
                     throw new McpInvalidParamsException($"Argument '{name}' must be one of: {values}.");
                 }
 
-                if (schema["format"]?.GetValue<string>() == "uuid"
-                    && !Guid.TryParse(text, out _))
+                var format = schema["format"]?.GetValue<string>();
+                if (format == "uuid" && !Guid.TryParse(text, out _))
                 {
                     throw new McpInvalidParamsException($"Argument '{name}' must be a UUID.");
+                }
+
+                if (format == "date"
+                    && !DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                {
+                    throw new McpInvalidParamsException($"Argument '{name}' must be a date in YYYY-MM-DD format.");
                 }
 
                 break;
@@ -274,9 +331,23 @@ public sealed class McpTools(MeterWatchApiClient api)
         return schema;
     }
 
+    private static JsonObject OutputSchema(object properties)
+    {
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = JsonSerializer.SerializeToNode(properties),
+            ["additionalProperties"] = false,
+        };
+    }
+
     private static object StringProperty(string description) => new { type = "string", description };
 
     private static object UuidProperty(string description) => new { type = "string", format = "uuid", description };
+
+    private static object DateProperty(string description) => new { type = "string", format = "date", description };
+
+    private static object ArrayOfObjects() => new { type = "array", items = new { type = "object" } };
 
     private static string? GetOptionalString(JsonElement arguments, string name)
     {
@@ -291,6 +362,14 @@ public sealed class McpTools(MeterWatchApiClient api)
     {
         var raw = GetOptionalString(arguments, name);
         return raw is null ? null : Guid.Parse(raw);
+    }
+
+    private static DateOnly? GetOptionalDate(JsonElement arguments, string name)
+    {
+        var raw = GetOptionalString(arguments, name);
+        return raw is null
+            ? null
+            : DateOnly.ParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
 
     private static int? GetOptionalInt(JsonElement arguments, string name)

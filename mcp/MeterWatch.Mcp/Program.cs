@@ -10,7 +10,7 @@ if (args.Contains("--stdio", StringComparer.OrdinalIgnoreCase))
         .Build();
 
     var api = new MeterWatchApiClient(new HttpClient(), configuration);
-    var server = new McpServer(new McpTools(api));
+    var server = new McpServer(new McpTools(api, configuration));
     await StdioServer.RunAsync(server);
     return;
 }

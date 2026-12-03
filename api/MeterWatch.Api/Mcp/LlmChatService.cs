@@ -36,6 +36,7 @@ public sealed class LlmChatService(HttpClient http, IConfiguration configuration
     private readonly int _maxToolCalls = configuration.GetValue("LlmChat:MaxToolCalls", 6);
     private readonly int _maxOutputTokens = configuration.GetValue("LlmChat:MaxOutputTokens", 800);
     private readonly int _dailyRequestBudget = configuration.GetValue("LlmChat:DailyRequestBudget", 50);
+    private readonly int _maxToolResultBytes = configuration.GetValue("LlmChat:MaxToolResultBytes", 8000);
 
     public static bool IsEnabled(IConfiguration configuration)
     {
@@ -158,7 +159,7 @@ public sealed class LlmChatService(HttpClient http, IConfiguration configuration
                     var result = await gateway.CallToolAsync(name, parsedArguments, cancellationToken);
                     durationMs = result.DurationMs;
                     isError = result.IsError;
-                    content = result.Result.GetRawText();
+                    content = BuildToolContent(result.Result, _maxToolResultBytes);
                 }
                 catch (Exception exception)
                 {
@@ -181,6 +182,30 @@ public sealed class LlmChatService(HttpClient http, IConfiguration configuration
             "I reached the tool-call limit before I could finish. Try a narrower question.",
             traces,
             new LlmUsage(promptTokens, completionTokens, _model));
+    }
+
+    private static string BuildToolContent(JsonElement result, int maxLength)
+    {
+        string text;
+        if (result.TryGetProperty("structuredContent", out var structured))
+        {
+            text = structured.GetRawText();
+        }
+        else if (result.TryGetProperty("content", out var content)
+            && content.ValueKind == JsonValueKind.Array)
+        {
+            text = string.Join("\n", content.EnumerateArray()
+                .Select(item => item.TryGetProperty("text", out var value) ? value.GetString() : null)
+                .Where(value => value is not null));
+        }
+        else
+        {
+            text = result.GetRawText();
+        }
+
+        return text.Length <= maxLength
+            ? text
+            : text[..maxLength] + "\n...[truncated]";
     }
 
     private async Task<JsonElement> PostAsync(JsonObject payload, CancellationToken cancellationToken)

@@ -23,9 +23,27 @@ public sealed class MeterWatchApiClient
         _http.Timeout = TimeSpan.FromSeconds(10);
     }
 
-    public async Task<IReadOnlyList<PropertySummary>> ListPropertiesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PropertySummary>> ListPropertiesAsync(
+        string? query,
+        int? limit,
+        CancellationToken cancellationToken)
     {
-        return await GetAsync<IReadOnlyList<PropertySummary>>("api/properties", cancellationToken) ?? [];
+        var parameters = new List<string>();
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            parameters.Add($"query={Uri.EscapeDataString(query)}");
+        }
+
+        if (limit is not null)
+        {
+            parameters.Add($"limit={limit.Value}");
+        }
+
+        var path = parameters.Count == 0
+            ? "api/properties"
+            : $"api/properties?{string.Join("&", parameters)}";
+
+        return await GetAsync<IReadOnlyList<PropertySummary>>(path, cancellationToken) ?? [];
     }
 
     public async Task<PropertyDetail?> GetPropertyAsync(Guid propertyId, CancellationToken cancellationToken)
@@ -33,16 +51,56 @@ public sealed class MeterWatchApiClient
         return await GetAsync<PropertyDetail>($"api/properties/{propertyId}", cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Reading>> GetReadingsAsync(Guid meterId, int take, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Reading>> GetReadingsAsync(
+        Guid meterId,
+        int take,
+        DateOnly? from,
+        DateOnly? to,
+        CancellationToken cancellationToken)
     {
+        var parameters = new List<string> { $"take={take}" };
+        if (from is not null)
+        {
+            parameters.Add($"from={from.Value:yyyy-MM-dd}");
+        }
+
+        if (to is not null)
+        {
+            parameters.Add($"to={to.Value:yyyy-MM-dd}");
+        }
+
         return await GetAsync<IReadOnlyList<Reading>>(
-            $"api/meters/{meterId}/readings?take={take}",
+            $"api/meters/{meterId}/readings?{string.Join("&", parameters)}",
             cancellationToken) ?? [];
     }
 
-    public async Task<IReadOnlyList<Anomaly>> ListAnomaliesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Anomaly>> ListAnomaliesAsync(
+        Guid? propertyId,
+        string? utility,
+        int? limit,
+        CancellationToken cancellationToken)
     {
-        return await GetAsync<IReadOnlyList<Anomaly>>("api/anomalies", cancellationToken) ?? [];
+        var parameters = new List<string>();
+        if (propertyId is not null)
+        {
+            parameters.Add($"propertyId={propertyId.Value}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(utility))
+        {
+            parameters.Add($"utility={Uri.EscapeDataString(utility)}");
+        }
+
+        if (limit is not null)
+        {
+            parameters.Add($"limit={limit.Value}");
+        }
+
+        var path = parameters.Count == 0
+            ? "api/anomalies"
+            : $"api/anomalies?{string.Join("&", parameters)}";
+
+        return await GetAsync<IReadOnlyList<Anomaly>>(path, cancellationToken) ?? [];
     }
 
     private async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken)

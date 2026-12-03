@@ -110,8 +110,8 @@ public sealed class McpServer(McpTools tools)
         try
         {
             var result = await tools.CallAsync(name, arguments, cancellationToken);
-            var text = JsonSerializer.Serialize(result, JsonOptions);
             var structured = JsonSerializer.SerializeToNode(result, JsonOptions);
+            var text = BuildSummary(name, structured);
 
             return Response(id, new JsonObject
             {
@@ -160,6 +160,24 @@ public sealed class McpServer(McpTools tools)
         return ProtocolVersion;
     }
 
+    private static string BuildSummary(string name, JsonNode? structured)
+    {
+        if (structured is JsonObject result)
+        {
+            if (result["count"] is JsonValue count)
+            {
+                return $"{name} returned {count.ToJsonString()} result(s).";
+            }
+
+            if (result["properties"] is JsonValue properties && result["anomalies"] is JsonValue anomalies)
+            {
+                return $"{name}: {properties.ToJsonString()} properties, {anomalies.ToJsonString()} anomalies.";
+            }
+        }
+
+        return $"{name} completed.";
+    }
+
     private static JsonObject ToToolNode(ToolDescriptor tool)
     {
         return new JsonObject
@@ -167,6 +185,7 @@ public sealed class McpServer(McpTools tools)
             ["name"] = tool.Name,
             ["description"] = tool.Description,
             ["inputSchema"] = tool.InputSchema.DeepClone(),
+            ["outputSchema"] = tool.OutputSchema.DeepClone(),
             ["annotations"] = new JsonObject
             {
                 ["readOnlyHint"] = tool.ReadOnly,

@@ -63,6 +63,17 @@ public sealed class McpServerTests
             .First(item => item!["name"]!.GetValue<string>() == "find_abnormal_use");
 
         Assert.Equal("uuid", tool!["inputSchema"]!["properties"]!["propertyId"]!["format"]!.GetValue<string>());
+        Assert.NotNull(tool["outputSchema"]);
+    }
+
+    [Fact]
+    public async Task Invalid_date_is_invalid_params()
+    {
+        var response = await CallAsync(
+            CreateServer(),
+            """{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"get_meter_readings","arguments":{"meterId":"11111111-1111-1111-1111-111111111111","from":"2026-13-01"}}}""");
+
+        Assert.Equal(-32602, response!["error"]!["code"]!.GetValue<int>());
     }
 
     [Fact]
@@ -104,6 +115,27 @@ public sealed class McpServerTests
             """{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"list_properties","arguments":{"foo":1}}}""");
 
         Assert.Equal(-32602, response!["error"]!["code"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task List_properties_pushes_filters_to_the_api()
+    {
+        string? capturedQuery = null;
+        var handler = new StubHandler(request =>
+        {
+            capturedQuery = request.RequestUri!.Query;
+            return JsonResponse("""
+                [{"id":"11111111-1111-1111-1111-111111111111","name":"Elm House","addressLine1":"77 Elm Grove","postcode":"BS1 5TT","meterCount":2}]
+                """);
+        });
+
+        var response = await CallAsync(
+            CreateServer(handler),
+            """{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"list_properties","arguments":{"query":"Elm"}}}""");
+
+        Assert.Contains("query=Elm", capturedQuery);
+        Assert.Contains("limit=101", capturedQuery);
+        Assert.Equal(1, response!["result"]!["structuredContent"]!["count"]!.GetValue<int>());
     }
 
     [Fact]
@@ -159,7 +191,7 @@ public sealed class McpServerTests
             .Build();
 
         var http = new HttpClient(handler ?? new StubHandler(_ => JsonResponse("[]")));
-        return new McpServer(new McpTools(new MeterWatchApiClient(http, configuration)));
+        return new McpServer(new McpTools(new MeterWatchApiClient(http, configuration), configuration));
     }
 
     private static async Task<JsonNode?> CallAsync(McpServer server, string json)
