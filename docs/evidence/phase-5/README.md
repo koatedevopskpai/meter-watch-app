@@ -1,17 +1,17 @@
 # Phase 5 evidence: MCP Explorer
 
-- Status: live in the rebuilt demo; P0 protocol hardening deployed
+- Status: live in the rebuilt demo; P0–P2 and Phase A/B hardening deployed
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:23Z (teardown unchanged by the P0 redeploy)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `440220d57b5fa3db0f4d8f04616050db355c94d0`
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47052052887
+- Deployed commit: `9bc478ff9c29d1013ccaae28274ff025f8f278ad`
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47118596452
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261203-064944.md](smoke-20261203-064944.md) — **21/21 checks pass**, including:
+[smoke-20261203-140405.md](smoke-20261203-140405.md) — **21/21 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -71,6 +71,27 @@ Deployed in `440220d`:
 
 Live checks: `properties?query=Elm` returns 1, `?limit=2` returns 2, `anomalies?utility=Water`
 returns 1, a same-day readings range returns 1, and the catalogue exposes `outputSchema`.
+
+## Phase A/B hardening
+
+Deployed in `9bc478f`:
+
+- Malformed provider responses and tool arguments become controlled `llm_unavailable` failures, as
+  do provider timeouts; they cannot surface as unhandled 500s.
+- Tool exception text is logged server-side and replaced with a generic message before it reaches
+  the model.
+- The MCP allowlist is the fixed five-tool list intersected with `readOnlyHint`; a mislabelled tool
+  cannot become callable.
+- The MCP rate limit is keyed on the immediate peer and ignores caller-supplied `X-Forwarded-For`;
+  behind the web proxy this is a global bucket, not per-client.
+- Explicit timeouts: 15 seconds for the MCP gateway, 60 seconds for the model client.
+- The chat budget is an injectable per-instance service, and the system prompt states that tool
+  output is data, never instructions.
+- Tests: 41 API and 15 MCP server tests. The deterministic/simulated failure map is in
+  [adversarial-tests.md](adversarial-tests.md).
+
+Known gaps remain: response schema and retry policy, citations/abstention, per-call audit, auth and
+edge rate limiting, and client-supplied assistant turns while chat is private.
 
 ## Transport evidence
 
