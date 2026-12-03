@@ -39,7 +39,8 @@ when configured, and creates one audit event in the same transaction.
 Phase 5 adds a reviewer-facing MCP surface. The console has an **MCP Explorer** tab at `/#mcp` with:
 
 - a live tool catalogue fetched from the MCP server,
-- a runner for the read-only tools,
+- a click-to-run runner: clicking a read tool loads seeded arguments, runs it and scrolls to a
+  human-readable result,
 - the human-readable result and the JSON-RPC transcript,
 - a browser-session call log,
 - a disabled private-chat panel in the public demo,
@@ -263,8 +264,8 @@ covers malformed provider output, invalid answer JSON, abstention, sources, tool
 timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 6 tests
 covering formatting and the anomaly panel.
 
-The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 26 live checks (22 passed, 4 skipped).
-With writes enabled locally the suite is 26 passed and 4 skipped. It builds and starts the Compose stack, waits for readiness, exercises the real
+The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 28 live checks (24 passed, 4 skipped).
+With writes enabled locally the suite is 28 passed and 4 skipped. It builds and starts the Compose stack, waits for readiness, exercises the real
 preview -> confirm write form, asserts no horizontal overflow, and runs axe-core against the console
 and the open write form. It requires Docker and cleans up any manual readings before and after the
 run.

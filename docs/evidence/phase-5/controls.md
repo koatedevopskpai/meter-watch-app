@@ -78,7 +78,8 @@ Evidence: `The_daily_budget_is_shared_and_fails_closed`.
 - Private chat requires `X-Api-Key` when `Features:RequireChatKey=true`.
 - Keys are compared with `CryptographicOperations.FixedTimeEquals`.
 - The whole `/api` surface has a coarse fixed-window limit (`RateLimiting:ApiPermitLimit`, default
-  300 per minute). The MCP gateway has a stricter 60-per-10-minute policy.
+  300 per minute). The MCP gateway has a stricter 120-per-minute policy. The earlier 60-per-10-minute
+  policy was too small once all reviewers share the proxy's peer key.
 - The key is the immediate peer; `X-Forwarded-For` is ignored. Behind the web proxy this is a shared
   bucket, not a per-browser limit.
 

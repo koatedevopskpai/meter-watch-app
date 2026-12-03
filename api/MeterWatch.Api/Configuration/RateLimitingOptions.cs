@@ -12,7 +12,9 @@ public sealed class RateLimitingOptions
 
     public int ApiWindowSeconds { get; set; } = 60;
 
-    public int McpPermitLimit { get; set; } = 60;
+    // The key is the immediate peer, which is the web proxy in the demo. Keep this high enough for
+    // several reviewers to click through the catalogue without sharing a tiny global bucket.
+    public int McpPermitLimit { get; set; } = 120;
 
-    public int McpWindowSeconds { get; set; } = 600;
+    public int McpWindowSeconds { get; set; } = 60;
 }

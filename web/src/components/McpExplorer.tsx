@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
   ApiError,
   type McpCall,
   type McpCatalogue,
   type McpChatResult,
+  type McpTool,
   type PropertySummary,
 } from '../api';
 
@@ -31,6 +32,25 @@ function readConfirmationToken(value: unknown): string | null {
   return typeof token === 'string' ? token : null;
 }
 
+function summarizeResult(call: McpCall): string {
+  const structured = call.result.structuredContent as Record<string, unknown> | undefined;
+  if (structured) {
+    if (Array.isArray(structured.meters)) {
+      return `${structured.meters.length} meter(s) returned.`;
+    }
+
+    if (typeof structured.count === 'number') {
+      return `${structured.count} result(s) returned.`;
+    }
+
+    if (typeof structured.properties === 'number' && typeof structured.anomalies === 'number') {
+      return `${structured.properties} properties, ${structured.anomalies} anomalies.`;
+    }
+  }
+
+  return call.result.content[0]?.text ?? `${call.tool} completed.`;
+}
+
 export function McpExplorer() {
   const [catalogue, setCatalogue] = useState<McpCatalogue | null>(null);
   const [properties, setProperties] = useState<PropertySummary[]>([]);
@@ -45,6 +65,7 @@ export function McpExplorer() {
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
+  const resultRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     const [nextCatalogue, nextProperties] = await Promise.all([
@@ -91,43 +112,32 @@ export function McpExplorer() {
     [catalogue, selected],
   );
 
-  async function loadSample() {
-    setError(null);
-    try {
-      if ((selected === 'get_property' || selected === 'get_meter_readings') && properties[0]) {
-        const detail = await api.property(properties[0].id);
-        if (selected === 'get_property') {
-          setArgs(JSON.stringify({ propertyId: properties[0].id }, null, 2));
-        } else {
-          const meter = detail.meters[0];
-          setArgs(
-            JSON.stringify(
-              meter ? { meterId: meter.id, take: 5 } : { meterId: '' },
-              null,
-              2,
-            ),
-          );
-        }
-        return;
+  async function sampleArgsFor(toolName: string): Promise<Record<string, unknown> | null> {
+    if (toolName === 'get_property') {
+      const property = properties[0];
+      return property ? { propertyId: property.id } : null;
+    }
+
+    if (toolName === 'get_meter_readings') {
+      const property = properties[0];
+      if (!property) {
+        return null;
       }
 
-      setArgs('{}');
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load a sample.');
+      const detail = await api.property(property.id);
+      const meter = detail.meters[0];
+      return meter ? { meterId: meter.id, take: 5 } : null;
     }
+
+    return {};
   }
 
-  async function runTool() {
-    if (!selectedTool) {
-      return;
-    }
-
+  async function runToolWith(toolName: string, toolArgs: Record<string, unknown>) {
     setError(null);
     setBusy(true);
 
     try {
-      const parsed = JSON.parse(args || '{}') as Record<string, unknown>;
-      const result = await api.invokeMcpTool(selectedTool.name, parsed);
+      const result = await api.invokeMcpTool(toolName, toolArgs);
       setCall(result);
       setSession((current) =>
         [
@@ -139,6 +149,10 @@ export function McpExplorer() {
           ...current,
         ].slice(0, 10),
       );
+
+      window.setTimeout(() => {
+        resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
     } catch (caught) {
       setCall(null);
       setError(
@@ -151,6 +165,76 @@ export function McpExplorer() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function selectTool(tool: McpTool) {
+    if (busy) {
+      return;
+    }
+
+    setSelected(tool.name);
+    setCall(null);
+    setShowTranscript(false);
+    setError(null);
+
+    // Write-flow tools need explicit arguments. Read tools run immediately with seeded data so a
+    // reviewer sees a real result on the first click.
+    if (!tool.readOnly || tool.name === 'preview_reading') {
+      setArgs('{}');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const sample = await sampleArgsFor(tool.name);
+      if (!sample) {
+        setArgs('{}');
+        setError('No seeded sample is available for this tool.');
+        return;
+      }
+
+      setArgs(JSON.stringify(sample, null, 2));
+      await runToolWith(tool.name, sample);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not load a sample.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadSample() {
+    if (!selectedTool) {
+      return;
+    }
+
+    setError(null);
+    try {
+      const sample = await sampleArgsFor(selectedTool.name);
+      if (!sample) {
+        setError('No seeded sample is available for this tool.');
+        return;
+      }
+
+      setArgs(JSON.stringify(sample, null, 2));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not load a sample.');
+    }
+  }
+
+  async function runTool() {
+    if (!selectedTool || busy) {
+      return;
+    }
+
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(args || '{}') as Record<string, unknown>;
+    } catch {
+      setError('Arguments must be valid JSON.');
+      return;
+    }
+
+    await runToolWith(selectedTool.name, parsed);
   }
 
   async function sendChat() {
@@ -244,6 +328,9 @@ export function McpExplorer() {
               <h3>Tools</h3>
               <span className="count">{catalogue.tools.length}</span>
             </div>
+            <p className="muted small mcp-hint">
+              Click a read tool to run it with seeded data. Write-flow tools need explicit arguments.
+            </p>
             <div className="mcp-tool-list">
               {catalogue.tools.map((tool) => (
                 <button
@@ -251,11 +338,9 @@ export function McpExplorer() {
                   type="button"
                   className={`mcp-tool${selected === tool.name ? ' selected' : ''}`}
                   onClick={() => {
-                    setSelected(tool.name);
-                    setArgs('{}');
-                    setCall(null);
-                    setShowTranscript(false);
+                    void selectTool(tool);
                   }}
+                  disabled={busy}
                 >
                   <span className="mcp-tool-name">{tool.name}</span>
                   <span className="mcp-tool-description">{tool.description}</span>
@@ -327,7 +412,7 @@ export function McpExplorer() {
       )}
 
       {call && (
-        <div className="mcp-grid">
+        <div className="mcp-grid mcp-result-anchor" ref={resultRef}>
           <div className="mcp-panel">
             <div className="mcp-panel-head">
               <h3>Result</h3>
@@ -335,6 +420,13 @@ export function McpExplorer() {
                 {call.isError ? 'tool error' : 'ok'} · {call.durationMs} ms
               </span>
             </div>
+            <p
+              className={`mcp-result-summary${call.isError ? ' error' : ''}`}
+              role="status"
+            >
+              <strong>{call.isError ? 'The tool returned an error.' : 'Tool succeeded.'}</strong>{' '}
+              {summarizeResult(call)}
+            </p>
             <pre className="mcp-code" aria-live="polite">
               {resultText}
             </pre>

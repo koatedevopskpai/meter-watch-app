@@ -17,6 +17,16 @@ test.describe('MCP Explorer', () => {
     await expect(page.getByText('"jsonrpc": "2.0"').first()).toBeVisible();
   });
 
+  test('clicking a read tool runs it and shows a visible result', async ({ page }) => {
+    await page.goto('/#mcp');
+
+    await page.getByRole('button', { name: /get_meter_readings/ }).click();
+
+    await expect(page.getByRole('heading', { name: 'Result' })).toBeVisible();
+    await expect(page.getByText(/result\(s\) returned/)).toBeVisible();
+    await expect(page.locator('pre.mcp-code').first()).toContainText('"meterId"');
+  });
+
   test('shows the private-chat boundary without asking for a key', async ({ page }) => {
     await page.goto('/#mcp');
 
