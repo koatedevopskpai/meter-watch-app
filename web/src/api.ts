@@ -61,6 +61,7 @@ export interface McpTool {
   name: string;
   description: string;
   inputSchema: unknown;
+  outputSchema?: unknown;
   annotations?: {
     readOnlyHint?: boolean;
     destructiveHint?: boolean;

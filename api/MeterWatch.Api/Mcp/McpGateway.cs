@@ -20,6 +20,7 @@ public sealed record McpToolInfo(
     string Name,
     string Description,
     JsonElement InputSchema,
+    JsonElement OutputSchema,
     JsonElement Annotations,
     bool ReadOnly);
 
@@ -88,6 +89,9 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
                 tool.TryGetProperty("inputSchema", out var schema)
                     ? schema.Clone()
                     : JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone(),
+                tool.TryGetProperty("outputSchema", out var outputSchema)
+                    ? outputSchema.Clone()
+                    : JsonDocument.Parse("{}").RootElement.Clone(),
                 tool.TryGetProperty("annotations", out var annotations)
                     ? annotations.Clone()
                     : JsonDocument.Parse("{}").RootElement.Clone(),

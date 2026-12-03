@@ -36,6 +36,7 @@ public static class McpEndpoints
                         tool.Name,
                         tool.Description,
                         inputSchema = tool.InputSchema,
+                        outputSchema = tool.OutputSchema,
                         tool.Annotations,
                         available = true,
                         tool.ReadOnly,

@@ -11,7 +11,7 @@ public sealed class McpGatewayTests
 {
     private const string Tools = """
         {"jsonrpc":"2.0","id":1,"result":{"tools":[
-          {"name":"list_properties","description":"List","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
+          {"name":"list_properties","description":"List","inputSchema":{"type":"object"},"outputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
           {"name":"find_abnormal_use","description":"Find","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
           {"name":"record_reading","description":"Write","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":false}}
         ]}}
@@ -28,6 +28,7 @@ public sealed class McpGatewayTests
         Assert.Equal(2, tools.Count);
         Assert.All(tools, tool => Assert.True(tool.ReadOnly));
         Assert.DoesNotContain(tools, tool => tool.Name == "record_reading");
+        Assert.Equal("object", tools[0].OutputSchema.GetProperty("type").GetString());
     }
 
     [Fact]
