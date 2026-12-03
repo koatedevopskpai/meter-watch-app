@@ -88,6 +88,17 @@ public static class McpEndpoints
                     new { error = "tool_not_allowed", detail = exception.Message },
                     statusCode: StatusCodes.Status403Forbidden);
             }
+            catch (McpProtocolException exception)
+            {
+                return Results.Json(
+                    new
+                    {
+                        error = "mcp_protocol_error",
+                        code = exception.Code,
+                        detail = exception.Message,
+                    },
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
             catch (McpUnavailableException exception)
             {
                 return McpUnavailable(exception.Message);

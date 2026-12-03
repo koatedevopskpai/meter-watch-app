@@ -45,6 +45,19 @@ public sealed class McpGatewayTests
     }
 
     [Fact]
+    public async Task Preserves_a_protocol_error_code()
+    {
+        var gateway = CreateGateway("""
+            {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Argument 'utility' is invalid."}}
+            """);
+
+        var exception = await Assert.ThrowsAsync<McpProtocolException>(() =>
+            gateway.CallToolAsync("find_abnormal_use", default, CancellationToken.None));
+
+        Assert.Equal(-32602, exception.Code);
+    }
+
+    [Fact]
     public async Task Returns_a_transcript_without_the_server_url()
     {
         const string response = """

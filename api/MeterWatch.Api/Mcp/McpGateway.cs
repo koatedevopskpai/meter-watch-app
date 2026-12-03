@@ -9,6 +9,11 @@ public sealed class McpUnavailableException(string message) : Exception(message)
 
 public sealed class McpToolNotAllowedException(string tool) : Exception($"Tool '{tool}' is not allowed.");
 
+public sealed class McpProtocolException(int code, string message) : Exception(message)
+{
+    public int Code { get; } = code;
+}
+
 public sealed record McpToolInfo(
     string Name,
     string Description,
@@ -108,10 +113,15 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration)
 
         if (response.TryGetProperty("error", out var error))
         {
+            var code = error.TryGetProperty("code", out var codeElement)
+                && codeElement.TryGetInt32(out var parsedCode)
+                    ? parsedCode
+                    : -32603;
             var message = error.TryGetProperty("message", out var errorMessage)
                 ? errorMessage.GetString()
                 : "The MCP server returned an error.";
-            throw new McpUnavailableException(message ?? "The MCP server returned an error.");
+
+            throw new McpProtocolException(code, message ?? "The MCP server returned an error.");
         }
 
         if (!response.TryGetProperty("result", out var result))
