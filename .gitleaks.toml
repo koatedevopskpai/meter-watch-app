@@ -1,0 +1,14 @@
+# Local-only demo credentials and synthetic test values. These are not production secrets.
+# Keep real keys, tokens and connection strings out of the repository.
+[allowlist]
+description = "Meter Watch local/demo fixtures"
+regexTarget = "match"
+regexes = [
+  '''localdev''',
+  '''dev-only-confirmation-key-change-me-32-chars''',
+  '''local-dev-confirmation-key-change-me-32-chars''',
+  '''test-confirmation-signing-key-32-characters''',
+  '''test-write-key''',
+  '''test-chat-key''',
+  '''test-model-key''',
+]

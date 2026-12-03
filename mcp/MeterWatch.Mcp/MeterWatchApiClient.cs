@@ -13,13 +13,11 @@ public sealed class MeterWatchApiClient
 {
     private readonly HttpClient _http;
     private readonly string? _apiKey;
-    private readonly string _actor;
 
     public MeterWatchApiClient(HttpClient http, IConfiguration configuration)
     {
         _http = http;
         _apiKey = configuration["METERWATCH_API_KEY"];
-        _actor = configuration["METERWATCH_ACTOR"] ?? "mcp";
 
         var baseUrl = configuration["METERWATCH_API_URL"] ?? "http://localhost:5080";
         _http.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
@@ -127,8 +125,6 @@ public sealed class MeterWatchApiClient
                     status,
                     durationMs,
                     source,
-                    actor = _actor,
-                    correlationId,
                     errorCode,
                 },
                 cancellationToken);
@@ -298,7 +294,8 @@ public sealed class MeterWatchApiClient
 
     private void AddServiceHeaders(HttpRequestMessage request)
     {
-        request.Headers.TryAddWithoutValidation("X-Actor", _actor);
+        // The API records this only as a channel label; the audit actor is server-assigned.
+        request.Headers.TryAddWithoutValidation("X-Client", "mcp");
 
         if (!string.IsNullOrWhiteSpace(_apiKey))
         {

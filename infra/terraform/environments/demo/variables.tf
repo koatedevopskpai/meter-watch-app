@@ -50,6 +50,11 @@ variable "writes_enabled" {
   description = "Enable the write API on the public demo. Keep false."
   type        = bool
   default     = false
+
+  validation {
+    condition     = var.writes_enabled == false
+    error_message = "The public demo must stay read-only. Enable writes only in a local or private environment."
+  }
 }
 
 variable "api_min_replicas" {

@@ -54,7 +54,7 @@ public demo also keeps `LlmChatEnabled=false`; chat is a private-mode feature.
 Implemented in this increment:
 
 - Guarded `preview_reading` -> `record_reading` flow with an HMAC confirmation token, five-minute
-  expiry, exact-value binding, single-use idempotency key and a transactional audit row.
+  expiry, exact-value binding, proposal-id idempotency key and a transactional audit row.
 - A confirmed-write flow in the Explorer for local/private environments with writes enabled.
 - Write and audit service-key gate, plus private-chat service-key gate.
 - Per-call audit for Explorer and chat tool calls.
@@ -445,7 +445,8 @@ changing the gateway contract.
   The API gateway calls `http://localhost:8081/mcp`; the sidecar calls the API on
   `http://localhost:8080`.
 - The sidecar has no ingress, no public URL and no database credentials. It receives only
-  `METERWATCH_API_URL`, `METERWATCH_ACTOR=mcp-demo` and an optional `METERWATCH_API_KEY`.
+  `METERWATCH_API_URL` and an optional `METERWATCH_API_KEY`. The audit actor is assigned by the API
+  from the trusted client channel, not by the sidecar.
 - The API image and the MCP image are built and pushed by the same deploy workflow before the full
   apply.
 - The API container app uses `Mcp__Enabled=true` and `Mcp__ServerUrl=http://localhost:8081/mcp`.
@@ -461,7 +462,6 @@ changing the gateway contract.
 |---|---|
 | `METERWATCH_API_URL` | `http://localhost:5080` locally |
 | `METERWATCH_API_KEY` | Write key; required only for write tools |
-| `METERWATCH_ACTOR` | Audit actor, for example `mcp-local` |
 
 Client configuration example:
 
@@ -473,8 +473,7 @@ Client configuration example:
       "args": ["run", "--project", "mcp/MeterWatch.Mcp"],
       "env": {
         "METERWATCH_API_URL": "http://localhost:5080",
-        "METERWATCH_API_KEY": "local-dev-write-key",
-        "METERWATCH_ACTOR": "mcp-local"
+        "METERWATCH_API_KEY": "local-dev-write-key"
       }
     }
   }

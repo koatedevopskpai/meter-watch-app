@@ -24,7 +24,7 @@ public sealed class AuditEvent
 
     public string? After { get; set; }
 
-    /// <summary>Single-use proposal or request key. A unique index prevents replay.</summary>
+    /// <summary>Proposal/request idempotency key. A unique index prevents duplicates; replay returns the original result.</summary>
     public string? IdempotencyKey { get; set; }
 
     /// <summary>Explorer, chat, web or seed.</summary>

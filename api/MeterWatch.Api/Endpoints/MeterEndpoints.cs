@@ -193,7 +193,7 @@ public static class MeterEndpoints
                     proposal.ExpiresAt));
             })
             .WithName("PreviewMeterReading")
-            .WithSummary("Validate a reading and issue a short-lived, single-use confirmation token.");
+            .WithSummary("Validate a reading and issue a short-lived, idempotent confirmation token.");
 
         group.MapPost("/{meterId:guid}/readings", async Task<IResult> (
                 Guid meterId,
@@ -354,7 +354,7 @@ public static class MeterEndpoints
                 });
             })
             .WithName("CreateMeterReading")
-            .WithSummary("Commit a previewed reading. Requires the single-use confirmation token and, when configured, the write key.");
+            .WithSummary("Commit a previewed reading. Requires the idempotent confirmation token and, when configured, the write key.");
 
         return app;
     }
@@ -415,20 +415,9 @@ public static class MeterEndpoints
             detail: $"A reading for {readingDate:yyyy-MM-dd} already exists for meter {meterId}.");
     }
 
-    private static string ActorFrom(HttpContext context)
-    {
-        var actor = context.Request.Headers["X-Actor"].FirstOrDefault();
-        return string.IsNullOrWhiteSpace(actor) ? "web" : actor;
-    }
+    private static string ActorFrom(HttpContext context) => RequestIdentity.ClientLabel(context);
 
-    private static string SourceFrom(HttpContext context)
-    {
-        return ActorFrom(context).StartsWith("mcp", StringComparison.OrdinalIgnoreCase) ? "mcp" : "web";
-    }
+    private static string SourceFrom(HttpContext context) => RequestIdentity.ClientLabel(context);
 
-    private static string CorrelationIdFrom(HttpContext context)
-    {
-        var correlation = context.Request.Headers["X-Correlation-Id"].FirstOrDefault();
-        return string.IsNullOrWhiteSpace(correlation) ? context.TraceIdentifier : correlation;
-    }
+    private static string CorrelationIdFrom(HttpContext context) => RequestIdentity.CorrelationId(context);
 }

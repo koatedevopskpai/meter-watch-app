@@ -14,9 +14,15 @@ RUN dotnet publish api/MeterWatch.Api/MeterWatch.Api.csproj \
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 
+# Pull the Debian security updates that are newer than the base image's package snapshot.
+USER root
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
-USER $APP_UID
 
 COPY --from=build /app/publish .
+USER $APP_UID
 ENTRYPOINT ["dotnet", "MeterWatch.Api.dll"]

@@ -195,13 +195,24 @@ demo return `403`.
 ```
 
 The token is HMAC-SHA256 signed with `Features:ConfirmationSigningKey`, expires after five minutes,
-is bound to the exact meter, date, value and source, and is single-use. `record_reading` takes only
-the token, so the model cannot change a value between preview and write. The audit row uses the
-proposal id as its idempotency key; replaying the same token returns the original reading instead of
-creating a duplicate. A write and its audit row are saved in one transaction.
+is bound to the exact meter, date, value and source, and is idempotent: replaying it returns the
+original result. `record_reading` takes only the token, so the model cannot change a value between
+preview and write. The audit row uses the proposal id as its idempotency key; replaying the same
+token returns the original reading instead of creating a duplicate. A write and its audit row are
+saved in one transaction.
 
 Local writes require the signing key. Compose supplies a development key; a private deployment must
 set `METERWATCH_CONFIRMATION_KEY` or `Features:ConfirmationSigningKey` from a secret store.
+
+The browser Explorer has a second gate, `Features:ExplorerWritesEnabled` (default false). Even when
+writes are enabled for a private API or MCP client, the Explorer does not list or invoke
+`preview_reading`/`record_reading` unless this gate is explicitly on. The public demo and the demo
+Terraform keep writes off. Outside Development/Testing, the API refuses to start if
+`Features:WritesEnabled=true` and `Features:RequireWriteKey=false`, and the Terraform variable
+validation rejects `writes_enabled=true`.
+
+Do not enable `ExplorerWritesEnabled` on a publicly reachable web tier. The local nginx proxy injects
+the write key for the private write flow, which is an operator convenience, not user authentication.
 
 ### Anomaly rule
 
@@ -234,7 +245,8 @@ PostgreSQL is published on host port **5434**, not 5432, to avoid clashing with 
 instance already installed on the host. Inside the Compose network the API still uses `db:5432`.
 
 The `localdev` database password is a local-only credential for a container published on localhost.
-It is not a secret and is not used in Azure.
+It is not a secret and is not used in Azure. Compose binds every published port to `127.0.0.1`, so
+the database, API and MCP bridge are not exposed on the LAN.
 
 ### Development loop
 
@@ -255,10 +267,10 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 61 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 66 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
-service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 21 protocol
+service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 22 protocol
 and transport tests, including the guarded preview -> record flow and error mapping. The chat suite
 covers malformed provider output, invalid answer JSON, abstention, sources, tool denial, redaction,
 timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 6 tests
@@ -279,18 +291,33 @@ terraform -chdir=infra/terraform/environments/demo validate
 
 ### Operational controls
 
-- PR CI runs the .NET, web and Terraform gates, pins every action to a commit SHA, and scans the API,
-  MCP and web images with Trivy at `CRITICAL` severity.
-- The whole `/api` surface has a coarse fixed-window rate limit keyed on the immediate peer. The MCP
-  gateway has a stricter limit. Behind the web proxy this is a shared bucket, not a per-browser
-  limit; a trusted edge should replace it.
-- Every Explorer and chat tool call writes an audit event with actor, tool, argument hash, status,
-  latency and correlation id. The audit read endpoint is private/operator-only.
+- PR CI runs the .NET, web, Terraform, Playwright e2e, CodeQL and secret-scan gates, pins every
+  action to a commit SHA, audits NuGet packages, checks that images run as non-root, and scans the
+  API, MCP and web images with Trivy at `CRITICAL,HIGH` severity.
+- The whole `/api` surface has a coarse fixed-window rate limit. `ForwardedHeaders` trusts
+  `X-Forwarded-For` only from the configured private proxy networks, so the key is the real client
+  address rather than the shared nginx peer. The MCP gateway has a stricter per-client limit.
+- The audit actor and correlation id are server-assigned. Caller-supplied `X-Actor` and
+  `X-Correlation-Id` are ignored; `X-Client` is only a channel label set by the sidecar or
+  overwritten by nginx. The web proxy strips any key from `/api/audit/`.
+- Every Explorer, chat and direct sidecar tool call writes an audit event with actor, tool, argument
+  hash, status, latency and correlation id. The audit read endpoint is private/operator-only.
 - The private chat endpoint can require a service key, has an explicit request timeout, retries
   transient provider failures, and records an explicit stop reason.
 - The daily chat budget is a shared PostgreSQL row, not a process counter.
 - Terraform creates 5xx and latency metric alerts when `BUDGET_CONTACT_EMAIL` or `ALERT_EMAIL` is set.
+- The API, MCP and web images run as non-root. Compose publishes its ports on loopback only.
 - The short incident runbook is [docs/runbooks/incident-response.md](docs/runbooks/incident-response.md).
+
+### Dependency policy
+
+- EF Core and Npgsql provider majors are pinned to the .NET 8 line; EF Core 9+ requires .NET 9+.
+- Other NuGet majors are proposed by Dependabot and gated by CI, so a Swashbuckle or test-stack
+  major is visible rather than silently ignored.
+- Docker base-image and npm majors are reviewed with the runtime/UI upgrade; minor and patch updates
+  stay automated.
+- Major upgrades are not merged on a green Dependabot check alone; they need the full API, web, e2e,
+  Terraform and container-scan gates.
 
 ## Demo data
 

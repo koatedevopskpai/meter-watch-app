@@ -149,11 +149,6 @@ resource "azurerm_container_app" "api" {
       }
 
       env {
-        name  = "METERWATCH_ACTOR"
-        value = "mcp-demo"
-      }
-
-      env {
         name  = "METERWATCH_WRITES_ENABLED"
         value = tostring(var.writes_enabled)
       }
@@ -240,7 +235,7 @@ resource "azurerm_container_app" "web" {
 
   ingress {
     external_enabled           = true
-    target_port                = 80
+    target_port                = 8080
     transport                  = "http"
     allow_insecure_connections = false
 

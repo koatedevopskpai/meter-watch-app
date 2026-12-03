@@ -46,13 +46,13 @@ public static class AuditEndpoints
 
                 await audit.RecordToolCallAsync(
                     new ToolCallAudit(
-                        request.Actor ?? "mcp",
+                        RequestIdentity.ClientLabel(context),
                         request.Tool,
                         request.ArgumentsJson ?? "{}",
                         request.Status ?? "unknown",
                         request.DurationMs,
                         request.Source,
-                        request.CorrelationId,
+                        RequestIdentity.CorrelationId(context),
                         request.ErrorCode),
                     cancellationToken);
 

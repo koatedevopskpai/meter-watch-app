@@ -87,6 +87,4 @@ public sealed record ToolCallAuditRequest(
     string? Status,
     long DurationMs,
     string? Source,
-    string? Actor,
-    string? CorrelationId,
     string? ErrorCode);

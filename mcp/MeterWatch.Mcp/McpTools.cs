@@ -120,7 +120,7 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
 
     private static ToolDescriptor PreviewReadingDescriptor => new(
         "preview_reading",
-        "Validate a reading and issue a short-lived, single-use confirmation token. This does not write. " +
+        "Validate a reading and issue a short-lived, idempotent confirmation token. This does not write. " +
         "Call record_reading with the token to commit the exact previewed values.",
         Schema(new
         {

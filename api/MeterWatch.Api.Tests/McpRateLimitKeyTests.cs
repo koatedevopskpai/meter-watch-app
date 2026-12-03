@@ -8,7 +8,7 @@ namespace MeterWatch.Api.Tests;
 public sealed class McpRateLimitKeyTests
 {
     [Fact]
-    public void Rate_limit_key_ignores_a_forged_forwarded_for_header()
+    public void Rate_limit_key_uses_the_connection_address_when_no_trusted_proxy_has_resolved_it()
     {
         var context = new DefaultHttpContext();
         context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.5");

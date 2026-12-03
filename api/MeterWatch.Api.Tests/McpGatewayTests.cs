@@ -39,12 +39,24 @@ public sealed class McpGatewayTests
     public async Task Lists_the_guarded_write_tools_only_when_writes_are_enabled()
     {
         var handler = new StubHandler(Tools);
-        var gateway = CreateGateway(handler, writesEnabled: true);
+        var gateway = CreateGateway(handler, writesEnabled: true, explorerWritesEnabled: true);
 
         var tools = await gateway.ListToolsAsync(CancellationToken.None);
 
         Assert.Contains(tools, tool => tool.Name == "preview_reading" && tool.ReadOnly && !tool.Destructive);
         Assert.Contains(tools, tool => tool.Name == "record_reading" && !tool.ReadOnly && tool.Destructive && tool.Idempotent);
+    }
+
+    [Fact]
+    public async Task Does_not_list_write_tools_when_the_explorer_gate_is_off()
+    {
+        var handler = new StubHandler(Tools);
+        var gateway = CreateGateway(handler, writesEnabled: true, explorerWritesEnabled: false);
+
+        var tools = await gateway.ListToolsAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(tools, tool => tool.Name == "preview_reading");
+        Assert.DoesNotContain(tools, tool => tool.Name == "record_reading");
     }
 
     [Fact]
@@ -106,7 +118,10 @@ public sealed class McpGatewayTests
         Assert.DoesNotContain("mcp.test", result.TranscriptResponse.GetRawText());
     }
 
-    private static McpGateway CreateGateway(StubHandler handler, bool writesEnabled = false)
+    private static McpGateway CreateGateway(
+        StubHandler handler,
+        bool writesEnabled = false,
+        bool explorerWritesEnabled = false)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -114,6 +129,7 @@ public sealed class McpGatewayTests
                 ["Mcp:Enabled"] = "true",
                 ["Mcp:ServerUrl"] = "http://mcp.test/mcp",
                 ["Features:WritesEnabled"] = writesEnabled.ToString(),
+                ["Features:ExplorerWritesEnabled"] = explorerWritesEnabled.ToString(),
             })
             .Build();
 

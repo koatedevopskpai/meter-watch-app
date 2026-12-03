@@ -372,9 +372,37 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
         Assert.NotNull(events);
         var created = Assert.Single(events, entry => entry.Action == "reading.created");
         Assert.Equal("meter_reading", created.EntityType);
+        Assert.Equal("web", created.Actor);
         Assert.Equal(preview.Preview.ProposalId, created.IdempotencyKey);
         Assert.NotNull(created.After);
         Assert.NotNull(created.Details);
+    }
+
+    [Fact]
+    public async Task Write_audit_actor_comes_from_the_client_label_not_the_actor_header()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+        var preview = await PreviewAsync(client, meter.Id, "2024-06-22", 60m);
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/meters/{meter.Id}/readings")
+        {
+            Content = JsonContent.Create(new { confirmationToken = preview.Preview.ConfirmationToken }),
+        };
+        request.Headers.Add("X-Client", "mcp");
+        request.Headers.Add("X-Actor", "admin");
+
+        var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var recorded = await response.Content.ReadFromJsonAsync<RecordedReadingDto>(Json);
+
+        var events = await client.GetFromJsonAsync<List<AuditEventResponse>>(
+            $"/api/audit/events?entityId={recorded!.Reading.Id}",
+            Json);
+        var created = Assert.Single(events!, entry => entry.Action == "reading.created");
+        Assert.Equal("mcp", created.Actor);
     }
 
     [Fact]
@@ -398,34 +426,75 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
     }
 
     [Fact]
-    public async Task A_sidecar_tool_call_writes_an_audit_event()
+    public async Task Explorer_write_tools_are_denied_when_the_explorer_gate_is_off()
+    {
+        using var factory = new MeterWatchAppFactory(
+            postgres.ConnectionString,
+            writesEnabled: true,
+            explorerWritesEnabled: false,
+            mcpEnabled: true);
+        var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/mcp/tools/preview_reading/invoke",
+            new { arguments = new { } });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Explorer_write_tools_require_the_write_key_when_the_gate_is_on()
+    {
+        using var factory = new MeterWatchAppFactory(
+            postgres.ConnectionString,
+            writesEnabled: true,
+            explorerWritesEnabled: true,
+            requireWriteKey: true,
+            writeApiKey: "expected-write-key",
+            mcpEnabled: true);
+        var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/mcp/tools/preview_reading/invoke",
+            new { arguments = new { } });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_sidecar_tool_call_writes_an_audit_event_with_a_server_assigned_actor()
     {
         var client = _factory.CreateClient();
-        var correlationId = $"sidecar-{Guid.NewGuid():N}";
+        var tool = $"sidecar-test-{Guid.NewGuid():N}";
 
-        var response = await client.PostAsJsonAsync("/api/audit/tool-calls", new
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/audit/tool-calls")
         {
-            tool = "find_abnormal_use",
-            argumentsJson = """{"utility":"Water"}""",
-            status = "ok",
-            durationMs = 12,
-            source = "stdio",
-            actor = "mcp-local",
-            correlationId,
-            errorCode = (string?)null,
-        });
+            Content = JsonContent.Create(new
+            {
+                tool,
+                argumentsJson = """{"utility":"Water"}""",
+                status = "ok",
+                durationMs = 12,
+                source = "stdio",
+                errorCode = (string?)null,
+            }),
+        };
+        request.Headers.Add("X-Client", "mcp");
+
+        var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
 
         var events = await client.GetFromJsonAsync<List<AuditEventResponse>>(
             "/api/audit/events?action=mcp.tool.called&limit=100",
             Json);
-        var entry = Assert.Single(events!, item => item.CorrelationId == correlationId);
-        Assert.Equal("mcp-local", entry.Actor);
+        var entry = Assert.Single(events!, item =>
+            item.Details is { } details
+            && details.GetProperty("tool").GetString() == tool);
+        Assert.Equal("mcp", entry.Actor);
         Assert.Equal("stdio", entry.Source);
-        Assert.NotNull(entry.Details);
-        Assert.Equal("find_abnormal_use", entry.Details!.Value.GetProperty("tool").GetString());
-        Assert.Equal("ok", entry.Details.Value.GetProperty("status").GetString());
+        Assert.NotNull(entry.CorrelationId);
+        Assert.Equal("ok", entry.Details!.Value.GetProperty("status").GetString());
         Assert.Equal(12, entry.Details.Value.GetProperty("durationMs").GetInt64());
     }
 
@@ -469,6 +538,33 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task Forwarded_client_addresses_get_separate_rate_limit_buckets()
+    {
+        using var limitedFactory = new MeterWatchAppFactory(postgres.ConnectionString)
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("RateLimiting:ApiPermitLimit", "1");
+                builder.UseSetting("RateLimiting:ApiWindowSeconds", "60");
+            });
+        var client = limitedFactory.CreateClient();
+
+        async Task<HttpResponseMessage> GetAsync(string forwardedFor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/config");
+            request.Headers.Add("X-Forwarded-For", forwardedFor);
+            return await client.SendAsync(request);
+        }
+
+        var first = await GetAsync("198.51.100.10");
+        var second = await GetAsync("198.51.100.11");
+        var third = await GetAsync("198.51.100.10");
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
     }
 
     [Fact]

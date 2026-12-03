@@ -6,8 +6,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # EF Core 9+ requires .NET 9+. Keep these runtime-bound majors pinned until the app moves
+    # off net8. Other NuGet majors are proposed and gated by CI.
     ignore:
-      - dependency-name: "*"
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
@@ -15,6 +19,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Major web-framework upgrades are reviewed with the UI work; minor/patch updates stay
+    # automated.
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

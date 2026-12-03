@@ -1,0 +1,47 @@
+# Security review follow-up
+
+- Date: 2026-12-03
+- Scope: the review findings on the write boundary, audit, rate limiting, images, evidence, CI and
+  local configuration
+
+## Findings and fixes
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 1 | Explorer invoke did not check a write key or a separate gate; nothing stopped a public deployment with writes on | `Features:ExplorerWritesEnabled` (default false) is a second gate for the browser; invoke returns `403` when off and `401` when the write key is required but missing. Outside Development/Testing the API refuses to start with `WritesEnabled=true` and `RequireWriteKey=false`. The demo Terraform validates `writes_enabled=false`. The sidecar sends `X-Api-Key` on preview/record. | `Explorer_write_tools_are_denied_when_the_explorer_gate_is_off`, `Explorer_write_tools_require_the_write_key_when_the_gate_is_on`, `Does_not_list_write_tools_when_the_explorer_gate_is_off`, `Preview_and_record_send_the_service_key_to_the_api` |
+| 2 | Audit actor and correlation id were caller-controlled | Explorer writes actor `public-explorer` and uses `TraceIdentifier`. Direct writes use the trusted `X-Client` channel label (`mcp` or `web`) and `TraceIdentifier`. The sidecar audit endpoint assigns the actor server-side. `X-Actor` and `X-Correlation-Id` are ignored. The proxy strips `X-Api-Key` from `/api/audit/`. | `Write_audit_actor_comes_from_the_client_label_not_the_actor_header`, `A_sidecar_tool_call_writes_an_audit_event_with_a_server_assigned_actor` |
+| 3 | Rate limit was one shared bucket behind the proxy | `ForwardedHeaders` trusts `X-Forwarded-For` only from configured private proxy networks; the limiter keys on the forwarded client address. The MCP policy is 120/minute. | `Forwarded_client_addresses_get_separate_rate_limit_buckets` |
+| 4 | MCP and web images ran as root | MCP uses `USER $APP_UID`; web uses `nginxinc/nginx-unprivileged` and runs as `nginx` on port 8080. CI checks the image user. | `container-scan` non-root step |
+| 5 | Real subscription and network identifiers in committed evidence | Redacted the subscription id and NIC GUID; added a data-hygiene note. Synthetic meter/property ids remain. | `docs/blog/azure-48h-demo/evidence.md` |
+| 6 | CI gaps | Added Playwright e2e, CodeQL, Gitleaks, a NuGet vulnerability audit, a non-root check and Trivy `CRITICAL,HIGH`. Dependabot now proposes non-runtime NuGet majors, including Swashbuckle. | `.github/workflows/ci.yml`, `.github/dependabot.yml` |
+| 7 | Local connection fallback, exposed Compose ports, disposed JSON document, “single-use” wording | Production requires `ConnectionStrings:MeterWatch`; Compose binds ports to `127.0.0.1`; the empty arguments document is disposed; the token is described as idempotent/replay-safe. | `Program.cs`, `docker-compose.yml`, `McpEndpoints.cs`, README/ADR |
+
+## Residual limits
+
+- The service key is shared-secret authentication, not user identity or RBAC.
+- `ExplorerWritesEnabled` must not be enabled on a publicly reachable web tier. The nginx-injected
+  key is an operator convenience for local/private use.
+- The Terraform validation proves the demo module cannot enable writes, but a different module could
+  still make a different choice.
+- The audit `X-Client` label is a channel marker, not proof of a named actor. A holder of the shared
+  write key can still choose the `mcp` label.
+- The redacted identifiers remain in git history; Azure subscription IDs are identifiers, not
+  credentials, but history rewriting would be required to remove them completely.
+- CodeQL, Gitleaks and the e2e job run on GitHub-hosted runners; their results are CI evidence, not a
+  substitute for a live penetration test.
+
+## Local commands
+
+```text
+dotnet test MeterWatch.sln --configuration Release
+cd web && npm run build && npm test
+cd tests/e2e && npm test
+terraform -chdir=infra/terraform/environments/demo validate
+```
+
+Observed on 2026-12-03:
+
+- 66 API, 22 MCP server, 6 web tests pass.
+- Playwright: 28 passed, 4 skipped.
+- API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.
+- Image users: `1654`, `1654`, `nginx`.

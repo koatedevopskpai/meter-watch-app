@@ -22,7 +22,7 @@ Evidence:
 | Case | Test |
 |---|---|
 | Tool call event, hash, no raw arguments | `A_tool_call_writes_one_audit_event_with_a_hash_not_the_raw_arguments` |
-| Sidecar audit endpoint | `A_sidecar_tool_call_writes_an_audit_event` |
+| Sidecar audit endpoint | `A_sidecar_tool_call_writes_an_audit_event_with_a_server_assigned_actor` |
 | Direct sidecar tool call | `A_direct_tool_call_posts_a_sidecar_audit_event` |
 | Write event | `A_recorded_reading_writes_one_audit_event` |
 | Audit not public | `Audit_is_not_public_when_writes_are_disabled` |
@@ -80,8 +80,15 @@ Evidence: `The_daily_budget_is_shared_and_fails_closed`.
 - The whole `/api` surface has a coarse fixed-window limit (`RateLimiting:ApiPermitLimit`, default
   300 per minute). The MCP gateway has a stricter 120-per-minute policy. The earlier 60-per-10-minute
   policy was too small once all reviewers share the proxy's peer key.
-- The key is the immediate peer; `X-Forwarded-For` is ignored. Behind the web proxy this is a shared
-  bucket, not a per-browser limit.
+- `ForwardedHeaders` trusts `X-Forwarded-For` only from the configured private proxy networks, so the
+  limiter keys on the forwarded client address rather than the nginx peer. The integration test
+  `Forwarded_client_addresses_get_separate_rate_limit_buckets` proves two clients do not share a
+  bucket.
+- Audit actor and correlation id are server-assigned. `X-Actor` and `X-Correlation-Id` are ignored;
+  `X-Client` is only a channel label set by the sidecar or nginx. The proxy strips `X-Api-Key` from
+  `/api/audit/`.
+- The API, MCP and web images run as non-root. The web image uses `nginxinc/nginx-unprivileged` and
+  listens on 8080.
 
 Evidence:
 
@@ -99,9 +106,12 @@ Evidence:
   action group `ag-mw-demo-za1v6b`.
 - The runbook is [docs/runbooks/incident-response.md](../../runbooks/incident-response.md).
 - CI actions are pinned to commit SHAs.
-- CI builds the API, MCP and web images and scans them with Trivy at `CRITICAL` severity. The first
-  run found three Alpine CVEs in the web image; the base image moved to `nginx:1.30-alpine` and the
-  rescan was clean.
+- CI runs the Playwright e2e suite, CodeQL (C# and TypeScript), Gitleaks, a NuGet vulnerability audit
+  and a non-root image check.
+- CI builds the API, MCP and web images and scans them with Trivy at `CRITICAL,HIGH` severity. The
+  first web scan found three Alpine CVEs; the web base moved to the unprivileged nginx image on
+  Alpine 3.24 and the rescan was clean. The API/MCP images run `apt-get upgrade` to pick up Debian
+  security updates.
 - The deployed public demo returns `404` for `/api/audit/events` and `403` for preview/record.
 
 ## Known limits

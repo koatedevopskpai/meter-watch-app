@@ -7,6 +7,12 @@ public sealed class FeatureOptions
 
     public bool WritesEnabled { get; set; }
 
+    /// <summary>
+    /// Separate gate for the browser Explorer. Keep false on any deployment that is reachable by
+    /// anonymous users, even if writes are enabled for a private API/MCP client.
+    /// </summary>
+    public bool ExplorerWritesEnabled { get; set; }
+
     /// <summary>Require a service key on write and audit endpoints. This is not user authentication.</summary>
     public bool RequireWriteKey { get; set; }
 
