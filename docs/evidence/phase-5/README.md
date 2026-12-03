@@ -3,14 +3,14 @@
 - Status: live in the rebuilt demo; P0 protocol hardening deployed
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:23Z (teardown unchanged by the P0 redeploy)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
-- Deployed commit: `15eea6896ab1da674496538b91695ed9b59c7ece`
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47046290342
+- Deployed commit: `da412474696be84846d1a80e0e2b894e7ce890e6`
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47048701924
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261203-060447.md](smoke-20261203-060447.md) — **21/21 checks pass**, including:
+[smoke-20261203-062234.md](smoke-20261203-062234.md) — **21/21 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -35,14 +35,24 @@ Deployed in `15eea68`. Verified live:
 | `get_meter_readings` with `take=5` | count=5, `truncated=true` |
 | Valid `find_abnormal_use` | 2 anomalies, `isError=false` |
 
-Unit coverage added: 12 MCP server tests and 27 API tests. They cover notifications receiving no
+Unit coverage added: 12 MCP server tests and 28 API tests. They cover notifications receiving no
 response, protocol-version negotiation, unknown tools and invalid arguments returning `-32602`,
 tool execution failures returning `isError`, schema validation (UUID, enum, additional properties,
 integer bounds), accurate truncation, and safe upstream error messages.
 
-Known P1 gaps: the gateway still does not send the `initialize` lifecycle, the allowlist is still a
-second list rather than derived from `readOnlyHint`, the catalogue is not cached, and the plan still
-mentions tools that are not implemented.
+## P1 client credibility
+
+Deployed in `da41247`:
+
+- The gateway sends `initialize` and `notifications/initialized`, and reports the negotiated
+  protocol version in `/api/mcp/tools`.
+- The allowlist is derived from `annotations.readOnlyHint`; a tool without that hint is not callable.
+- The catalogue is cached for 60 seconds and the session handshake is cached for ten minutes.
+- The plan and ADR now describe the five implemented read tools; report, preview/record, audit,
+  rules and tasks are labelled 5B.
+
+Live checks: `protocolVersion=2025-06-18`, invalid arguments return HTTP 400 with `-32602`, and a
+valid `find_abnormal_use` returns two anomalies.
 
 ## Browser checks
 
@@ -116,7 +126,7 @@ The rebuild re-armed the same Terraform-managed one-time schedule:
   Microsoft.Extensions 10/11 packages that are unsupported on net8 and failed at runtime; the small
   implementation keeps the API and sidecar on the same runtime.
 - The browser gateway sends real MCP JSON-RPC `tools/call` requests, records the request and
-  response, and returns the transcript. The UI does not fabricate results. The gateway does not yet
-  send the `initialize` lifecycle; that is a P1 item.
+  response, and returns the transcript. The UI does not fabricate results. The gateway completes the `initialize`
+  lifecycle and caches the catalogue.
 - The sidecar runs as the second container in the API Container App and costs nothing extra beyond
   the API replica.
