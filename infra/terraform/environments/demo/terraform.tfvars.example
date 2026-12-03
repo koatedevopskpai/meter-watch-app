@@ -10,5 +10,7 @@ budget_contact_email = "you@example.com"
 budget_amount        = 20
 
 # The demo resource group is deleted this many hours after the first full apply.
-teardown_hours            = 48
+teardown_hours = 48
+# Optional fixed RFC3339 teardown time; empty computes deploy + teardown_hours.
+teardown_at = ""
 state_resource_group_name = "rg-meter-watch-tfstate"

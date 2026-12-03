@@ -20,6 +20,11 @@ resource "time_offset" "teardown" {
   }
 }
 
+locals {
+  # A pinned timestamp lets a code-only redeploy keep the original teardown deadline.
+  teardown_at = var.teardown_at != "" ? var.teardown_at : time_offset.teardown.rfc3339
+}
+
 resource "azurerm_automation_account" "teardown" {
   name                         = "aa-${local.base}"
   location                     = data.azurerm_resource_group.state.location
@@ -51,7 +56,7 @@ resource "azurerm_automation_schedule" "teardown" {
   resource_group_name     = data.azurerm_resource_group.state.name
   automation_account_name = azurerm_automation_account.teardown.name
   frequency               = "OneTime"
-  start_time              = time_offset.teardown.rfc3339
+  start_time              = local.teardown_at
   timezone                = "Etc/UTC"
   description             = "One-time teardown ${var.teardown_hours} hours after deployment."
 }

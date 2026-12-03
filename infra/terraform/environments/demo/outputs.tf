@@ -46,7 +46,7 @@ output "web_image" {
 
 output "teardown_at" {
   description = "UTC timestamp at which the demo resource group is scheduled for deletion."
-  value       = time_offset.teardown.rfc3339
+  value       = local.teardown_at
 }
 
 output "teardown_automation_account" {

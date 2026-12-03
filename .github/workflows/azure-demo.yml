@@ -67,7 +67,7 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform init -input=false
       - run: terraform validate
-      - run: terraform plan -input=false -var="image_tag=$IMAGE_TAG" -var="budget_contact_email=${{ vars.BUDGET_CONTACT_EMAIL }}"
+      - run: terraform plan -input=false -var="image_tag=$IMAGE_TAG" -var="budget_contact_email=${{ vars.BUDGET_CONTACT_EMAIL }}" -var="teardown_at=${{ vars.TEARDOWN_AT }}"
 
   deploy:
     if: inputs.action == 'deploy'
@@ -142,7 +142,7 @@ jobs:
             .
 
       - name: Apply infrastructure and apps
-        run: terraform apply -input=false -auto-approve -var="image_tag=$IMAGE_TAG" -var="budget_contact_email=${{ vars.BUDGET_CONTACT_EMAIL }}"
+        run: terraform apply -input=false -auto-approve -var="image_tag=$IMAGE_TAG" -var="budget_contact_email=${{ vars.BUDGET_CONTACT_EMAIL }}" -var="teardown_at=${{ vars.TEARDOWN_AT }}"
 
       - name: Run database bootstrap job
         run: |
@@ -209,4 +209,4 @@ jobs:
           EOF
 
       - run: terraform init -input=false
-      - run: terraform destroy -input=false -auto-approve -var="image_tag=$IMAGE_TAG" -var="budget_contact_email=${{ vars.BUDGET_CONTACT_EMAIL }}"
+      - run: terraform destroy -input=false -auto-approve -var="image_tag=$IMAGE_TAG" -var="budget_contact_email=${{ vars.BUDGET_CONTACT_EMAIL }}" -var="teardown_at=${{ vars.TEARDOWN_AT }}"

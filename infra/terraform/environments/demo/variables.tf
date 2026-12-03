@@ -99,6 +99,12 @@ variable "teardown_hours" {
   }
 }
 
+variable "teardown_at" {
+  description = "Optional fixed UTC RFC3339 teardown time. Empty computes deploy + teardown_hours."
+  type        = string
+  default     = ""
+}
+
 variable "state_resource_group_name" {
   description = "Resource group that holds Terraform state and the teardown Automation account."
   type        = string
