@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 
 namespace MeterWatch.Api.Mcp;
 
@@ -111,6 +112,7 @@ public static class McpEndpoints
             JsonElement body,
             LlmChatService chat,
             IConfiguration configuration,
+            ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
             if (!LlmChatService.IsEnabled(configuration))
@@ -161,6 +163,13 @@ public static class McpEndpoints
             {
                 return Results.Json(
                     new { error = "llm_unavailable", detail = exception.Message },
+                    statusCode: StatusCodes.Status502BadGateway);
+            }
+            catch (Exception exception)
+            {
+                loggerFactory.CreateLogger("McpChat").LogError(exception, "Chat failed.");
+                return Results.Json(
+                    new { error = "llm_unavailable", detail = "The chat request failed." },
                     statusCode: StatusCodes.Status502BadGateway);
             }
         });

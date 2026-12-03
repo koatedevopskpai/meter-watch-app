@@ -21,25 +21,25 @@ This section was moved out of the shared template so the standard stays project-
 | Layer | State |
 |---|---|
 | 0 | Deterministic domain, EF Core schema, seeded data and API |
-| 1 | Private, read-only chat loop with tool-call, token and daily-request caps |
+| 1 | Private, read-only chat loop with tool-call, token and daily-request caps; malformed output and timeouts become `llm_unavailable` |
 | 2 | Answers come from MCP tool data; citations and formal abstention are still thin |
 | 3 | Five read-only MCP tools with input/output schemas, allowlist, timeouts and redacted errors |
 | 4 | Not implemented |
 | 5 | Not implemented; phase 5B |
 | 6 | Not implemented |
-| 7 | 31 API, 15 MCP server, 6 web tests; 21/21 live verifier; 22 live browser checks; raw stdio session |
+| 7 | 41 API, 15 MCP server, 6 web tests; adversarial map; 21/21 live verifier; 22 live browser checks; raw stdio session |
 | 8 | Public read-only demo; private chat is server-side only; auth and edge rate limiting are future work |
 
 Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), including the
 [MCP Explorer screenshots](../evidence/phase-5/mcp-desktop-1440.png), the
 [live tool call](../evidence/phase-5/mcp-live-call.json) and the
-[raw stdio session](../evidence/phase-5/stdio-session.md). The repository also has PR CI for the
+[raw stdio session](../evidence/phase-5/stdio-session.md) and the [adversarial test map](../evidence/phase-5/adversarial-tests.md). The repository also has PR CI for the
 .NET, web and Terraform checks.
 
 ## Remaining gaps against the standard
 
-- **Layer 1:** the chat loop still needs a strict response contract, cancellation, retry policy and
-  explicit stop states.
+- **Layer 1:** the chat loop still needs a strict response contract, retry policy and
+  cancellation/stop states. Malformed provider output and timeouts are now controlled failures.
 - **Layer 2:** the assistant should cite the tool records it used and abstain when no tool result
   supports the answer.
 - **Layer 3:** each MCP tool call should emit an audit event with actor, tool, argument hash, result
@@ -47,7 +47,9 @@ Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), includ
 - **Layer 5:** writes are correctly deferred. Do not expose `record_reading` until the proposal,
   separate approval, expiry, idempotency and audit flow exists.
 - **Layer 8:** no authentication or edge rate limiting; keep the public surface read-only and chat
-  private until those controls exist.
+  private until those controls exist. The MCP limit is keyed on the immediate peer, so behind the
+  proxy it is a global bucket, not per-client. The chat endpoint still accepts client-supplied
+  assistant turns; that is low risk only while chat is private.
 
 The operating rule is the standard's core rule: model output is untrusted text, not authority. The
 application authorises the exact action at the action boundary.

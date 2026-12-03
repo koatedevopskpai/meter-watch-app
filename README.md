@@ -203,9 +203,11 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 31 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 41 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
-the real HTTP pipeline. The MCP server has 15 protocol and transport tests. The React suite has 6 tests covering formatting and the anomaly panel.
+the real HTTP pipeline. The MCP server has 15 protocol and transport tests; the chat suite covers
+malformed provider output, tool denial, redaction, timeout, budget and tool-call limits. The React
+suite has 6 tests covering formatting and the anomaly panel.
 
 The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 26 live checks (22 passed, 4 skipped).
 With writes enabled locally the suite is 26 passed and 4 skipped. It builds and starts the Compose stack, waits for readiness, exercises the real

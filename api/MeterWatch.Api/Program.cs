@@ -23,27 +23,24 @@ builder.Services.Configure<FeatureOptions>(builder.Configuration.GetSection(Feat
 builder.Services.Configure<AnomalyOptions>(builder.Configuration.GetSection(AnomalyOptions.SectionName));
 builder.Services.AddSingleton(TimeProvider.System);
 
- builder.Services.AddMemoryCache();
- builder.Services.AddHttpClient<McpGateway>();
- builder.Services.AddHttpClient<LlmChatService>();
- builder.Services.AddRateLimiter(options =>
- {
-     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-     options.AddPolicy("mcp", httpContext =>
-     {
-         var forwarded = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-         var client = forwarded?.Split(',')[0].Trim();
-         var key = string.IsNullOrWhiteSpace(client)
-             ? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"
-             : client;
-         return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
-         {
-             PermitLimit = 60,
-             Window = TimeSpan.FromMinutes(10),
-             QueueLimit = 0,
-         });
-     });
- });
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ChatRequestBudget>();
+builder.Services.AddHttpClient<McpGateway>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<LlmChatService>(client => client.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("mcp", httpContext =>
+    {
+        // The API is internal and X-Forwarded-For is caller-controlled; use the immediate peer.
+        return RateLimitPartition.GetFixedWindowLimiter(McpRateLimitKey.From(httpContext), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 60,
+            Window = TimeSpan.FromMinutes(10),
+            QueueLimit = 0,
+        });
+    });
+});
 builder.Services.AddProblemDetails();
 
 if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
