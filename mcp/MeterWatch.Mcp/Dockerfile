@@ -11,7 +11,7 @@ RUN dotnet publish mcp/MeterWatch.Mcp/MeterWatch.Mcp.csproj \
     --no-restore \
     --output /app
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
 
