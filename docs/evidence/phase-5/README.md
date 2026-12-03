@@ -3,14 +3,14 @@
 - Status: live in the rebuilt demo; P0 protocol hardening deployed
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:23Z (teardown unchanged by the P0 redeploy)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
-- Deployed commit: `da412474696be84846d1a80e0e2b894e7ce890e6`
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47048701924
+- Deployed commit: `440220d57b5fa3db0f4d8f04616050db355c94d0`
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47052052887
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261203-062234.md](smoke-20261203-062234.md) — **21/21 checks pass**, including:
+[smoke-20261203-064944.md](smoke-20261203-064944.md) — **21/21 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -53,6 +53,23 @@ Deployed in `da41247`:
 
 Live checks: `protocolVersion=2025-06-18`, invalid arguments return HTTP 400 with `-32602`, and a
 valid `find_abnormal_use` returns two anomalies.
+
+## P2 tool quality
+
+Deployed in `440220d`:
+
+- Properties accept `query` and `limit`; anomalies accept `propertyId`, `utility` and `limit`;
+  readings accept `from` and `to`. The MCP tools push these filters to the API instead of filtering
+  in memory.
+- Every tool publishes an `outputSchema`; the gateway returns it in the catalogue.
+- Tool `content` is a short summary; the full data stays in `structuredContent`.
+- The chat loop sends `structuredContent`, capped at 8 KB, instead of the full result envelope.
+- The anomaly threshold is configured (`Anomaly:ThresholdPercent`, default 20) and the MCP sidecar
+  receives the same value for its tool description.
+- Tests: 31 API and 14 MCP server tests.
+
+Live checks: `properties?query=Elm` returns 1, `?limit=2` returns 2, `anomalies?utility=Water`
+returns 1, a same-day readings range returns 1, and the catalogue exposes `outputSchema`.
 
 ## Browser checks
 

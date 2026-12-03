@@ -1,6 +1,6 @@
 # Phase 5 plan: Meter Watch MCP boundary
 
-- Status: 5A live — read tools, MCP Explorer and private chat; guarded writes/audit remain 5B
+- Status: 5A live with P0–P2 hardening — read tools, filters, output schemas, MCP Explorer and private chat; guarded writes/audit remain 5B
 - Evidence: [phase 5](../evidence/phase-5/README.md)
 - Depends on: phase 4 (Azure demo and teardown) being complete
 - Owner: Koate
@@ -39,6 +39,8 @@ Implemented in the current build:
 - An optional **private chat mode** for the owner's runs: a server-side OpenAI-compatible chat loop
   over the read-only MCP tools. The public demo shows the chat panel disabled and never asks the
   reviewer for a model key.
+- API-side filters and limits, reading date ranges, published output schemas, compact tool text and an
+  8 KB cap on tool results sent to the chat model.
 - Tests, screenshots and a sanitised session transcript.
 
 The public demo exposes the five read tools only. The monthly report, `list_meters`, `get_meter`,
@@ -125,7 +127,7 @@ Implemented in 5A:
 |---|---|---|
 | `list_properties` | `query?` | id, name, address, postcode, meter count |
 | `get_property` | `propertyId` | property, time zone, meters with latest and previous reading |
-| `get_meter_readings` | `meterId`, `take?` (1–50) | readings newest first, count, `truncated` |
+| `get_meter_readings` | `meterId`, `take?` (1-50), `from?`, `to?` | readings newest first, count, `truncated` |
 | `find_abnormal_use` | `propertyId?`, `utility?` | flagged meters, change %, baseline, reading date |
 | `get_portfolio_summary` | none | property, meter and anomaly counts by utility |
 
