@@ -54,7 +54,7 @@ resource "azurerm_monitor_metric_alert" "api_5xx" {
     threshold        = 5
 
     dimension {
-      name     = "statusCodeClass"
+      name     = "statusCodeCategory"
       operator = "Include"
       values   = ["5xx"]
     }
