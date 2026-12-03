@@ -55,6 +55,8 @@ Negative:
 - A tool call traverses API → MCP sidecar → API, which is more moving parts than a direct call.
 - The Explorer can drift from the real client experience if the UI invents its own result shapes.
 - Private chat adds a provider dependency and a spend surface that the public demo does not have.
+- The daily chat budget is an in-memory counter per replica; it is suitable for a single private
+  instance, not a shared public chat. Move it to a shared store before enabling chat broadly.
 
 Mitigations:
 

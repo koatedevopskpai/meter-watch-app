@@ -3,6 +3,7 @@
 - Status: live in the rebuilt demo; P0 protocol hardening deployed
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:23Z (teardown unchanged by the P0 redeploy)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
+  (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
 - Deployed commit: `440220d57b5fa3db0f4d8f04616050db355c94d0`
 - Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47052052887
 - ACR: `acrmeterwatchza1v6b`
@@ -66,10 +67,14 @@ Deployed in `440220d`:
 - The chat loop sends `structuredContent`, capped at 8 KB, instead of the full result envelope.
 - The anomaly threshold is configured (`Anomaly:ThresholdPercent`, default 20) and the MCP sidecar
   receives the same value for its tool description.
-- Tests: 31 API and 14 MCP server tests.
+- Tests: 31 API and 15 MCP server tests.
 
 Live checks: `properties?query=Elm` returns 1, `?limit=2` returns 2, `anomalies?utility=Water`
 returns 1, a same-day readings range returns 1, and the catalogue exposes `outputSchema`.
+
+## Transport evidence
+
+[stdio-session.md](stdio-session.md) is a raw stdio session against the live API: `initialize`, `tools/list` and a `tools/call find_abnormal_use`. The notification produced no response. This exercises the same transport used by Claude Desktop, OpenCode and MCP Inspector.
 
 ## Browser checks
 

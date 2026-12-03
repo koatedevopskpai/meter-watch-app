@@ -8,8 +8,9 @@ This is the portfolio application: React and TypeScript on the front, ASP.NET Co
 the back, PostgreSQL 16 underneath. The Azure deployment is built separately in Terraform and runs
 for a short, cost-capped public demo window.
 
-**Live demo:** <https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io> —
-read-only, scheduled for deletion on 2026-12-04 at 20:23 UTC.
+[![CI](https://github.com/koatedevopskpai/meter-watch-app/actions/workflows/ci.yml/badge.svg)](https://github.com/koatedevopskpai/meter-watch-app/actions/workflows/ci.yml)
+
+**Demo window:** 2 to 4 December 2026. The public demo is intentionally offline after the 2026-12-04 20:23 UTC teardown; the evidence is in [phase 5](docs/evidence/phase-5/README.md) and [phase 4](docs/evidence/phase-4/README.md).
 
 ![Meter Watch console](docs/evidence/2026-11-27-phase2/desktop-console.png)
 
@@ -21,11 +22,11 @@ read-only, scheduled for deletion on 2026-12-04 at 20:23 UTC.
 | 2 | End-to-end tests, accessibility and responsive checks | Complete |
 | 3 | Azure: VNet, private PostgreSQL, Container Apps, ACR, Key Vault, OIDC CI | Applied 2026-12-02 — 15 resources in `rg-meter-watch-demo` |
 | 4 | Public read-only demo, evidence capture, teardown | Complete — 48-hour window, [evidence](docs/evidence/phase-4/README.md), scheduled teardown validated |
-| 5 | MCP boundary: read tools, in-browser MCP Explorer, private chat | Live — [evidence](docs/evidence/phase-5/README.md); guarded writes are 5B |
+| 5 | MCP boundary: read tools, in-browser MCP Explorer, private chat | Complete - [evidence](docs/evidence/phase-5/README.md); guarded writes are 5B |
 
 Phase 2 evidence, including the 375px capture and test results, is in
 [docs/evidence/2026-11-27-phase2](docs/evidence/2026-11-27-phase2/README.md). Phase 3 records the
-Terraform validation and the fact that no Azure resources were created in
+Terraform validation before the first apply in
 [docs/evidence/2026-11-27-phase3-terraform.md](docs/evidence/2026-11-27-phase3-terraform.md).
 
 The public demo is read-only by design. The write path is enabled locally and in end-to-end tests,
@@ -201,12 +202,12 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 21 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 31 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
-the real HTTP pipeline. The React suite covers formatting and the anomaly panel.
+the real HTTP pipeline. The MCP server has 15 protocol and transport tests. The React suite has 6 tests covering formatting and the anomaly panel.
 
-The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 20
-end-to-end checks. It builds and starts the Compose stack, waits for readiness, exercises the real
+The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 26 live checks (22 passed, 4 skipped).
+With writes enabled locally the suite is 26 passed and 4 skipped. It builds and starts the Compose stack, waits for readiness, exercises the real
 write form, asserts no horizontal overflow, and runs axe-core against the console and the open write
 form. It requires Docker and cleans up any manual readings before and after the run.
 
@@ -230,9 +231,9 @@ spike so the anomaly view is populated on first load.
 
 ## Deploy to Azure
 
-The Terraform is written and validated, but **the demo itself has not been applied**. The state
-storage account and GitHub OIDC identity exist; no demo compute, database or registry is running and
-no demo cost has started.
+The Terraform is the deploy path. The 2 to 4 December demo was applied from it; the state storage
+account and GitHub OIDC identity remain. The demo resource group is torn down after the 48-hour
+window (2026-12-04 20:23 UTC).
 
 ### What gets created
 
@@ -366,12 +367,13 @@ meter-watch-app/
     MeterWatch.Api/            Minimal API, domain, EF Core, migration, seeder, bootstrap mode
     MeterWatch.Api.Tests/      Detector unit tests + Testcontainers integration tests
   web/                         React + TypeScript + Vite console, nginx template
-  mcp/                         Phase 5: .NET MCP server (stdio + Streamable HTTP)
+  mcp/MeterWatch.Mcp/          .NET 8 MCP server (stdio + internal JSON-RPC HTTP)
+  mcp/MeterWatch.Mcp.Tests/    Protocol, schema and stdio transport tests
   tests/e2e/                   Playwright console, write, a11y and responsive checks
   infra/terraform/environments/demo/
                                VNet, private PostgreSQL, Container Apps, ACR, Key Vault
   scripts/                     Azure bootstrap and teardown
-  .github/workflows/           OIDC plan, deploy and destroy
+  .github/workflows/           CI plus OIDC plan, deploy and destroy
   docs/adr/                    Architecture decision records
   docs/plans/                  Forward plans, including the phase 5 MCP boundary
   docs/evidence/               Dated test and demo evidence
