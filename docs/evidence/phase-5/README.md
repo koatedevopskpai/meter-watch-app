@@ -1,7 +1,7 @@
 # Phase 5 evidence: MCP Explorer
 
 - Status: live in the rebuilt demo; P0–P2, Phase A/B and Phase C/D/E hardening deployed
-- Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:23Z (teardown unchanged by the redeploys)
+- Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:00Z (teardown pinned; unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
 - Deployed commit: `5abcaad27fedbb9c8f92da7c5a90fe8ef852540c`
