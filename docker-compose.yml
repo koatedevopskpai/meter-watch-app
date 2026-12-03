@@ -31,6 +31,7 @@ services:
       Seed__Enabled: "true"
       Mcp__Enabled: "true"
       Mcp__ServerUrl: http://mcp:8081/mcp
+      Anomaly__ThresholdPercent: ${ANOMALY_THRESHOLD_PERCENT:-20}
       LlmChat__Enabled: ${LLMCHAT_ENABLED:-false}
       LlmChat__ApiKey: ${OPENAI_API_KEY:-}
       LlmChat__BaseUrl: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
@@ -47,6 +48,7 @@ services:
       dockerfile: mcp/MeterWatch.Mcp/Dockerfile
     environment:
       METERWATCH_API_URL: http://api:8080
+      METERWATCH_THRESHOLD_PERCENT: ${ANOMALY_THRESHOLD_PERCENT:-20}
       ASPNETCORE_URLS: http://+:8081
     ports:
       - "8081:8081"

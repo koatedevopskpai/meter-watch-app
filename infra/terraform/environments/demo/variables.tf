@@ -105,6 +105,17 @@ variable "teardown_at" {
   default     = ""
 }
 
+variable "anomaly_threshold_percent" {
+  description = "Percentage above the trailing three-period average that flags a meter."
+  type        = number
+  default     = 20
+
+  validation {
+    condition     = var.anomaly_threshold_percent > 0 && var.anomaly_threshold_percent < 500
+    error_message = "anomaly_threshold_percent must be between 1 and 499."
+  }
+}
+
 variable "state_resource_group_name" {
   description = "Resource group that holds Terraform state and the teardown Automation account."
   type        = string

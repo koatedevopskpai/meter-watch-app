@@ -98,6 +98,11 @@ resource "azurerm_container_app" "api" {
         value = "false"
       }
 
+      env {
+        name  = "Anomaly__ThresholdPercent"
+        value = tostring(var.anomaly_threshold_percent)
+      }
+
       liveness_probe {
         transport               = "HTTP"
         port                    = 8080
@@ -146,6 +151,11 @@ resource "azurerm_container_app" "api" {
       env {
         name  = "METERWATCH_ACTOR"
         value = "mcp-demo"
+      }
+
+      env {
+        name  = "METERWATCH_THRESHOLD_PERCENT"
+        value = tostring(var.anomaly_threshold_percent)
       }
 
       liveness_probe {
