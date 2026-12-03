@@ -853,6 +853,30 @@ button {
   font-size: 1rem;
 }
 
+.mcp-hint {
+  margin: 0;
+}
+
+.mcp-result-anchor {
+  scroll-margin-top: 90px;
+}
+
+.mcp-result-summary {
+  margin: 0;
+  padding: 10px 12px;
+  color: #14532d;
+  background: #eef8f4;
+  border: 1px solid #bfe3d8;
+  border-radius: 8px;
+  font-size: 0.86rem;
+}
+
+.mcp-result-summary.error {
+  color: #7f1d1d;
+  background: #fff1f0;
+  border-color: #f0b4ae;
+}
+
 .mcp-tool-list {
   display: grid;
   gap: 8px;

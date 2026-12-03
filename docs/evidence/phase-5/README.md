@@ -128,7 +128,7 @@ Deployed in `5abcaad`:
 - **Tests:** 61 API, 21 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
-- **Live:** verifier **23/23**; browser suite **22 passed, 4 skipped**; the public demo exposes five
+- **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; the public demo exposes five
   read tools, writes and chat off, audit 404, preview/record 403; teardown unchanged.
 - **Local guarded write:** preview -> record -> idempotent replay, one `reading.created` audit row,
   sidecar `mcp.tool.called` rows and a separate Explorer gateway audit row; see
@@ -146,7 +146,7 @@ limit is a shared bucket behind the proxy, and there is no live-model quality ev
 `npm run test:demo` against the live URL:
 
 ```text
-22 passed, 4 skipped
+24 passed, 4 skipped
 ```
 
 The four skipped checks are the write-form accessibility/responsive checks, which skip when
@@ -155,6 +155,7 @@ The four skipped checks are the write-form accessibility/responsive checks, whic
 | Check | Result |
 |---|---|
 | MCP Explorer desktop renders and runs a tool | PASS |
+| Clicking a read tool auto-runs it and shows a visible result | PASS |
 | JSON-RPC transcript is visible | PASS |
 | Private-chat boundary is explained | PASS |
 | 375px without horizontal overflow | PASS |
