@@ -4,14 +4,14 @@
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:00Z (teardown pinned; unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `5abcaad27fedbb9c8f92da7c5a90fe8ef852540c`
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47147823827
+- Deployed commit: `1d81b4cbf3a11c8aab1e294e2e24c173264e9f24`
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47161490919
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261203-162731.md](smoke-20261203-162731.md) — **23/23 checks pass**, including:
+[smoke-20261203-172913.md](smoke-20261203-172913.md) — **23/23 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -111,7 +111,7 @@ next section records the work that closed most of them.
 
 ## Phase C/D/E: audit, grounding, controls and guarded writes
 
-Deployed in `5abcaad`:
+Deployed in `1d81b4c` (the C/D/E code first shipped in `5abcaad`; the click-to-run and shared-rate-limit follow-up is in `1d81b4c`):
 
 - **Audit:** one `mcp.tool.called` event per Explorer/chat call with actor, tool, SHA-256 argument
   hash, status, latency, source and correlation id; one `reading.created` event per confirmed write,
@@ -125,11 +125,14 @@ Deployed in `5abcaad`:
 - **Guarded writes:** `preview_reading` -> `record_reading` with a five-minute HMAC token, exact-value
   binding, single-use idempotency key, write-key gate and transactional audit. The public demo keeps
   writes and chat off and advertises the five read tools only.
+- **Explorer UX:** clicking a read tool runs it with seeded arguments, shows a plain-language result
+  summary and scrolls to the result; write-flow tools still require explicit arguments.
 - **Tests:** 61 API, 21 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
-- **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; the public demo exposes five
-  read tools, writes and chat off, audit 404, preview/record 403; teardown unchanged.
+- **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; clicking a read tool in the
+  MCP Explorer auto-runs it with seeded arguments and scrolls to a visible result; the public demo
+  exposes five read tools, writes and chat off, audit 404, preview/record 403; teardown unchanged.
 - **Local guarded write:** preview -> record -> idempotent replay, one `reading.created` audit row,
   sidecar `mcp.tool.called` rows and a separate Explorer gateway audit row; see
   [guarded-write-local.md](guarded-write-local.md).
