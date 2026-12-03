@@ -361,187 +361,188 @@ export function McpExplorer() {
             </div>
           </aside>
 
-          <div className="mcp-panel">
-            <div className="mcp-panel-head">
-              <h3>Run a tool</h3>
-              <span className="muted small">{catalogue.server.transport}</span>
+          <div className="mcp-column">
+            <div className="mcp-panel">
+              <div className="mcp-panel-head">
+                <h3>Run a tool</h3>
+                <span className="muted small">{catalogue.server.transport}</span>
+              </div>
+
+              <label className="mcp-field">
+                <span>Tool</span>
+                <input value={selected} readOnly />
+              </label>
+
+              <label className="mcp-field">
+                <span>Arguments (JSON)</span>
+                <textarea
+                  value={args}
+                  onChange={(event) => setArgs(event.target.value)}
+                  rows={6}
+                  spellCheck={false}
+                />
+              </label>
+
+              <div className="mcp-actions">
+                <button type="button" className="mcp-primary" onClick={runTool} disabled={busy}>
+                  {busy ? 'Running…' : 'Run tool'}
+                </button>
+                <button type="button" className="mcp-secondary" onClick={loadSample} disabled={busy}>
+                  Load sample
+                </button>
+              </div>
+
+              <div className="mcp-session" aria-label="Session log">
+                <h4>Session</h4>
+                {session.length === 0 ? (
+                  <p className="muted small">No calls yet.</p>
+                ) : (
+                  <ul>
+                    {session.map((entry, index) => (
+                      <li key={`${entry.tool}-${index}`}>
+                        <code>{entry.tool}</code>
+                        <span>{entry.status}</span>
+                        <span>{entry.durationMs} ms</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
 
-            <label className="mcp-field">
-              <span>Tool</span>
-              <input value={selected} readOnly />
-            </label>
+            {call && (
+              <div className="mcp-panel mcp-result-panel mcp-result-anchor" ref={resultRef}>
+                <div className="mcp-panel-head">
+                  <h3>Result</h3>
+                  <span className={call.isError ? 'mcp-status error' : 'mcp-status ok'}>
+                    {call.isError ? 'tool error' : 'ok'} · {call.durationMs} ms
+                  </span>
+                </div>
+                <p
+                  className={`mcp-result-summary${call.isError ? ' error' : ''}`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <strong>{call.isError ? 'The tool returned an error.' : 'Tool succeeded.'}</strong>{' '}
+                  {summarizeResult(call)}
+                </p>
+                <pre className="mcp-code" aria-live="polite">
+                  {resultText}
+                </pre>
+                {readConfirmationToken(call.result.structuredContent) && (
+                  <button
+                    type="button"
+                    className="mcp-secondary"
+                    onClick={() => {
+                      const token = readConfirmationToken(call.result.structuredContent);
+                      if (!token) {
+                        return;
+                      }
 
-            <label className="mcp-field">
-              <span>Arguments (JSON)</span>
-              <textarea
-                value={args}
-                onChange={(event) => setArgs(event.target.value)}
-                rows={6}
-                spellCheck={false}
-              />
-            </label>
+                      setSelected('record_reading');
+                      setArgs(JSON.stringify({ confirmationToken: token }, null, 2));
+                      setCall(null);
+                      setShowTranscript(false);
+                    }}
+                  >
+                    Use token in record_reading
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => setShowTranscript((current) => !current)}
+                >
+                  {showTranscript ? 'Hide' : 'Show'} JSON-RPC transcript
+                </button>
+                {showTranscript && (
+                  <pre className="mcp-code mcp-transcript">
+                    {JSON.stringify(call.transcript, null, 2)}
+                  </pre>
+                )}
+              </div>
+            )}
 
-            <div className="mcp-actions">
-              <button type="button" className="mcp-primary" onClick={runTool} disabled={busy}>
-                {busy ? 'Running…' : 'Run tool'}
-              </button>
-              <button type="button" className="mcp-secondary" onClick={loadSample} disabled={busy}>
-                Load sample
-              </button>
-            </div>
+            <div className="mcp-panel">
+              <div className="mcp-panel-head">
+                <h3>Chat</h3>
+                <span className="muted small">
+                  {catalogue.chatEnabled ? 'private mode' : 'disabled in this demo'}
+                </span>
+              </div>
 
-            <div className="mcp-session" aria-label="Session log">
-              <h4>Session</h4>
-              {session.length === 0 ? (
-                <p className="muted small">No calls yet.</p>
+              {!catalogue.chatEnabled ? (
+                <div className="mcp-chat-disabled">
+                  <p>
+                    Chat runs only in private mode with a server-side OpenAI-compatible key. This
+                    public demo never asks you for a key and never spends model tokens.
+                  </p>
+                  <p className="muted small">
+                    The deterministic runner on this page is the reviewer path. The same MCP server
+                    works with Claude Desktop, OpenCode or MCP Inspector over stdio.
+                  </p>
+                </div>
               ) : (
-                <ul>
-                  {session.map((entry, index) => (
-                    <li key={`${entry.tool}-${index}`}>
-                      <code>{entry.tool}</code>
-                      <span>{entry.status}</span>
-                      <span>{entry.durationMs} ms</span>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <div className="mcp-chat-log">
+                    {chat.length === 0 ? (
+                      <p className="muted small">
+                        Ask about abnormal use, a property or a meter. The model can call the
+                        read-only tools above.
+                      </p>
+                    ) : (
+                      chat.map((entry, index) => (
+                        <div key={index} className={`mcp-chat-entry ${entry.role}`}>
+                          <p>{entry.content}</p>
+                          {entry.abstain && <span className="mcp-abstain">Abstained</span>}
+                          {entry.sources && entry.sources.length > 0 && (
+                            <ul className="mcp-sources">
+                              {entry.sources.map((source) => (
+                                <li key={`${source.tool}-${source.entityType}-${source.entityId ?? source.label}`}>
+                                  <code>{source.tool}</code>
+                                  {source.label ?? source.entityId ?? source.entityType}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {entry.toolCalls && entry.toolCalls.length > 0 && (
+                            <ul>
+                              {entry.toolCalls.map((toolCall) => (
+                                <li key={`${toolCall.name}-${toolCall.durationMs}`}>
+                                  <code>{toolCall.name}</code>
+                                  {toolCall.isError ? ' error' : ' ok'} · {toolCall.durationMs} ms
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <form
+                    className="mcp-chat-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void sendChat();
+                    }}
+                  >
+                    <label className="sr-only" htmlFor="mcp-chat-input">
+                      Chat message
+                    </label>
+                    <input
+                      id="mcp-chat-input"
+                      value={chatInput}
+                      onChange={(event) => setChatInput(event.target.value)}
+                      placeholder="Which meters are abnormal?"
+                      disabled={chatBusy}
+                    />
+                    <button type="submit" className="mcp-primary" disabled={chatBusy || !chatInput.trim()}>
+                      {chatBusy ? 'Thinking…' : 'Send'}
+                    </button>
+                  </form>
+                </>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {call && (
-        <div className="mcp-grid mcp-result-anchor" ref={resultRef}>
-          <div className="mcp-panel">
-            <div className="mcp-panel-head">
-              <h3>Result</h3>
-              <span className={call.isError ? 'mcp-status error' : 'mcp-status ok'}>
-                {call.isError ? 'tool error' : 'ok'} · {call.durationMs} ms
-              </span>
-            </div>
-            <p
-              className={`mcp-result-summary${call.isError ? ' error' : ''}`}
-              role="status"
-            >
-              <strong>{call.isError ? 'The tool returned an error.' : 'Tool succeeded.'}</strong>{' '}
-              {summarizeResult(call)}
-            </p>
-            <pre className="mcp-code" aria-live="polite">
-              {resultText}
-            </pre>
-            {readConfirmationToken(call.result.structuredContent) && (
-              <button
-                type="button"
-                className="mcp-secondary"
-                onClick={() => {
-                  const token = readConfirmationToken(call.result.structuredContent);
-                  if (!token) {
-                    return;
-                  }
-
-                  setSelected('record_reading');
-                  setArgs(JSON.stringify({ confirmationToken: token }, null, 2));
-                  setCall(null);
-                  setShowTranscript(false);
-                }}
-              >
-                Use token in record_reading
-              </button>
-            )}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => setShowTranscript((current) => !current)}
-            >
-              {showTranscript ? 'Hide' : 'Show'} JSON-RPC transcript
-            </button>
-            {showTranscript && (
-              <pre className="mcp-code mcp-transcript">
-                {JSON.stringify(call.transcript, null, 2)}
-              </pre>
-            )}
-          </div>
-
-          <div className="mcp-panel">
-            <div className="mcp-panel-head">
-              <h3>Chat</h3>
-              <span className="muted small">
-                {catalogue?.chatEnabled ? 'private mode' : 'disabled in this demo'}
-              </span>
-            </div>
-
-            {!catalogue?.chatEnabled ? (
-              <div className="mcp-chat-disabled">
-                <p>
-                  Chat runs only in private mode with a server-side OpenAI-compatible key. This
-                  public demo never asks you for a key and never spends model tokens.
-                </p>
-                <p className="muted small">
-                  The deterministic runner on this page is the reviewer path. The same MCP server
-                  works with Claude Desktop, OpenCode or MCP Inspector over stdio.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="mcp-chat-log">
-                  {chat.length === 0 ? (
-                    <p className="muted small">
-                      Ask about abnormal use, a property or a meter. The model can call the
-                      read-only tools above.
-                    </p>
-                  ) : (
-                    chat.map((entry, index) => (
-                      <div key={index} className={`mcp-chat-entry ${entry.role}`}>
-                        <p>{entry.content}</p>
-                        {entry.abstain && <span className="mcp-abstain">Abstained</span>}
-                        {entry.sources && entry.sources.length > 0 && (
-                          <ul className="mcp-sources">
-                            {entry.sources.map((source) => (
-                              <li key={`${source.tool}-${source.entityType}-${source.entityId ?? source.label}`}>
-                                <code>{source.tool}</code>
-                                {source.label ?? source.entityId ?? source.entityType}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {entry.toolCalls && entry.toolCalls.length > 0 && (
-                          <ul>
-                            {entry.toolCalls.map((toolCall) => (
-                              <li key={`${toolCall.name}-${toolCall.durationMs}`}>
-                                <code>{toolCall.name}</code>
-                                {toolCall.isError ? ' error' : ' ok'} · {toolCall.durationMs} ms
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-                <form
-                  className="mcp-chat-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void sendChat();
-                  }}
-                >
-                  <label className="sr-only" htmlFor="mcp-chat-input">
-                    Chat message
-                  </label>
-                  <input
-                    id="mcp-chat-input"
-                    value={chatInput}
-                    onChange={(event) => setChatInput(event.target.value)}
-                    placeholder="Which meters are abnormal?"
-                    disabled={chatBusy}
-                  />
-                  <button type="submit" className="mcp-primary" disabled={chatBusy || !chatInput.trim()}>
-                    {chatBusy ? 'Thinking…' : 'Send'}
-                  </button>
-                </form>
-              </>
-            )}
           </div>
         </div>
       )}
