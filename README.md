@@ -292,7 +292,7 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 89 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 90 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
 service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 23 protocol
@@ -337,8 +337,9 @@ terraform -chdir=infra/terraform/environments/demo validate
 - The API, MCP and web images run as non-root. Compose publishes its ports on loopback only.
 - Previews reject values that cannot be stored exactly in `numeric(18,3)` (more than three decimal
   places or above the column maximum).
-- The API still uses the PostgreSQL admin login. The proposed runtime-role/audit-REVOKE split is in
-  [ADR 0005](docs/adr/0005-database-runtime-role.md); it is not applied to the demo.
+- The API uses a least-privilege `meterwatch_app` runtime role; only the bootstrap job uses the
+  admin login. `audit_events` is SELECT/INSERT only for the runtime, with an explicit UPDATE/DELETE
+  revoke. See [ADR 0005](docs/adr/0005-database-runtime-role.md).
 - The short incident runbook is [docs/runbooks/incident-response.md](docs/runbooks/incident-response.md).
 
 ### Dependency policy

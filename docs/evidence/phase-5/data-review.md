@@ -2,14 +2,14 @@
 
 - Date: 2026-12-04
 - Scope: seeder, bootstrapper, migrations, schema constraints and audit storage
-- Status: the decimal finding is fixed and deployed in `5e99e48`; the role/audit-boundary sketch is proposed, not applied
+- Status: the decimal finding is fixed and deployed in `5e99e48`; the runtime role and audit boundary are implemented in ADR 0005
 
 ## Findings
 
 | # | Finding | Disposition |
 |---|---|---|
-| 1 | The API connects as the PostgreSQL server admin | **Proposed** in [ADR 0005](../../adr/0005-database-runtime-role.md). Runtime `meterwatch_app` role with SELECT/INSERT only; admin reserved for the bootstrap job. Not applied to the demo. |
-| 2 | `audit_events` is append-only by convention only | **Proposed** in the same ADR: no UPDATE/DELETE grant to the runtime role. The current demo still uses the admin connection. |
+| 1 | The API connects as the PostgreSQL server admin | **Fixed.** [ADR 0005](../../adr/0005-database-runtime-role.md) adds a `meterwatch_app` runtime role; the bootstrap job keeps admin. The API uses the runtime connection. |
+| 2 | `audit_events` is append-only by convention only | **Fixed.** The runtime role gets SELECT/INSERT only and an explicit `REVOKE UPDATE, DELETE`; the role-boundary test proves `42501`. |
 | 3 | Preview can sign values that the numeric(18,3) column cannot store exactly | **Fixed.** `ReadingLimits` rejects more than three decimal places and values above `999999999999999.999`. The MCP schema publishes the same maximum. |
 | 4 | Audit rows grow without bound on the public demo | **Documented.** The demo teardown removes the data. A persistent deployment should add a scheduled retention purge (for example, delete rows older than 30 days) and/or a cap; the audit row itself is bounded because it stores an argument hash, not the arguments. |
 | 5 | The seeder checks then inserts, so two concurrent seeders can race | **Documented.** The bootstrap job runs with parallelism 1 and the API has `Seed:Enabled=false` in Azure. If multi-seeder startup is ever allowed, wrap it in a PostgreSQL advisory transaction lock or handle the unique violation as already seeded. Seeded rows intentionally have no audit rows. |
@@ -49,17 +49,18 @@ Tests:
 
 - `dotnet ef migrations has-pending-model-changes` returned **no changes** since the last migration.
 - The Testcontainers suite applies both migrations and seeds the fixture.
-- 89 API tests and 23 MCP tests pass.
+- `DatabaseRoleProvisionerTests.Runtime_role_can_insert_audit_but_cannot_change_or_drop_it` proves the runtime role can insert audit and cannot update, delete or create a table (`42501`).
+- 90 API tests and 23 MCP tests pass.
 
 ## Not verified
 
-- The proposed runtime role and audit REVOKE are not applied to the demo.
+- A live bootstrap/runtime readiness run is recorded after deployment.
 - The web components remain outside this review.
 
 ## Local results
 
 ```text
-89 API tests passed
+90 API tests passed
 23 MCP tests passed
 6 web tests passed
 ```

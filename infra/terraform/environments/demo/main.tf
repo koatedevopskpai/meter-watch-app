@@ -15,12 +15,22 @@ locals {
   mcp_image   = "${azurerm_container_registry.main.login_server}/meterwatch-mcp:${var.image_tag}"
   alert_email = var.alert_email != "" ? var.alert_email : var.budget_contact_email
 
-  postgres_connection_string = join(";", [
+  postgres_admin_connection_string = join(";", [
     "Host=${azurerm_postgresql_flexible_server.main.fqdn}",
     "Port=5432",
     "Database=meterwatch",
     "Username=${var.postgres_admin_login}",
     "Password=${random_password.postgres.result}",
+    "SSL Mode=Require",
+    "Trust Server Certificate=false",
+  ])
+
+  postgres_runtime_connection_string = join(";", [
+    "Host=${azurerm_postgresql_flexible_server.main.fqdn}",
+    "Port=5432",
+    "Database=meterwatch",
+    "Username=${var.postgres_runtime_login}",
+    "Password=${random_password.runtime.result}",
     "SSL Mode=Require",
     "Trust Server Certificate=false",
   ])

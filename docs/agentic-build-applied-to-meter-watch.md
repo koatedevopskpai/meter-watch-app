@@ -27,7 +27,7 @@ This section was moved out of the shared template so the standard stays project-
 | 4 | Not implemented; no memory layer |
 | 5 | Guarded write: short-lived HMAC confirmation token, exact-value binding, proposal-id idempotency key, service-key gate, one transactional audit row; no user identity or assignee approval UI |
 | 6 | Not implemented; no document or photo intake |
-| 7 | 89 API, 23 MCP server, 6 web tests; adversarial map; 23/23 live verifier; 24 live browser checks; raw stdio session |
+| 7 | 90 API, 23 MCP server, 6 web tests; adversarial map; 23/23 live verifier; 24 live browser checks; raw stdio session |
 | 8 | Service key for writes/private chat, explicit local-override guard, proxy-write marker, forwarded per-client API rate limit, 5xx/latency alerts, runbook, SHA-pinned CI actions and Trivy image scans; the limiter is per replica and there is no user auth |
 
 Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), including the
@@ -52,10 +52,9 @@ Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), includ
 - **Layer 5:** the confirmation token is the approval artifact. There is no authenticated property
   manager, no assignee, and no persisted proposal table. Do not claim "approved by a named user"
   until that identity layer exists.
-- **Data boundary:** the API still connects with the PostgreSQL admin login, so `audit_events` is
-  append-only by convention rather than by grant. ADR 0005 proposes a separate runtime role with
-  audit `INSERT`/`SELECT` only; it is not applied to the demo. Audit retention and the seeder race
-  are documented in the data review.
+- **Data boundary:** the API uses a `meterwatch_app` runtime role; only the bootstrap job uses the
+  admin login. The runtime has audit `INSERT`/`SELECT` only, with an explicit UPDATE/DELETE revoke.
+  Audit retention and the seeder race are documented in the data review.
 - **Layer 6:** no documents, photos or field-location preservation.
 - **Layer 7:** the adversarial set is deterministic or simulated; there is no live-model quality
   evaluation and no real-user trial.
