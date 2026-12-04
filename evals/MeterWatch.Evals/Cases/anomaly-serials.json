@@ -1,0 +1,6 @@
+{
+  "id": "anomaly-serials",
+  "question": "Which meters are currently showing abnormal use, and by how much?",
+  "oracle": { "kind": "anomalies" },
+  "expect": { "abstain": false, "maxToolCalls": 4 }
+}

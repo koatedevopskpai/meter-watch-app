@@ -27,7 +27,7 @@ This section was moved out of the shared template so the standard stays project-
 | 4 | Not implemented; no memory layer |
 | 5 | Guarded write: short-lived HMAC confirmation token, exact-value binding, proposal-id idempotency key, service-key gate, one transactional audit row; no user identity or assignee approval UI |
 | 6 | Not implemented; no document or photo intake |
-| 7 | 90 API, 23 MCP server, 10 web tests; adversarial map; 25/25 live verifier; 32 live browser checks; raw stdio session |
+| 7 | 90 API, 23 MCP server, 10 web and 12 eval tests; adversarial map; 25/25 live verifier; 32 live browser checks; raw stdio session; 8-case eval harness (fixture replay, no live-model run yet) |
 | 8 | Service key for writes/private chat, explicit local-override guard, proxy-write marker, forwarded per-client API rate limit, 5xx/latency alerts, runbook, SHA-pinned CI actions and Trivy image scans; the limiter is per replica and there is no user auth |
 
 Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), including the
@@ -37,7 +37,8 @@ Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), includ
 [adversarial test map](../evidence/phase-5/adversarial-tests.md), the
 [guarded write evidence](../evidence/phase-5/guarded-writes.md), the
 [controls evidence](../evidence/phase-5/controls.md) and the
-[chat review evidence](../evidence/phase-5/chat-review.md). The repository also has PR CI for the
+[chat review evidence](../evidence/phase-5/chat-review.md). The eval harness and its current results
+are in [phase 6 evidence](../evidence/phase-6/README.md). The repository also has PR CI for the
 .NET, web, Terraform, e2e, CodeQL, secret-scan and container-scan checks.
 
 ## Remaining gaps against the standard
@@ -56,8 +57,10 @@ Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), includ
   admin login. The runtime has audit `INSERT`/`SELECT` only, with an explicit UPDATE/DELETE revoke.
   Audit retention and the seeder race are documented in the data review.
 - **Layer 6:** no documents, photos or field-location preservation.
-- **Layer 7:** the adversarial set is deterministic or simulated; there is no live-model quality
-  evaluation and no real-user trial.
+- **Layer 7:** the eval harness is in place: an 8-case set, a REST-derived oracle, numeric-grounding
+  scoring and fixture replay in CI. There is still no live-model report, no real-user trial and no
+  multi-hop or ambiguity case set. See
+  [phase 6 evidence](../evidence/phase-6/README.md).
 - **Layer 8:** the service key is shared-secret authentication, not user auth. The rate limit is
   keyed on the immediate peer, so behind the web proxy it is a shared bucket. A trusted edge should
   replace it before public chat or writes.

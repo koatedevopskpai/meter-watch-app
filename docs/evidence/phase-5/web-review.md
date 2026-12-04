@@ -46,3 +46,9 @@
 - Trivy, CodeQL, Gitleaks and the Docker builds were not re-run locally; they run in CI, which is
   green on `bd13b53`.
 - `styles.css` was read but not audited rule by rule.
+
+## Test count note
+
+An external review reported "6 web tests in two files". That run predates `bd13b53`, which added
+`web/src/nginx.test.ts` with four header tests. On current `main`, `cd web && npm test` reports
+**10 tests in 3 files**; the docs and this review use that number.

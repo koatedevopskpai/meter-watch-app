@@ -1,0 +1,6 @@
+{
+  "id": "anomaly-water",
+  "question": "Which property has the water anomaly, and how large is the increase?",
+  "oracle": { "kind": "anomalies", "serial": "W-3002" },
+  "expect": { "abstain": false, "maxToolCalls": 4 }
+}

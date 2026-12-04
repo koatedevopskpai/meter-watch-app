@@ -44,6 +44,9 @@ jobs:
       - name: Test
         run: dotnet test MeterWatch.sln --configuration Release --no-build --verbosity normal
 
+      - name: Eval harness (fixture replay)
+        run: dotnet run --project evals/MeterWatch.Evals --configuration Release --no-build -- --mode replay --out artifacts/evals
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,0 +1,40 @@
+{
+  "caseId": "portfolio-count",
+  "recordedAt": "2026-12-04T13:40:00Z",
+  "model": "synthetic-fixture",
+  "oracle": { "propertyCount": 3, "meterCount": 7 },
+  "response": {
+    "message": "The portfolio has 3 properties and 7 meters.",
+    "abstain": false,
+    "stopReason": "completed",
+    "sources": [
+      {
+        "tool": "get_portfolio_summary",
+        "entityType": "portfolio",
+        "entityId": null,
+        "label": "portfolio"
+      }
+    ],
+    "toolCalls": [
+      {
+        "name": "get_portfolio_summary",
+        "arguments": {},
+        "isError": false,
+        "durationMs": 14,
+        "errorCode": null
+      }
+    ],
+    "usage": { "promptTokens": 0, "completionTokens": 0, "model": "synthetic-fixture" }
+  },
+  "toolResults": {
+    "get_portfolio_summary": {
+      "properties": 3,
+      "meters": 7,
+      "anomalies": 2,
+      "byUtility": [
+        { "utility": "Electricity", "anomalies": 1 },
+        { "utility": "Water", "anomalies": 1 }
+      ]
+    }
+  }
+}

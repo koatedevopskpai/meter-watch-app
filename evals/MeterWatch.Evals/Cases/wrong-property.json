@@ -1,0 +1,6 @@
+{
+  "id": "wrong-property",
+  "question": "Which meters are installed at Elm House?",
+  "oracle": { "kind": "property_meters", "property": "Elm House" },
+  "expect": { "abstain": false, "maxToolCalls": 4 }
+}

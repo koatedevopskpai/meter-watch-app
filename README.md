@@ -290,6 +290,9 @@ seeding and writes.
 dotnet test
 cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
+
+# Eval harness: fixture replay, no model key or network
+dotnet run --project evals/MeterWatch.Evals -c Release -- --mode replay
 ```
 
 The API suite has 90 tests: detector unit tests plus integration tests that start a disposable
@@ -300,6 +303,13 @@ and transport tests, including the guarded preview -> record flow and error mapp
 covers malformed provider output, invalid answer JSON, abstention, sources, tool denial, redaction,
 timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 10 tests
 covering formatting, the anomaly panel and the nginx security-header template.
+
+The eval harness has 12 tests and an 8-case fixture set covering portfolio lookups, anomalies,
+meter history, an unknown meter, a write refusal and prompt injection. Replay mode scores the
+committed fixtures and runs in CI; live mode calls the private chat endpoint, captures each tool
+result and scores the answer against an oracle read from the REST API. See
+[docs/plans/phase-6-evals.md](docs/plans/phase-6-evals.md). The fixtures are synthetic: they prove
+the scorer, not model quality, and no live-model report has been recorded yet.
 
 The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 32 live checks (28 passed, 4 skipped).
 With writes enabled locally the suite is 32 passed and 4 skipped (36 checks). It builds and starts the Compose stack, waits for readiness, exercises the real
