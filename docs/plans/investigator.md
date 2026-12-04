@@ -162,11 +162,36 @@ Phases 0–4 before multi-agent. Phase 1 is a CLI, not a web service.
 
 - The sidecar is not reachable cross-app; deployed live runs use the gateway.
 - The rate limiter is per replica; N replicas multiply the service cap.
+- `GET /tools` and the REST oracle reads stay on the public IP bucket. The service key is sent only
+  on `invoke`, so those calls can share an address under internal ingress. Acceptable at 30 cases;
+  noted, not solved.
+- Phase 1 local runs have the service key off, so their audit rows say `public-explorer`. Any phase 1
+  live-run evidence must say so; the Investigator's own `case_events` identify the case.
 - The public demo is replay-only; kill/resume evidence comes from CI.
 - The REST oracle reads are unauthenticated and internal; the service key covers the gateway only.
 - No live-model result is committed without a model, date, commit and skipped checks.
 
-## 9. Cut for v1
+## 9. Open question: the phase 4 write credential
+
+The read service key is identity, not write authorization. The direct preview/record endpoints
+require `Features:WritesEnabled`, a write key when `RequireWriteKey` is true, and no proxy marker; the
+Explorer invoke route additionally requires `ExplorerWritesEnabled`. The read key cannot and must not
+satisfy these.
+
+Options:
+
+- **A.** The Investigator holds a dedicated write key and calls the direct preview/record endpoints.
+  Simple, but the service can write without a human approval; the approval record is the only
+  control.
+- **B.** Meter Watch exposes an approval executor that accepts an approved proposal and performs the
+  write with the existing write credential. The Investigator never holds it. A new Meter Watch
+  surface, stronger separation.
+- **C.** A human approves in the private web UI and the existing flow writes. Narrowest, but ties
+  execution to a browser session.
+
+Recommendation: **B**, decided in the phase 4 ADR before phase 4 starts. Phase 1 has no writes.
+
+## 10. Cut for v1
 
 Cross-case memory (and supplier/invoice tables), a second model size, managed Temporal, a router, and
 a public live-model demo. Retrieval, durability, the verifier and the ablations stay.
