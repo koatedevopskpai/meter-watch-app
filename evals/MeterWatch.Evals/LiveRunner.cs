@@ -40,12 +40,14 @@ public sealed class LiveRunner(HttpClient http, string? apiKey)
         var toolResults = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var call in chat.ToolCalls ?? [])
         {
-            if (toolResults.ContainsKey(call.Name))
+            var key = call.Name;
+            var suffix = 2;
+            while (toolResults.ContainsKey(key))
             {
-                continue;
+                key = $"{call.Name}#{suffix++}";
             }
 
-            toolResults[call.Name] = await InvokeToolAsync(call, cancellationToken);
+            toolResults[key] = await InvokeToolAsync(call, cancellationToken);
         }
 
         var result = Scorer.Score(evalCase, chat, toolResults, oracle, stopwatch.ElapsedMilliseconds);

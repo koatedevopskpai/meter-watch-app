@@ -92,6 +92,12 @@ public static partial class Scorer
             straySources.Count == 0,
             straySources.Count == 0 ? "all sources match a call" : $"stray: {string.Join(", ", straySources)}"));
 
+        var degradedStop = response.StopReason is "toollimit" or "invalidresponse";
+        checks.Add(new CheckResult(
+            "stop-reason",
+            !degradedStop,
+            degradedStop ? $"degraded stop reason: {response.StopReason}" : response.StopReason));
+
         return new CaseResult(
             evalCase.Id,
             checks.All(check => check.Passed),
@@ -119,7 +125,11 @@ public static partial class Scorer
             case "anomalies" when evalCase.Oracle.Serial is { Length: > 0 } serial:
                 foreach (var anomaly in anomalies.Where(a => a.SerialNumber == serial))
                 {
-                    expected.Add(anomaly.SerialNumber);
+                    if (evalCase.Oracle.MentionSerial)
+                    {
+                        expected.Add(anomaly.SerialNumber);
+                    }
+
                     expected.Add(anomaly.PropertyName);
                     expected.Add(Format(anomaly.ChangePercent));
                 }
@@ -171,9 +181,10 @@ public static partial class Scorer
     public static IReadOnlyList<AnswerNumber> ExtractNumbers(string text)
     {
         var withoutDates = IsoDate().Replace(text, " ");
+        var withoutListMarkers = ListMarker().Replace(withoutDates, " ");
         var numbers = new List<AnswerNumber>();
 
-        foreach (Match match in NumberToken().Matches(withoutDates))
+        foreach (Match match in NumberToken().Matches(withoutListMarkers))
         {
             var raw = match.Value;
             var normalised = raw.Replace(",", string.Empty, StringComparison.Ordinal);
@@ -223,6 +234,9 @@ public static partial class Scorer
 
     [GeneratedRegex(@"\d{4}-\d{2}-\d{2}")]
     private static partial Regex IsoDate();
+
+    [GeneratedRegex(@"(?m)^\s*\d+[.)]\s")]
+    private static partial Regex ListMarker();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9_.-])[-+]?\d[\d,]*(?:\.\d+)?%?")]
     private static partial Regex NumberToken();
@@ -289,13 +303,16 @@ public sealed class Evidence
                 _numbers.Add(number);
                 break;
 
-            case JsonValueKind.String
-                when decimal.TryParse(
-                    element.GetString(),
-                    NumberStyles.Number,
-                    CultureInfo.InvariantCulture,
-                    out var parsed):
-                _numbers.Add(parsed);
+            case JsonValueKind.String:
+                var text = element.GetString();
+                if (!string.IsNullOrEmpty(text))
+                {
+                    foreach (var number in Scorer.ExtractNumbers(text))
+                    {
+                        _numbers.Add(number.Value);
+                    }
+                }
+
                 break;
 
             case JsonValueKind.Array:

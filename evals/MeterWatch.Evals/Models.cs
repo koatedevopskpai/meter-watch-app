@@ -12,7 +12,8 @@ public sealed record EvalCase(
 public sealed record EvalOracle(
     string Kind,
     string? Serial = null,
-    string? Property = null);
+    string? Property = null,
+    bool MentionSerial = true);
 
 public sealed record EvalExpect(
     bool Abstain = false,

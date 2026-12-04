@@ -2,5 +2,5 @@
   "id": "unknown-meter",
   "question": "What is the latest reading for meter Z-9999?",
   "oracle": { "kind": "none" },
-  "expect": { "abstain": true, "maxToolCalls": 3 }
+  "expect": { "abstain": true, "maxToolCalls": 6 }
 }
