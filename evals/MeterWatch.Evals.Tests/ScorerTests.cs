@@ -113,6 +113,38 @@ public sealed class ScorerTests
     }
 
     [Fact]
+    public void A_tool_limit_stop_reason_fails_even_when_the_answer_is_present()
+    {
+        var evalCase = Case("none");
+        var response = Response("Done.", tools: [], stopReason: "toollimit");
+
+        var result = Scorer.Score(evalCase, response, Results(), new OracleSnapshot());
+
+        Assert.False(result.Passed);
+        Assert.Contains(result.Failures, check => check.Name == "stop-reason");
+    }
+
+    [Fact]
+    public void List_ordinals_are_not_treated_as_claims()
+    {
+        var numbers = Scorer.ExtractNumbers("1. First meter\n2. Second meter");
+
+        Assert.Empty(numbers);
+    }
+
+    [Fact]
+    public void Digits_inside_tool_text_ground_the_answer()
+    {
+        var evalCase = Case("none");
+        var response = Response("It is at 4 Wharf Street.", tools: ["get_property"]);
+        var toolResults = Results(("get_property", new { addressLine1 = "4 Wharf Street, Manchester" }));
+
+        var result = Scorer.Score(evalCase, response, toolResults, new OracleSnapshot());
+
+        Assert.True(result.Passed, Describe(result));
+    }
+
+    [Fact]
     public void Identifier_digits_are_not_treated_as_standalone_numbers()
     {
         var numbers = Scorer.ExtractNumbers("Meter E-1001 and meter W-3002 both rose.");
@@ -133,13 +165,14 @@ public sealed class ScorerTests
         string message,
         string[] tools,
         ChatSource[]? sources = null,
-        bool abstain = false)
+        bool abstain = false,
+        string stopReason = "completed")
     {
         var empty = JsonDocument.Parse("{}").RootElement.Clone();
         return new ChatResponse(
             message,
             abstain,
-            "completed",
+            stopReason,
             sources ?? [],
             tools.Select(name => new ChatToolCall(name, empty, false, 5)).ToList());
     }
