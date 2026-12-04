@@ -29,13 +29,13 @@ public sealed class DatabaseChatRequestBudgetTests(PostgresFixture postgres)
         await first.ReserveAsync(CancellationToken.None);
         await first.ReserveAsync(CancellationToken.None);
 
-        var exception = await Assert.ThrowsAsync<LlmUnavailableException>(() =>
+        var exception = await Assert.ThrowsAsync<ChatBudgetExhaustedException>(() =>
             first.ReserveAsync(CancellationToken.None));
         Assert.Contains("budget", exception.Message);
 
         await using var secondDb = CreateDb();
         var second = new DatabaseChatRequestBudget(secondDb, configuration, clock);
-        await Assert.ThrowsAsync<LlmUnavailableException>(() =>
+        await Assert.ThrowsAsync<ChatBudgetExhaustedException>(() =>
             second.ReserveAsync(CancellationToken.None));
 
         var used = await secondDb.ChatBudgetDays

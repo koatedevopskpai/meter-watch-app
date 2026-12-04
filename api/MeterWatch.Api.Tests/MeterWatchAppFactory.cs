@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -13,7 +14,8 @@ public sealed class MeterWatchAppFactory(
     bool chatEnabled = false,
     bool? explorerWritesEnabled = null,
     bool mcpEnabled = false,
-    bool proxyWriteKeyEnabled = false)
+    bool proxyWriteKeyEnabled = false,
+    int chatDailyBudget = 50)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -37,6 +39,7 @@ public sealed class MeterWatchAppFactory(
         builder.UseSetting("LlmChat:BaseUrl", "http://127.0.0.1:1/v1");
         builder.UseSetting("LlmChat:MaxAttempts", "1");
         builder.UseSetting("LlmChat:RetryDelayMs", "0");
+        builder.UseSetting("LlmChat:DailyRequestBudget", chatDailyBudget.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("Mcp:Enabled", mcpEnabled.ToString());
         builder.UseSetting("Mcp:ServerUrl", "http://127.0.0.1:1/mcp");
     }

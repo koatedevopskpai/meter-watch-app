@@ -8,7 +8,9 @@ using Microsoft.Extensions.Logging;
 
 namespace MeterWatch.Api.Mcp;
 
-public sealed class LlmUnavailableException(string message) : Exception(message);
+public class LlmUnavailableException(string message) : Exception(message);
+
+public sealed class ChatBudgetExhaustedException(string message) : LlmUnavailableException(message);
 
 public sealed record LlmChatMessage(string Role, string Content);
 
@@ -117,7 +119,9 @@ public sealed class LlmChatService(
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        var tools = await gateway.ListToolsAsync(cancellationToken);
+        var tools = (await gateway.ListToolsAsync(cancellationToken))
+            .Where(tool => tool.ReadOnly && McpGateway.IsReadTool(tool.Name))
+            .ToList();
         var toolDefinitions = new JsonArray(tools.Select(tool => (JsonNode)new JsonObject
         {
             ["type"] = "function",
@@ -148,7 +152,7 @@ public sealed class LlmChatService(
         foreach (var message in messages.TakeLast(8))
         {
             var isAssistant = string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase);
-            var content = message.Content.Length > 2000 ? message.Content[..2000] : message.Content;
+            var content = TextTruncation.Truncate(message.Content, 2000);
             conversation.Add(new JsonObject
             {
                 ["role"] = isAssistant ? "assistant" : "user",
@@ -248,13 +252,21 @@ public sealed class LlmChatService(
                 var content = string.Empty;
                 var durationMs = 0L;
                 var errorCode = (string?)null;
-                JsonElement parsedArguments = default;
+                JsonElement parsedArguments = JsonSerializer.SerializeToElement(new { });
                 var stopwatch = Stopwatch.StartNew();
 
                 try
                 {
                     using var argumentsDocument = JsonDocument.Parse(toolCall.Arguments);
                     parsedArguments = argumentsDocument.RootElement.Clone();
+
+                    // The model sees a read-only tool list, but a hallucinated write call must still
+                    // be refused at the execution boundary.
+                    if (!McpGateway.IsReadTool(toolCall.Name))
+                    {
+                        throw new McpToolNotAllowedException(toolCall.Name);
+                    }
+
                     var result = await gateway.CallToolAsync(toolCall.Name, parsedArguments, cancellationToken);
                     stopwatch.Stop();
                     durationMs = result.DurationMs;
@@ -293,6 +305,15 @@ public sealed class LlmChatService(
                     isError = true;
                     errorCode = "tool_unavailable";
                     content = "The tool is temporarily unavailable.";
+                }
+                catch (JsonException exception)
+                {
+                    stopwatch.Stop();
+                    logger.LogWarning(exception, "The model sent unparseable tool arguments.");
+                    isError = true;
+                    errorCode = "invalid_arguments";
+                    content = "The tool call was rejected.";
+                    parsedArguments = JsonSerializer.SerializeToElement(new { });
                 }
                 catch (Exception exception)
                 {
@@ -589,9 +610,10 @@ public sealed class LlmChatService(
             text = result.GetRawText();
         }
 
-        return text.Length <= maxLength
+        var truncated = TextTruncation.Truncate(text, maxLength);
+        return truncated.Length == text.Length
             ? text
-            : text[..maxLength] + "\n...[truncated]";
+            : truncated + "\n...[truncated]";
     }
 
     private async Task<JsonElement> PostAsync(JsonObject payload, CancellationToken cancellationToken)

@@ -77,6 +77,9 @@ public sealed class McpGateway(HttpClient http, IConfiguration configuration, IM
 
     public bool ExplorerWritesEnabled => _explorerWritesEnabled;
 
+    /// <summary>The five read tools the chat loop is allowed to expose and execute.</summary>
+    public static bool IsReadTool(string name) => AllowedReadToolNames.Contains(name);
+
     public string? ServerProtocolVersion =>
         cache.TryGetValue(SessionCacheKey, out string? version) ? version : null;
 

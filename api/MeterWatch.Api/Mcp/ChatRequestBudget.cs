@@ -36,7 +36,7 @@ public sealed class InMemoryChatRequestBudget(IConfiguration configuration, Time
 
             if (_used >= _limit)
             {
-                throw new LlmUnavailableException("The daily chat budget has been reached.");
+                throw new ChatBudgetExhaustedException("The daily chat budget has been reached.");
             }
 
             _used++;
@@ -69,7 +69,7 @@ public sealed class DatabaseChatRequestBudget(
 
         if (rows == 0)
         {
-            throw new LlmUnavailableException("The daily chat budget has been reached.");
+            throw new ChatBudgetExhaustedException("The daily chat budget has been reached.");
         }
     }
 }

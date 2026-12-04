@@ -136,7 +136,10 @@ Deployed in `d7a3b9f` (the C/D/E code first shipped in `5abcaad`; click-to-run i
   non-root images, evidence redaction and CI hardening are recorded in
   [security-review.md](security-review.md); the live forwarded-chain probe is in
   [rate-limit-live.md](rate-limit-live.md).
-- **Tests:** 77 API, 22 MCP server, 6 web tests. The failure map is in
+- **Chat review:** the chat loop now offers and executes only the five read tools, keeps the newest
+  eight messages, classifies unparseable tool arguments, returns `429` for an exhausted budget and
+  truncates without splitting surrogate pairs; see [chat-review.md](chat-review.md).
+- **Tests:** 86 API, 22 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
 - **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; clicking a read tool in the
