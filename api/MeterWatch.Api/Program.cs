@@ -15,21 +15,11 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-const string LocalConnectionString =
-    "Host=localhost;Port=5434;Database=meterwatch;Username=meterwatch;Password=localdev";
-
 var connectionString = builder.Configuration.GetConnectionString("MeterWatch");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
-    {
-        connectionString = LocalConnectionString;
-    }
-    else
-    {
-        throw new InvalidOperationException(
-            "ConnectionStrings:MeterWatch is required outside Development/Testing.");
-    }
+    throw new InvalidOperationException(
+        "ConnectionStrings:MeterWatch is required. Local appsettings and Compose supply it.");
 }
 
 builder.Services.AddDbContext<MeterWatchDbContext>(options =>
@@ -154,7 +144,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 var features = app.Services.GetRequiredService<IOptions<FeatureOptions>>().Value;
-FeatureGuard.Validate(features, app.Environment);
+FeatureGuard.Validate(features);
 
 if (args.Contains("--bootstrap", StringComparer.OrdinalIgnoreCase))
 {

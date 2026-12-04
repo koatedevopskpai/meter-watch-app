@@ -27,6 +27,7 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__MeterWatch: Host=db;Port=5432;Database=meterwatch;Username=meterwatch;Password=localdev
       Features__WritesEnabled: "true"
+      Features__AllowUnsafeLocalOverrides: "true"
       Features__ExplorerWritesEnabled: "true"
       Features__ProxyWriteKeyEnabled: "true"
       Features__RequireWriteKey: ${METERWATCH_REQUIRE_WRITE_KEY:-false}

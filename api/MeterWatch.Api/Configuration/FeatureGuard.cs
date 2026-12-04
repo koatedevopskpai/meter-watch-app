@@ -1,15 +1,14 @@
-using Microsoft.Extensions.Hosting;
-
 namespace MeterWatch.Api.Configuration;
 
 /// <summary>
-/// Startup checks for combinations that are safe locally but unsafe on a public deployment.
+/// Startup checks for combinations that are safe only with an explicit local/test override.
+/// The checks are deliberately independent of the environment name.
 /// </summary>
 public static class FeatureGuard
 {
-    public static void Validate(FeatureOptions features, IHostEnvironment environment)
+    public static void Validate(FeatureOptions features)
     {
-        if (environment.IsDevelopment() || environment.IsEnvironment("Testing"))
+        if (features.AllowUnsafeLocalOverrides)
         {
             return;
         }
@@ -17,13 +16,14 @@ public static class FeatureGuard
         if (features.WritesEnabled && !features.RequireWriteKey)
         {
             throw new InvalidOperationException(
-                "Features:WritesEnabled requires Features:RequireWriteKey outside Development/Testing.");
+                "Features:WritesEnabled requires Features:RequireWriteKey. "
+                + "Set Features:AllowUnsafeLocalOverrides only for a local/test run.");
         }
 
         if (features.ProxyWriteKeyEnabled)
         {
             throw new InvalidOperationException(
-                "Features:ProxyWriteKeyEnabled is only allowed in Development/Testing. "
+                "Features:ProxyWriteKeyEnabled is only allowed with Features:AllowUnsafeLocalOverrides. "
                 + "Do not inject a write key into a public web proxy.");
         }
     }

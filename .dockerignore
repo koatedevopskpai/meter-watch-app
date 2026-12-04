@@ -11,3 +11,4 @@ README.md
 docker-compose.yml
 web/
 api/MeterWatch.Api.Tests/
+api/MeterWatch.Api/appsettings.Development.json

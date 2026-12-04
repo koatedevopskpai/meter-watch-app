@@ -1,6 +1,4 @@
 using MeterWatch.Api.Configuration;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace MeterWatch.Api.Tests;
@@ -8,7 +6,7 @@ namespace MeterWatch.Api.Tests;
 public sealed class FeatureGuardTests
 {
     [Fact]
-    public void Production_writes_without_a_key_are_rejected()
+    public void Writes_without_a_key_are_rejected_without_the_explicit_override()
     {
         var features = new FeatureOptions
         {
@@ -16,11 +14,11 @@ public sealed class FeatureGuardTests
             RequireWriteKey = false,
         };
 
-        Assert.Throws<InvalidOperationException>(() => FeatureGuard.Validate(features, Env("Production")));
+        Assert.Throws<InvalidOperationException>(() => FeatureGuard.Validate(features));
     }
 
     [Fact]
-    public void Production_proxy_injected_write_keys_are_rejected()
+    public void Proxy_injection_is_rejected_without_the_explicit_override()
     {
         var features = new FeatureOptions
         {
@@ -29,11 +27,11 @@ public sealed class FeatureGuardTests
             ProxyWriteKeyEnabled = true,
         };
 
-        Assert.Throws<InvalidOperationException>(() => FeatureGuard.Validate(features, Env("Production")));
+        Assert.Throws<InvalidOperationException>(() => FeatureGuard.Validate(features));
     }
 
     [Fact]
-    public void Production_api_writes_with_a_key_but_no_proxy_injection_are_allowed()
+    public void Api_writes_with_a_key_and_no_proxy_injection_are_allowed_without_the_override()
     {
         var features = new FeatureOptions
         {
@@ -43,12 +41,28 @@ public sealed class FeatureGuardTests
             ExplorerWritesEnabled = false,
         };
 
-        FeatureGuard.Validate(features, Env("Production"));
+        FeatureGuard.Validate(features);
     }
 
     [Fact]
-    public void Development_allows_the_proxy_injected_write_path()
+    public void The_explicit_local_override_allows_the_proxy_injected_write_path()
     {
+        var features = new FeatureOptions
+        {
+            WritesEnabled = true,
+            RequireWriteKey = false,
+            ProxyWriteKeyEnabled = true,
+            ExplorerWritesEnabled = true,
+            AllowUnsafeLocalOverrides = true,
+        };
+
+        FeatureGuard.Validate(features);
+    }
+
+    [Fact]
+    public void A_development_named_environment_without_the_override_is_still_rejected()
+    {
+        // The guard has no environment-name bypass. Only the explicit flag allows local writes.
         var features = new FeatureOptions
         {
             WritesEnabled = true,
@@ -57,25 +71,12 @@ public sealed class FeatureGuardTests
             ExplorerWritesEnabled = true,
         };
 
-        FeatureGuard.Validate(features, Env("Development"));
+        Assert.Throws<InvalidOperationException>(() => FeatureGuard.Validate(features));
     }
 
     [Fact]
     public void Public_read_only_is_allowed()
     {
-        FeatureGuard.Validate(new FeatureOptions(), Env("Production"));
-    }
-
-    private static IHostEnvironment Env(string name) => new StubEnvironment(name);
-
-    private sealed class StubEnvironment(string name) : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = name;
-
-        public string ApplicationName { get; set; } = "MeterWatch.Api.Tests";
-
-        public string ContentRootPath { get; set; } = ".";
-
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        FeatureGuard.Validate(new FeatureOptions());
     }
 }

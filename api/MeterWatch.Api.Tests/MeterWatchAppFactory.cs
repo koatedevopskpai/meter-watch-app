@@ -21,6 +21,7 @@ public sealed class MeterWatchAppFactory(
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:MeterWatch", connectionString);
         builder.UseSetting("Features:WritesEnabled", writesEnabled.ToString());
+        builder.UseSetting("Features:AllowUnsafeLocalOverrides", "true");
         builder.UseSetting("Features:ExplorerWritesEnabled", (explorerWritesEnabled ?? writesEnabled).ToString());
         builder.UseSetting("Features:ProxyWriteKeyEnabled", proxyWriteKeyEnabled.ToString());
         builder.UseSetting("Features:RequireWriteKey", requireWriteKey.ToString());

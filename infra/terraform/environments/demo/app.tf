@@ -69,6 +69,11 @@ resource "azurerm_container_app" "api" {
       }
 
       env {
+        name  = "Features__AllowUnsafeLocalOverrides"
+        value = "false"
+      }
+
+      env {
         name  = "Database__AutoMigrate"
         value = "false"
       }
@@ -298,6 +303,11 @@ resource "azurerm_container_app_job" "bootstrap" {
 
       env {
         name  = "Features__WritesEnabled"
+        value = "false"
+      }
+
+      env {
+        name  = "Features__AllowUnsafeLocalOverrides"
         value = "false"
       }
 
