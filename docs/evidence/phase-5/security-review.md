@@ -1,7 +1,7 @@
 # Security review follow-up
 
 - Date: 2026-12-04
-- Deployed: `bd13b53` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47337527614
+- Deployed: `9dde139` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47356219123
 - Scope: the review findings on the write boundary, audit, rate limiting, images, evidence, CI and
   local configuration
 
@@ -44,7 +44,7 @@
 - nginx drops the inherited `add_header` set in a location that defines its own. `nginx.test.ts`
   asserts that no location block does, so a future header cannot silently remove the set.
 - Deployed `bd13b53`: the live responses carry every header, including on a `404`, and the browser
-  console stayed empty. The verifier is 25/25 and the demo suite is 28 passed, 4 skipped.
+  console stayed empty. The verifier is 26/26 and the demo suite is 28 passed, 4 skipped.
 
 ## Guard verification
 
@@ -97,7 +97,7 @@ Observed on 2026-12-04:
 
 - 91 API, 23 MCP server, 22 web tests pass.
 - Playwright: 32 passed, 4 skipped locally; 28 passed, 4 skipped against the live demo.
-- Verifier: 25/25 after a transient liveness timeout on the first run.
+- Verifier: 26/26 after a transient liveness timeout on the first run.
 - API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.
 - Image users: `1654`, `1654`, `nginx`.
 - CI: dotnet, web, terraform, e2e, container-scan, secret-scan and CodeQL all pass.

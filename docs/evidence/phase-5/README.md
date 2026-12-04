@@ -4,14 +4,14 @@
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:00Z (teardown pinned; unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `bd13b53` (browser security headers; runtime database role in `2afe662`; reading precision in `5e99e48`; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47337527614
+- Deployed commit: `9dde139` (anomaly threshold and card rule; browser security headers in `bd13b53`; runtime database role in `2afe662`; reading precision in `5e99e48`; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47356219123
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261204-125613.md](smoke-20261204-125613.md) — **25/25 checks pass**, including:
+[smoke-20261204-144806.md](smoke-20261204-144806.md) — **26/26 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -24,6 +24,7 @@
 | MCP sidecar present | PASS — `api` and `mcp` containers |
 | Security headers present | PASS — CSP, `nosniff`, `DENY`, `no-referrer`, HSTS |
 | Server version hidden | PASS — `server=nginx` |
+| Anomaly threshold published | PASS — `anomalyThresholdPercent=20` |
 
 Live boundary checks on the deployed build:
 
@@ -40,7 +41,7 @@ Live boundary checks on the deployed build:
 
 Earlier verifier runs at 01:03 UTC and 09:27 UTC recorded a single transient HTTP 0 on
 `/health/live`. In both cases the immediate retry and the recorded run returned 200 and completed
-25/25. The single failure is a client-side connection reset during a cold start, not a live failure.
+26/26. The single failure is a client-side connection reset during a cold start, not a live failure.
 The verifier does not currently retry the liveness request; the retry is manual.
 
 The sidecar has no ingress and no public URL. The only public MCP surface is the allowlisted
@@ -155,7 +156,7 @@ Deployed in `2afe662` (the C/D/E code first shipped in `5abcaad`; click-to-run i
 - **Tests:** 91 API, 23 MCP server, 22 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
-- **Live:** verifier **25/25**; browser suite **28 passed, 4 skipped**; clicking a read tool in the
+- **Live:** verifier **26/26**; browser suite **28 passed, 4 skipped**; clicking a read tool in the
   MCP Explorer auto-runs it with seeded arguments and scrolls to a visible result; the public demo
   exposes five read tools, writes and chat off, audit 404, preview/record 403; teardown unchanged.
 - **Rate limit:** live probe on one replica returned 300 x 200 + 1 x 429 for one client, while a

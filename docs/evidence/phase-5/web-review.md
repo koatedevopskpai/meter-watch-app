@@ -5,7 +5,7 @@
   `vite.config.ts`, the build and the unit tests
 - Status: the browser headers, the configurable threshold and the card/anomaly mismatch are fixed;
   the confirm-screen and small UX findings remain open
-- Fixed in: `bd13b53` (headers), `0fXXXXX` (threshold, card rule, unit coverage)
+- Fixed in: `bd13b53` (headers), `9dde139` (threshold, card rule, unit coverage)
 
 ## Findings
 
@@ -38,13 +38,15 @@
 - `npm test`: 22 tests in 6 files, including the threshold variants, the card rule, the write form
   and the Explorer.
 - `tests/e2e` against the Compose stack (nginx, CSP active): 32 passed, 4 skipped.
-- Live demo `bd13b53`: 28 passed, 4 skipped; zero console errors under the CSP; the verifier is
-  25/25 including the header checks.
+- Live demo `9dde139`: 28 passed, 4 skipped; zero console errors under the CSP; the verifier is
+  26/26 including the header and threshold checks.
 - Local container check: the headers were present on a `200` from `/` and on a `502` from a dead
   `/api` upstream.
 - `nginx.test.ts` also asserts that no `location` block adds its own `add_header`. nginx drops the
   server-level set in a location that defines one, so this keeps future changes from silently
   removing the headers.
+- The Compose/demo console check reads `/api/config` and asserts the rendered threshold matches it,
+  so the UI copy cannot drift from the API setting.
 
 ## Not verified
 
