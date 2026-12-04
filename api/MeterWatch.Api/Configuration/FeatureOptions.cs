@@ -8,6 +8,13 @@ public sealed class FeatureOptions
     public bool WritesEnabled { get; set; }
 
     /// <summary>
+    /// Explicit local/test override. Do not set this in a deployment; it is not tied to the
+    /// environment name, so naming a production deployment "Development" does not disable the
+    /// guards.
+    /// </summary>
+    public bool AllowUnsafeLocalOverrides { get; set; }
+
+    /// <summary>
     /// Separate gate for the browser Explorer. Keep false on any deployment that is reachable by
     /// anonymous users, even if writes are enabled for a private API/MCP client.
     /// </summary>

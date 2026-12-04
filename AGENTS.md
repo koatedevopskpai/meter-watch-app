@@ -8,8 +8,9 @@ follow the layer gates it describes.
 - The public demo is read-only. Write tools stay behind `Features:WritesEnabled=true`,
   `Features:ExplorerWritesEnabled=true` for the browser, the `preview_reading` ->
   `record_reading` confirmation-token flow, the service-key gate and the transactional audit row.
-  Outside Development/Testing the API refuses to start with writes on and no write key. Read ADR
-  0004 before changing that flow.
+  Without `Features:AllowUnsafeLocalOverrides` the API refuses to start with writes on and no write
+  key. The override is explicit, not environment-name-based, and the Development appsettings file is
+  excluded from the container image. Read ADR 0004 before changing that flow.
 - Every MCP tool needs a purpose, least-privilege permission, bounded parameters, a typed result and
   an audit event. Explorer, chat and direct sidecar calls write `mcp.tool.called`; do not add a tool
   that bypasses the audit writer.

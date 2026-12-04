@@ -28,7 +28,7 @@ dotnet test MeterWatch.sln --configuration Release
 Observed on 2026-12-03:
 
 ```text
-Passed!  - Failed: 0, Passed: 76, Skipped: 0, Total: 76 - MeterWatch.Api.Tests
+Passed!  - Failed: 0, Passed: 77, Skipped: 0, Total: 77 - MeterWatch.Api.Tests
 Passed!  - Failed: 0, Passed: 22, Skipped: 0, Total: 22 - MeterWatch.Mcp.Tests
 ```
 

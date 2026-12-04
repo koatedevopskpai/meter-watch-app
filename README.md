@@ -207,15 +207,17 @@ set `METERWATCH_CONFIRMATION_KEY` or `Features:ConfirmationSigningKey` from a se
 The browser Explorer has a second gate, `Features:ExplorerWritesEnabled` (default false). Even when
 writes are enabled for a private API or MCP client, the Explorer does not list or invoke
 `preview_reading`/`record_reading` unless this gate is explicitly on. The public demo and the demo
-Terraform keep writes off. Outside Development/Testing, the API refuses to start if
+Terraform keep writes off. Without the explicit `Features:AllowUnsafeLocalOverrides` flag, the API refuses to start if
 `Features:WritesEnabled=true` and `Features:RequireWriteKey=false`, and the Terraform variable
 validation rejects `writes_enabled=true`.
 
 Do not enable `ExplorerWritesEnabled` on a publicly reachable web tier. The local nginx proxy injects
 the write key for the private write flow, which is an operator convenience, not user authentication.
 `Features:ProxyWriteKeyEnabled` records that this injection is active; the API refuses to start with
-it set outside Development/Testing. Nginx marks proxied writes with `X-Proxy-Write-Key`; the API
-rejects that marker when the flag is off.
+it set unless `Features:AllowUnsafeLocalOverrides` is true. Nginx marks proxied writes with `X-Proxy-Write-Key`; the API
+rejects that marker when the flag is off. The Development appsettings file is excluded from the
+container image, so naming a deployment `Development` does not load the local override; Compose sets
+the override environment variable explicitly.
 
 ### Anomaly rule
 
@@ -270,7 +272,7 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 76 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 77 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
 service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 22 protocol

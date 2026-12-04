@@ -45,8 +45,8 @@ dotnet test mcp/MeterWatch.Mcp.Tests/MeterWatch.Mcp.Tests.csproj
 | Explorer write gate | `Does_not_list_write_tools_when_the_explorer_gate_is_off` | deterministic | PASS |
 | Explorer invoke gate | `Explorer_write_tools_are_denied_when_the_explorer_gate_is_off` | integration | PASS |
 | Explorer write key | `Explorer_write_tools_require_the_write_key_when_the_gate_is_on` | integration | PASS |
-| Production proxy key guard | `Production_proxy_injected_write_keys_are_rejected` | deterministic | PASS |
-| Production writes-without-key guard | `Production_writes_without_a_key_are_rejected` | deterministic | PASS |
+| Production proxy key guard | `Proxy_injection_is_rejected_without_the_explicit_override` | deterministic | PASS |
+| Production writes-without-key guard | `Writes_without_a_key_are_rejected_without_the_explicit_override` | deterministic | PASS |
 | Proxy marker rejected when the flag is off | `Proxy_write_header_is_rejected_when_proxy_injection_is_disabled` | integration | PASS |
 | Proxy marker accepted when the flag is on | `Proxy_write_header_is_allowed_when_proxy_injection_is_enabled` | integration | PASS |
 | Sidecar sends the service key | `Preview_and_record_send_the_service_key_to_the_api` | simulated | PASS |

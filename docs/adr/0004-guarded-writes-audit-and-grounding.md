@@ -85,10 +85,12 @@ metadata.
   gate on a publicly reachable web tier; the proxy-injected key is an operator convenience, not
   user authentication.
 - `Features:ProxyWriteKeyEnabled` records that the local proxy injects the write key. The API
-  refuses to start with it set outside Development/Testing, so a public deployment cannot silently
+  refuses to start with it set unless `Features:AllowUnsafeLocalOverrides` is true, so a public deployment cannot silently
   hand the key to every visitor. Nginx marks proxied writes with `X-Proxy-Write-Key`; the API rejects
-  the marker when the flag is off.
-- Outside Development/Testing the API refuses to start with `WritesEnabled=true` and
+  the marker when the flag is off. The Development appsettings file is excluded from the container
+  image; Compose sets the override explicitly, so the environment name alone cannot disable the
+  guards.
+- Without the explicit override the API refuses to start with `WritesEnabled=true` and
   `RequireWriteKey=false`. The demo Terraform validates `writes_enabled=false`, so the public
   deployment cannot accidentally enable writes.
 - The audit actor is server-assigned. Caller `X-Actor` and `X-Correlation-Id` are ignored;
