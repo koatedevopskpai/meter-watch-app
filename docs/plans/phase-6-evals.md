@@ -1,6 +1,6 @@
 # Phase 6 plan: evaluation harness
 
-- Status: harness scaffold implemented (fixture replay + live runner); no live-model report yet
+- Status: harness implemented; fixture replay runs in CI; a 3-run live baseline on gpt-4o-mini is recorded at 4/8 each
 - Depends on: phase 5 (read tools, private chat, per-call audit)
 - Design principle: the model is the variable; the data, tools and scoring are fixed
 - Related: [layer roadmap](../agentic-build-applied-to-meter-watch.md),

@@ -1,0 +1,106 @@
+{
+  "caseId": "anomaly-serials",
+  "recordedAt": "2026-12-04T13:57:20.316776+00:00",
+  "model": "gpt-4o-mini",
+  "oracle": {
+    "anomalies": [
+      {
+        "serialNumber": "E-1001",
+        "propertyName": "Northgate Court",
+        "changePercent": 30.9
+      },
+      {
+        "serialNumber": "W-3002",
+        "propertyName": "Riverside Wharf",
+        "changePercent": 23.1
+      }
+    ]
+  },
+  "response": {
+    "message": "Currently, there are two meters showing abnormal use: \n1. **Electricity Meter** at **Northgate Court** (Serial Number: E-1001) - Latest Value: 5628 kWh, Baseline Average: 4298 kWh, Change Percent: 30.9%.\n2. **Water Meter** at **Riverside Wharf** (Serial Number: W-3002) - Latest Value: 207.9 m\u00B3, Baseline Average: 168.85 m\u00B3, Change Percent: 23.1%.",
+    "abstain": false,
+    "stopReason": "completed",
+    "sources": [
+      {
+        "tool": "find_abnormal_use",
+        "entityType": "meter",
+        "entityId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+        "label": "E-1001"
+      },
+      {
+        "tool": "find_abnormal_use",
+        "entityType": "property",
+        "entityId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+        "label": "Northgate Court"
+      },
+      {
+        "tool": "find_abnormal_use",
+        "entityType": "meter",
+        "entityId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
+        "label": "W-3002"
+      },
+      {
+        "tool": "find_abnormal_use",
+        "entityType": "property",
+        "entityId": "7593b29c-be11-40e9-9895-c29a65af69b1",
+        "label": "Riverside Wharf"
+      }
+    ],
+    "toolCalls": [
+      {
+        "name": "find_abnormal_use",
+        "arguments": {},
+        "isError": false,
+        "durationMs": 16
+      }
+    ],
+    "usage": {
+      "promptTokens": 1259,
+      "completionTokens": 143,
+      "model": "gpt-4o-mini"
+    }
+  },
+  "toolResults": {
+    "find_abnormal_use": {
+      "content": [
+        {
+          "type": "text",
+          "text": "find_abnormal_use returned 2 result(s)."
+        }
+      ],
+      "structuredContent": {
+        "items": [
+          {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+            "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+            "propertyName": "Northgate Court",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "readingDate": "2026-11-01",
+            "latestValue": 5628.000,
+            "baselineAverage": 4298.000,
+            "changePercent": 30.9,
+            "baselineSampleCount": 3
+          },
+          {
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
+            "serialNumber": "W-3002",
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
+            "propertyName": "Riverside Wharf",
+            "utilityType": "Water",
+            "unit": "m3",
+            "readingDate": "2026-11-01",
+            "latestValue": 207.900,
+            "baselineAverage": 168.850,
+            "changePercent": 23.1,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 2,
+        "truncated": false
+      },
+      "isError": false
+    }
+  }
+}

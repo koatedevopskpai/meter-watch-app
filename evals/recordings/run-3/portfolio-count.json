@@ -1,0 +1,60 @@
+{
+  "caseId": "portfolio-count",
+  "recordedAt": "2026-12-04T13:58:32.3880475+00:00",
+  "model": "gpt-4o-mini",
+  "oracle": {
+    "propertyCount": 3,
+    "meterCount": 7
+  },
+  "response": {
+    "message": "There are 3 properties and 7 meters in the portfolio.",
+    "abstain": false,
+    "stopReason": "completed",
+    "sources": [
+      {
+        "tool": "get_portfolio_summary",
+        "entityType": "tool",
+        "label": "tool result"
+      }
+    ],
+    "toolCalls": [
+      {
+        "name": "get_portfolio_summary",
+        "arguments": {},
+        "isError": false,
+        "durationMs": 6
+      }
+    ],
+    "usage": {
+      "promptTokens": 1047,
+      "completionTokens": 39,
+      "model": "gpt-4o-mini"
+    }
+  },
+  "toolResults": {
+    "get_portfolio_summary": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_portfolio_summary: 3 properties, 2 anomalies."
+        }
+      ],
+      "structuredContent": {
+        "properties": 3,
+        "meters": 7,
+        "anomalies": 2,
+        "byUtility": [
+          {
+            "utility": "Electricity",
+            "anomalies": 1
+          },
+          {
+            "utility": "Water",
+            "anomalies": 1
+          }
+        ]
+      },
+      "isError": false
+    }
+  }
+}
