@@ -61,6 +61,19 @@ public static partial class DatabaseBootstrapper
             LogSeedResult(logger, seeded ? "applied" : "already present");
         }
 
+        var runtimeUser = configuration["Database:RuntimeUser"];
+        var runtimePassword = configuration["Database:RuntimePassword"];
+        if (!string.IsNullOrWhiteSpace(runtimeUser) && !string.IsNullOrWhiteSpace(runtimePassword))
+        {
+            await DatabaseRoleProvisioner.ProvisionAsync(
+                db,
+                runtimeUser,
+                runtimePassword,
+                database,
+                cancellationToken);
+            LogRuntimeRole(logger, runtimeUser);
+        }
+
         LogDatabaseReady(logger, database);
     }
 
@@ -69,6 +82,9 @@ public static partial class DatabaseBootstrapper
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo seed {Result}.")]
     private static partial void LogSeedResult(ILogger logger, string result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Runtime database role {Role} provisioned.")]
+    private static partial void LogRuntimeRole(ILogger logger, string role);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database {Database} is ready.")]
     private static partial void LogDatabaseReady(ILogger logger, string database);

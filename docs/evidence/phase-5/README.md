@@ -141,10 +141,10 @@ Deployed in `5e99e48` (the C/D/E code first shipped in `5abcaad`; click-to-run i
   eight messages, classifies unparseable tool arguments, returns `429` for an exhausted budget and
   truncates without splitting surrogate pairs; see [chat-review.md](chat-review.md).
 - **Data review:** previews now reject values that cannot be stored exactly in `numeric(18,3)`; the
-  runtime-role/audit-REVOKE change is proposed in
-  [ADR 0005](../../adr/0005-database-runtime-role.md) and recorded in
+  API uses a least-privilege runtime role and `audit_events` is INSERT/SELECT-only for that role.
+  See [ADR 0005](../../adr/0005-database-runtime-role.md) and
   [data-review.md](data-review.md).
-- **Tests:** 89 API, 23 MCP server, 6 web tests. The failure map is in
+- **Tests:** 90 API, 23 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
 - **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; clicking a read tool in the

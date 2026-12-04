@@ -35,7 +35,7 @@ resource "azurerm_container_app" "api" {
   secret {
     name                = "postgres-connection"
     identity            = azurerm_user_assigned_identity.app.id
-    key_vault_secret_id = azurerm_key_vault_secret.postgres_connection.versionless_id
+    key_vault_secret_id = azurerm_key_vault_secret.postgres_runtime_connection.versionless_id
   }
 
   template {
@@ -278,6 +278,12 @@ resource "azurerm_container_app_job" "bootstrap" {
     key_vault_secret_id = azurerm_key_vault_secret.postgres_connection.versionless_id
   }
 
+  secret {
+    name                = "postgres-runtime-password"
+    identity            = azurerm_user_assigned_identity.app.id
+    key_vault_secret_id = azurerm_key_vault_secret.postgres_runtime_password.versionless_id
+  }
+
   manual_trigger_config {
     parallelism              = 1
     replica_completion_count = 1
@@ -299,6 +305,16 @@ resource "azurerm_container_app_job" "bootstrap" {
       env {
         name        = "ConnectionStrings__MeterWatch"
         secret_name = "postgres-connection"
+      }
+
+      env {
+        name  = "Database__RuntimeUser"
+        value = var.postgres_runtime_login
+      }
+
+      env {
+        name        = "Database__RuntimePassword"
+        secret_name = "postgres-runtime-password"
       }
 
       env {

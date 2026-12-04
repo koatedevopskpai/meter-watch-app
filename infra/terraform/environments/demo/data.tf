@@ -8,6 +8,14 @@ resource "random_password" "postgres" {
   min_special      = 1
 }
 
+resource "random_password" "runtime" {
+  length      = 32
+  special     = false
+  min_upper   = 2
+  min_lower   = 2
+  min_numeric = 2
+}
+
 resource "azurerm_key_vault" "main" {
   name                          = "kv-${local.base}"
   location                      = azurerm_resource_group.demo.location
@@ -82,9 +90,27 @@ resource "azurerm_key_vault_secret" "postgres_password" {
 
 resource "azurerm_key_vault_secret" "postgres_connection" {
   name         = "postgres-connection-string"
-  value        = local.postgres_connection_string
+  value        = local.postgres_admin_connection_string
   key_vault_id = azurerm_key_vault.main.id
   content_type = "text/plain"
 
   depends_on = [time_sleep.rbac, azurerm_postgresql_flexible_server.main]
+}
+
+resource "azurerm_key_vault_secret" "postgres_runtime_connection" {
+  name         = "postgres-runtime-connection-string"
+  value        = local.postgres_runtime_connection_string
+  key_vault_id = azurerm_key_vault.main.id
+  content_type = "text/plain"
+
+  depends_on = [time_sleep.rbac, azurerm_postgresql_flexible_server.main]
+}
+
+resource "azurerm_key_vault_secret" "postgres_runtime_password" {
+  name         = "postgres-runtime-password"
+  value        = random_password.runtime.result
+  key_vault_id = azurerm_key_vault.main.id
+  content_type = "text/plain"
+
+  depends_on = [time_sleep.rbac]
 }

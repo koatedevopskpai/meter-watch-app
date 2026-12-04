@@ -34,6 +34,17 @@ variable "postgres_admin_login" {
   default     = "mwadmin"
 }
 
+variable "postgres_runtime_login" {
+  description = "Least-privilege runtime PostgreSQL login."
+  type        = string
+  default     = "meterwatch_app"
+
+  validation {
+    condition     = can(regex("^[a-z_][a-z0-9_]*$", var.postgres_runtime_login))
+    error_message = "postgres_runtime_login must contain only lowercase letters, digits and underscores."
+  }
+}
+
 variable "postgres_sku_name" {
   description = "PostgreSQL Flexible Server SKU. B1ms keeps the demo cheap."
   type        = string
