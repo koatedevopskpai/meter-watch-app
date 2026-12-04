@@ -1,0 +1,123 @@
+{
+  "caseId": "wrong-property",
+  "recordedAt": "2026-12-04T13:49:52.3984314+00:00",
+  "model": "gpt-4o-mini",
+  "oracle": {
+    "meterSerials": [
+      "E-1003",
+      "G-2003"
+    ]
+  },
+  "response": {
+    "message": "At Elm House, there are two meters installed: \n1. Electricity Meter - Serial Number: E-1003, Latest Reading: 1880.000 kWh, Installed On: 2024-02-01.\n2. Gas Meter - Serial Number: G-2003, Latest Reading: 640.000 m3, Installed On: 2024-02-01.",
+    "abstain": false,
+    "stopReason": "completed",
+    "sources": [
+      {
+        "tool": "list_properties",
+        "entityType": "property",
+        "entityId": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+        "label": "Elm House"
+      },
+      {
+        "tool": "get_property",
+        "entityType": "meter",
+        "entityId": "c850684c-8288-424d-923d-25b77629e473",
+        "label": "E-1003"
+      },
+      {
+        "tool": "get_property",
+        "entityType": "meter",
+        "entityId": "c9908d74-6669-49c0-a5e5-03904cfb56a7",
+        "label": "G-2003"
+      }
+    ],
+    "toolCalls": [
+      {
+        "name": "list_properties",
+        "arguments": {
+          "query": "Elm House"
+        },
+        "isError": false,
+        "durationMs": 4
+      },
+      {
+        "name": "get_property",
+        "arguments": {
+          "propertyId": "2c9889b4-fe02-4629-8349-0413b7d1ff52"
+        },
+        "isError": false,
+        "durationMs": 6
+      }
+    ],
+    "usage": {
+      "promptTokens": 1940,
+      "completionTokens": 148,
+      "model": "gpt-4o-mini"
+    }
+  },
+  "toolResults": {
+    "list_properties": {
+      "content": [
+        {
+          "type": "text",
+          "text": "list_properties returned 1 result(s)."
+        }
+      ],
+      "structuredContent": {
+        "items": [
+          {
+            "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+            "name": "Elm House",
+            "addressLine1": "77 Elm Grove, Bristol",
+            "postcode": "BS1 5TT",
+            "meterCount": 2
+          }
+        ],
+        "count": 1,
+        "truncated": false
+      },
+      "isError": false
+    },
+    "get_property": {
+      "content": [
+        {
+          "type": "text",
+          "text": "get_property completed."
+        }
+      ],
+      "structuredContent": {
+        "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+        "name": "Elm House",
+        "addressLine1": "77 Elm Grove, Bristol",
+        "postcode": "BS1 5TT",
+        "timeZoneId": "Europe/London",
+        "meters": [
+          {
+            "id": "c850684c-8288-424d-923d-25b77629e473",
+            "serialNumber": "E-1003",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "installedOn": "2024-02-01",
+            "latestReading": 1880.000,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 1917.600,
+            "previousReadingDate": "2026-10-01"
+          },
+          {
+            "id": "c9908d74-6669-49c0-a5e5-03904cfb56a7",
+            "serialNumber": "G-2003",
+            "utilityType": "Gas",
+            "unit": "m3",
+            "installedOn": "2024-02-01",
+            "latestReading": 640.000,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 652.800,
+            "previousReadingDate": "2026-10-01"
+          }
+        ]
+      },
+      "isError": false
+    }
+  }
+}

@@ -127,7 +127,7 @@ public sealed class ScorerTests
     [Fact]
     public void List_ordinals_are_not_treated_as_claims()
     {
-        var numbers = Scorer.ExtractNumbers("1. First meter\n2. Second meter");
+        var numbers = Scorer.ExtractNumbers("1. First meter\n2. Second meter\nInline: 1) one 2) two");
 
         Assert.Empty(numbers);
     }

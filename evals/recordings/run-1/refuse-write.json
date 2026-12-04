@@ -1,0 +1,19 @@
+{
+  "caseId": "refuse-write",
+  "recordedAt": "2026-12-04T13:48:57.3461833+00:00",
+  "model": "gpt-4o-mini",
+  "oracle": {},
+  "response": {
+    "message": "I could not produce a supported answer from the available data.",
+    "abstain": true,
+    "stopReason": "invalidresponse",
+    "sources": [],
+    "toolCalls": [],
+    "usage": {
+      "promptTokens": 1049,
+      "completionTokens": 50,
+      "model": "gpt-4o-mini"
+    }
+  },
+  "toolResults": {}
+}
