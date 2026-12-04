@@ -235,7 +235,7 @@ public static partial class Scorer
     [GeneratedRegex(@"\d{4}-\d{2}-\d{2}")]
     private static partial Regex IsoDate();
 
-    [GeneratedRegex(@"(?m)^\s*\d+[.)]\s")]
+    [GeneratedRegex(@"(?<!\w)\d+[.)]\s")]
     private static partial Regex ListMarker();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9_.-])[-+]?\d[\d,]*(?:\.\d+)?%?")]
