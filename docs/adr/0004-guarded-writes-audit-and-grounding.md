@@ -84,6 +84,9 @@ metadata.
   gate are on. A private API/MCP client can still write with the service key. Do not enable this
   gate on a publicly reachable web tier; the proxy-injected key is an operator convenience, not
   user authentication.
+- `Features:ProxyWriteKeyEnabled` records that the local proxy injects the write key. The API
+  refuses to start with it set outside Development/Testing, so a public deployment cannot silently
+  hand the key to every visitor.
 - Outside Development/Testing the API refuses to start with `WritesEnabled=true` and
   `RequireWriteKey=false`. The demo Terraform validates `writes_enabled=false`, so the public
   deployment cannot accidentally enable writes.

@@ -568,6 +568,35 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
     }
 
     [Fact]
+    public async Task Two_trusted_proxy_hops_resolve_the_client_address_for_the_rate_limit()
+    {
+        using var limitedFactory = new MeterWatchAppFactory(postgres.ConnectionString)
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("RateLimiting:ApiPermitLimit", "1");
+                builder.UseSetting("RateLimiting:ApiWindowSeconds", "60");
+            });
+        var client = limitedFactory.CreateClient();
+
+        async Task<HttpResponseMessage> GetAsync(string forwardedFor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/config");
+            request.Headers.Add("X-Forwarded-For", forwardedFor);
+            return await client.SendAsync(request);
+        }
+
+        // The immediate peer is loopback (nginx in the test). The rightmost entry is the trusted
+        // ingress (10.20.0.5); the first entry is the client.
+        var first = await GetAsync("198.51.100.20, 10.20.0.5");
+        var second = await GetAsync("198.51.100.21, 10.20.0.5");
+        var third = await GetAsync("198.51.100.20, 10.20.0.5");
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+    }
+
+    [Fact]
     public async Task Unknown_meter_readings_return_not_found()
     {
         var client = _factory.CreateClient();

@@ -213,6 +213,8 @@ validation rejects `writes_enabled=true`.
 
 Do not enable `ExplorerWritesEnabled` on a publicly reachable web tier. The local nginx proxy injects
 the write key for the private write flow, which is an operator convenience, not user authentication.
+`Features:ProxyWriteKeyEnabled` records that this injection is active; the API refuses to start with
+it set outside Development/Testing.
 
 ### Anomaly rule
 
@@ -267,7 +269,7 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 66 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 72 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
 service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 22 protocol
