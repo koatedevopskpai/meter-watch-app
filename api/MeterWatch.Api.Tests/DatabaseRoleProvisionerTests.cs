@@ -12,11 +12,12 @@ namespace MeterWatch.Api.Tests;
 public sealed class DatabaseRoleProvisionerTests(PostgresFixture postgres)
 {
     [Fact]
-    public async Task Runtime_role_can_insert_audit_but_cannot_change_or_drop_it()
+    public async Task Runtime_role_can_run_the_real_queries_and_cannot_tamper()
     {
         var database = $"role_{Guid.NewGuid():N}";
         var role = $"role_{Guid.NewGuid():N}";
         const string password = "TestRuntimePassword123";
+        const string newPassword = "TestRuntimePassword456";
 
         var adminConnectionString = new NpgsqlConnectionStringBuilder(postgres.ConnectionString)
         {
@@ -33,7 +34,7 @@ public sealed class DatabaseRoleProvisionerTests(PostgresFixture postgres)
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:MeterWatch"] = adminConnectionString,
-                ["Seed:Enabled"] = "false",
+                ["Seed:Enabled"] = "true",
             })
             .Build();
 
@@ -60,6 +61,43 @@ public sealed class DatabaseRoleProvisionerTests(PostgresFixture postgres)
             await using var runtime = new NpgsqlConnection(runtimeConnectionString);
             await runtime.OpenAsync();
 
+            // Real read paths.
+            Assert.True(Convert.ToInt64(await ScalarAsync(runtime, "SELECT count(*) FROM properties")) >= 3);
+            Assert.True(Convert.ToInt64(await ScalarAsync(runtime, "SELECT count(*) FROM meters")) >= 7);
+            var meterId = (Guid)(await ScalarAsync(runtime, "SELECT id FROM meters ORDER BY serial_number LIMIT 1"))!;
+
+            // The reading insert path.
+            await ExecuteAsync(
+                runtime,
+                """
+                INSERT INTO meter_readings (id, meter_id, reading_date, value, source, recorded_at)
+                VALUES (@id, @meter, @date, @value, 1, now())
+                """,
+                ("id", Guid.NewGuid()),
+                ("meter", meterId),
+                ("date", new DateOnly(2025, 1, 15)),
+                ("value", 10.123m));
+
+            // The chat budget upsert path, twice.
+            var budgetDay = new DateOnly(2025, 1, 15);
+            for (var index = 0; index < 2; index++)
+            {
+                await ExecuteAsync(
+                    runtime,
+                    """
+                    INSERT INTO chat_budget (day, used) VALUES (@day, 1)
+                    ON CONFLICT (day) DO UPDATE SET used = chat_budget.used + 1
+                    WHERE chat_budget.used < 50
+                    """,
+                    ("day", budgetDay));
+            }
+
+            Assert.Equal(2, Convert.ToInt32(await ScalarAsync(
+                runtime,
+                "SELECT used FROM chat_budget WHERE day = @day",
+                ("day", budgetDay))));
+
+            // The audit insert path, then the append-only boundary.
             await ExecuteAsync(
                 runtime,
                 """
@@ -70,7 +108,36 @@ public sealed class DatabaseRoleProvisionerTests(PostgresFixture postgres)
 
             await AssertDeniedAsync(runtime, "UPDATE audit_events SET actor = 'changed'");
             await AssertDeniedAsync(runtime, "DELETE FROM audit_events");
+            await AssertDeniedAsync(runtime, "UPDATE meter_readings SET value = 1");
+            await AssertDeniedAsync(runtime, "DELETE FROM meter_readings");
             await AssertDeniedAsync(runtime, "CREATE TABLE should_fail (id int)");
+
+            // Rerunning the provisioner resets the password and keeps the grants.
+            await using (var scope = provider.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<MeterWatchDbContext>();
+                await DatabaseRoleProvisioner.ProvisionAsync(db, role, newPassword, database);
+            }
+
+            var newPasswordConnectionString = new NpgsqlConnectionStringBuilder(runtimeConnectionString)
+            {
+                Password = newPassword,
+            }.ConnectionString;
+            await using (var newPasswordConnection = new NpgsqlConnection(newPasswordConnectionString))
+            {
+                await newPasswordConnection.OpenAsync();
+                Assert.Equal(1, Convert.ToInt32(await ScalarAsync(newPasswordConnection, "SELECT 1")));
+            }
+
+            var oldPasswordConnectionString = new NpgsqlConnectionStringBuilder(runtimeConnectionString)
+            {
+                Password = password,
+            }.ConnectionString;
+            await using (var oldPasswordConnection = new NpgsqlConnection(oldPasswordConnectionString))
+            {
+                var exception = await Assert.ThrowsAsync<PostgresException>(() => oldPasswordConnection.OpenAsync());
+                Assert.Equal("28P01", exception.SqlState);
+            }
         }
         finally
         {
@@ -90,6 +157,20 @@ public sealed class DatabaseRoleProvisionerTests(PostgresFixture postgres)
         }
 
         await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<object?> ScalarAsync(
+        NpgsqlConnection connection,
+        string sql,
+        params (string Name, object Value)[] parameters)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return await command.ExecuteScalarAsync();
     }
 
     private static async Task AssertDeniedAsync(NpgsqlConnection connection, string sql)

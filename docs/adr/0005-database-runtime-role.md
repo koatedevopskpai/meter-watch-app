@@ -69,15 +69,21 @@ REVOKE UPDATE, DELETE ON audit_events FROM meterwatch_app;
 
 ## Verification
 
-- `DatabaseRoleProvisionerTests.Runtime_role_can_insert_audit_but_cannot_change_or_drop_it`
-  connects as the generated role and proves:
-  - `INSERT` into `audit_events` succeeds.
-  - `UPDATE` and `DELETE` on `audit_events` fail with PostgreSQL `42501`.
-  - `CREATE TABLE` fails.
-- The audit replay and idempotency tests still pass under the admin test fixture.
-- Live deployment `2afe662`: the bootstrap job completed, the API secret points at
-  `postgres-runtime-connection-string`, readiness is healthy and the verifier is 23/23. No
-  `permission denied`/`42501` entries appeared in the API traces after the deploy.
+- `DatabaseRoleProvisionerTests.Runtime_role_can_run_the_real_queries_and_cannot_tamper`
+  creates a fresh database, migrates, seeds and provisions the role, then connects as the runtime
+  and proves:
+  - the real SELECT paths work;
+  - a reading insert works;
+  - the chat-budget upsert works twice and reaches `used=2`;
+  - audit `INSERT` works;
+  - `UPDATE`/`DELETE` on audit and readings, and `CREATE TABLE`, fail with `42501`;
+  - re-provisioning resets the password and keeps the grants; the old password gets `28P01`.
+- This covers a from-scratch database/role setup inside the Testcontainers fixture. The Azure
+  deployment `2afe662` was an in-place update; a from-scratch Azure deploy was not run because the
+  demo window is fixed.
+- The live deployment's API secret points at `postgres-runtime-connection-string`, readiness is
+  healthy and the verifier is 23/23. No `permission denied`/`42501` entries appeared in the API
+  traces after the deploy.
 
 ## Consequences
 
@@ -100,3 +106,19 @@ The provisioner and Terraform wiring are in place. The bootstrap job creates the
 migrations and seeding; the API starts with the runtime connection. If the bootstrap job fails
 before the role exists, the API revision cannot become ready until the job is rerun — that is the
 intended fail-closed behaviour.
+
+## Migration checklist
+
+- A new table or column used by the API runtime needs a matching grant in
+  `DatabaseRoleProvisioner` in the same change.
+- Rerun the bootstrap job after the migration; the provisioner reapplies the grant inventory.
+- Add or extend the role-boundary test for the new read/write path.
+- Do not grant `UPDATE`/`DELETE` on `audit_events`, `TRUNCATE`, `DROP` or schema `CREATE` to the
+  runtime role.
+
+## Blast radius
+
+The runtime can still insert audit and reading rows and reset `chat_budget.used` through its
+`UPDATE` grant. The role limits the blast radius; it is not tamper-proof. Audit/read outliers still
+need monitoring, and the bootstrap admin remains the only path that can change the audit table
+definition or delete rows.

@@ -16,6 +16,8 @@ follow the layer gates it describes.
   that bypasses the audit writer.
 - Audit actor and correlation id are server-assigned. Do not reintroduce trust in `X-Actor` or
   `X-Correlation-Id`; `X-Client` is only a channel label set by the sidecar or nginx.
+- A new table or column used by the API needs a matching grant in `DatabaseRoleProvisioner` and a
+  bootstrap rerun. Never grant `UPDATE`/`DELETE` on `audit_events` to the runtime role.
 - Keep evidence factual: name the command, the commit, the observed result and any skipped checks.
 - Run the PR CI (`.github/workflows/ci.yml`) before proposing a merge. It includes the container
   image scan.
