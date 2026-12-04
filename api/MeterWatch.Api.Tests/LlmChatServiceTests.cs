@@ -109,6 +109,74 @@ public sealed class LlmChatServiceTests
     }
 
     [Fact]
+    public async Task Chat_never_offers_write_tools_even_when_they_are_enabled()
+    {
+        var handler = new StubHandler();
+        var configuration = BuildConfiguration(
+            budget: 50,
+            writesEnabled: true,
+            explorerWritesEnabled: true);
+
+        await CreateService(handler, configuration: configuration).ChatAsync(
+            [new LlmChatMessage("user", "Which meters are abnormal?")],
+            CancellationToken.None);
+
+        using var request = JsonDocument.Parse(handler.ChatRequests[0]);
+        var toolNames = request.RootElement.GetProperty("tools")
+            .EnumerateArray()
+            .Select(tool => tool.GetProperty("function").GetProperty("name").GetString())
+            .ToList();
+
+        Assert.Contains("find_abnormal_use", toolNames);
+        Assert.DoesNotContain("record_reading", toolNames);
+        Assert.DoesNotContain("preview_reading", toolNames);
+    }
+
+    [Fact]
+    public async Task Chat_never_executes_a_write_tool_even_when_writes_are_enabled()
+    {
+        var handler = new StubHandler
+        {
+            ChatResponseFactory = call => call == 1
+                ? ToolCall("record_reading", "{}")
+                : Answer("I cannot write readings."),
+        };
+        var configuration = BuildConfiguration(
+            budget: 50,
+            writesEnabled: true,
+            explorerWritesEnabled: true);
+
+        var result = await CreateService(handler, configuration: configuration).ChatAsync(
+            [new LlmChatMessage("user", "Add a reading")],
+            CancellationToken.None);
+
+        var trace = Assert.Single(result.ToolCalls);
+        Assert.True(trace.IsError);
+        Assert.Equal("tool_not_allowed", trace.ErrorCode);
+        Assert.DoesNotContain("record_reading", handler.ToolsCallNames);
+    }
+
+    [Fact]
+    public async Task Unparseable_tool_arguments_are_invalid_arguments_not_a_broken_trace()
+    {
+        var handler = new StubHandler
+        {
+            ChatResponseFactory = call => call == 1
+                ? ToolCall("find_abnormal_use", "not-json")
+                : Answer("I could not use that tool."),
+        };
+
+        var result = await CreateService(handler).ChatAsync(
+            [new LlmChatMessage("user", "Which meters are abnormal?")],
+            CancellationToken.None);
+
+        var trace = Assert.Single(result.ToolCalls);
+        Assert.True(trace.IsError);
+        Assert.Equal("invalid_arguments", trace.ErrorCode);
+        Assert.Equal(JsonValueKind.Object, trace.Arguments.ValueKind);
+    }
+
+    [Fact]
     public async Task Denied_tool_is_reported_as_unavailable_not_as_an_exception()
     {
         var handler = new StubHandler
@@ -179,7 +247,7 @@ public sealed class LlmChatServiceTests
             [new LlmChatMessage("user", "first")],
             CancellationToken.None);
 
-        var exception = await Assert.ThrowsAsync<LlmUnavailableException>(() =>
+        var exception = await Assert.ThrowsAsync<ChatBudgetExhaustedException>(() =>
             service.ChatAsync(
                 [new LlmChatMessage("user", "second")],
                 CancellationToken.None));
@@ -337,14 +405,17 @@ public sealed class LlmChatServiceTests
     private static IConfiguration BuildConfiguration(
         int budget,
         int maxToolCalls = 2,
-        int maxAttempts = 1)
+        int maxAttempts = 1,
+        bool writesEnabled = false,
+        bool explorerWritesEnabled = false)
     {
         return new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Mcp:Enabled"] = "true",
                 ["Mcp:ServerUrl"] = "http://mcp.test/mcp",
-                ["Features:WritesEnabled"] = "false",
+                ["Features:WritesEnabled"] = writesEnabled.ToString(),
+                ["Features:ExplorerWritesEnabled"] = explorerWritesEnabled.ToString(),
                 ["LlmChat:Enabled"] = "true",
                 ["LlmChat:ApiKey"] = "test-key",
                 ["LlmChat:BaseUrl"] = "http://llm.test/v1",
@@ -447,6 +518,7 @@ public sealed class LlmChatServiceTests
             {"jsonrpc":"2.0","id":1,"result":{"tools":[
               {"name":"find_abnormal_use","description":"Find","inputSchema":{"type":"object"},"outputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
               {"name":"list_properties","description":"List","inputSchema":{"type":"object"},"outputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},
+              {"name":"preview_reading","description":"Preview","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true,"destructiveHint":false}},
               {"name":"record_reading","description":"Write","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":false,"destructiveHint":true}}
             ]}}
             """;
@@ -463,6 +535,8 @@ public sealed class LlmChatServiceTests
 
         public List<string> ChatRequests { get; } = [];
 
+        public List<string> ToolsCallNames { get; } = [];
+
         private int _chatCalls;
 
         protected override async Task<HttpResponseMessage> SendAsync(
@@ -477,6 +551,15 @@ public sealed class LlmChatServiceTests
             {
                 using var document = JsonDocument.Parse(body);
                 var method = document.RootElement.GetProperty("method").GetString();
+                if (method == "tools/call")
+                {
+                    var name = document.RootElement.GetProperty("params").GetProperty("name").GetString();
+                    if (name is not null)
+                    {
+                        ToolsCallNames.Add(name);
+                    }
+                }
+
                 return method switch
                 {
                     "initialize" => Json("""

@@ -86,6 +86,16 @@ tool trace. The service abstains when no successful tool result supports an answ
 from the tool data rather than trusting the model, retries transient provider failures, and uses a
 database-backed daily budget shared across replicas.
 
+Chat only offers and executes the five read tools, even when writes are enabled; a hallucinated
+`preview_reading` or `record_reading` call is refused at the execution boundary. It keeps the newest
+eight messages, treats unparseable tool arguments as `invalid_arguments`, and returns `429` with
+`Retry-After` when the daily budget is exhausted.
+
+Grounding is structural: an answer is accepted when at least one tool call succeeded, and `sources`
+lists the entities from those results. It does not verify that every number in the answer matches
+tool output, and it does not know which sources the answer actually cited. The daily budget counts
+chat requests, not provider turns or tokens, so it is a request cap rather than a hard cost cap.
+
 ## Architecture
 
 ```text
@@ -272,7 +282,7 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 77 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 86 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
 service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 22 protocol

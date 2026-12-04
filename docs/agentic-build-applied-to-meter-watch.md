@@ -21,26 +21,30 @@ This section was moved out of the shared template so the standard stays project-
 | Layer | State |
 |---|---|
 | 0 | Deterministic domain, EF Core schema, seeded data and API |
-| 1 | Strict JSON answer contract, explicit stop reasons, request timeout, caller cancellation, transient-provider retry, tool/token caps and a database-backed daily budget |
-| 2 | Answers carry deterministically extracted sources and an abstention flag; the system prompt treats tool output as data, never instructions |
+| 1 | Strict JSON answer contract, explicit stop reasons, request timeout, caller cancellation, transient-provider retry, read-only tool list, newest-eight message window, invalid-argument handling, tool/token caps and a database-backed daily budget that returns `429` when exhausted |
+| 2 | Answers carry deterministically extracted sources and an abstention flag; the system prompt treats tool output as data, never instructions. Grounding is structural (any successful tool result), not numeric claim verification |
 | 3 | Five read-only MCP tools plus guarded `preview_reading` / `record_reading` in private mode; input/output schemas, fixed allowlist, timeouts, redacted errors and a per-call audit event |
 | 4 | Not implemented; no memory layer |
 | 5 | Guarded write: short-lived HMAC confirmation token, exact-value binding, proposal-id idempotency key, service-key gate, one transactional audit row; no user identity or assignee approval UI |
 | 6 | Not implemented; no document or photo intake |
-| 7 | 77 API, 22 MCP server, 6 web tests; adversarial map; 23/23 live verifier; 24 live browser checks; raw stdio session |
-| 8 | Service key for writes/private chat, global API rate limit, 5xx/latency alerts, runbook, SHA-pinned CI actions and Trivy image scans; no user auth or trusted per-client edge limit |
+| 7 | 86 API, 22 MCP server, 6 web tests; adversarial map; 23/23 live verifier; 24 live browser checks; raw stdio session |
+| 8 | Service key for writes/private chat, explicit local-override guard, proxy-write marker, forwarded per-client API rate limit, 5xx/latency alerts, runbook, SHA-pinned CI actions and Trivy image scans; the limiter is per replica and there is no user auth |
 
 Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), including the
 [MCP Explorer screenshots](../evidence/phase-5/mcp-desktop-1440.png), the
 [live tool call](../evidence/phase-5/mcp-live-call.json), the
 [raw stdio session](../evidence/phase-5/stdio-session.md), the
 [adversarial test map](../evidence/phase-5/adversarial-tests.md), the
-[guarded write evidence](../evidence/phase-5/guarded-writes.md) and the
-[controls evidence](../evidence/phase-5/controls.md). The repository also has PR CI for the .NET,
-web, Terraform and container-scan checks.
+[guarded write evidence](../evidence/phase-5/guarded-writes.md), the
+[controls evidence](../evidence/phase-5/controls.md) and the
+[chat review evidence](../evidence/phase-5/chat-review.md). The repository also has PR CI for the
+.NET, web, Terraform, e2e, CodeQL, secret-scan and container-scan checks.
 
 ## Remaining gaps against the standard
 
+- **Layer 2:** grounding is structural: the answer is accepted when any tool call succeeds, numbers
+  are not verified against tool output, and `sources` lists every entity from successful results
+  rather than claim-level citations.
 - **Layer 3:** the fixed allowlist is intersected with the server's annotations, but the MCP server
   and gateway are separate processes and must stay in sync. A contract test covers the catalogue.
 - **Layer 4:** no memory or user preferences. This is deliberate; there is no consented data to

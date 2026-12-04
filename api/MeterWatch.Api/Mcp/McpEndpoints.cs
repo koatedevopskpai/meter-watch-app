@@ -227,25 +227,14 @@ public static class McpEndpoints
                     statusCode: StatusCodes.Status401Unauthorized);
             }
 
-            if (body.ValueKind != JsonValueKind.Object
-                || !body.TryGetProperty("messages", out var messagesElement)
-                || messagesElement.ValueKind != JsonValueKind.Array
-                || messagesElement.GetArrayLength() == 0)
-            {
-                return Results.BadRequest(new { error = "validation_failed", detail = "messages are required." });
-            }
-
-            var messages = messagesElement.EnumerateArray()
-                .Take(8)
-                .Select(message => new LlmChatMessage(
-                    message.TryGetProperty("role", out var role) ? role.GetString() ?? "user" : "user",
-                    message.TryGetProperty("content", out var content) ? content.GetString() ?? string.Empty : string.Empty))
-                .Where(message => !string.IsNullOrWhiteSpace(message.Content))
-                .ToList();
-
+            var messages = ChatRequestReader.ReadMessages(body);
             if (messages.Count == 0)
             {
-                return Results.BadRequest(new { error = "validation_failed", detail = "messages are empty." });
+                return Results.BadRequest(new
+                {
+                    error = "validation_failed",
+                    detail = "messages are required and must not be empty.",
+                });
             }
 
             try
@@ -277,6 +266,13 @@ public static class McpEndpoints
                     }),
                     usage = result.Usage,
                 });
+            }
+            catch (ChatBudgetExhaustedException exception)
+            {
+                context.Response.Headers.RetryAfter = "60";
+                return Results.Json(
+                    new { error = "chat_budget_exhausted", detail = exception.Message },
+                    statusCode: StatusCodes.Status429TooManyRequests);
             }
             catch (LlmUnavailableException exception)
             {

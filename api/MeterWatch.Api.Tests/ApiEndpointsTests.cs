@@ -4,9 +4,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MeterWatch.Api.Contracts;
+using MeterWatch.Api.Data;
 using MeterWatch.Api.Domain;
 using MeterWatch.Api.Mcp;
 using MeterWatch.Api.Security;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 namespace MeterWatch.Api.Tests;
@@ -572,6 +574,41 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
 
         var allowed = await client.SendAsync(allowedRequest);
         Assert.Equal(HttpStatusCode.BadGateway, allowed.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_exhausted_chat_budget_returns_429()
+    {
+        var options = new DbContextOptionsBuilder<MeterWatchDbContext>()
+            .UseNpgsql(postgres.ConnectionString)
+            .Options;
+        await using var db = new MeterWatchDbContext(options);
+        await db.ChatBudgetDays.ExecuteDeleteAsync();
+
+        try
+        {
+            using var factory = new MeterWatchAppFactory(
+                postgres.ConnectionString,
+                chatEnabled: true,
+                chatDailyBudget: 1);
+            var client = factory.CreateClient();
+            var body = new
+            {
+                messages = new[] { new { role = "user", content = "hello" } },
+            };
+
+            // The provider is unreachable, but the first request reserves the only budget slot.
+            var first = await client.PostAsJsonAsync("/api/mcp/chat", body);
+            var second = await client.PostAsJsonAsync("/api/mcp/chat", body);
+
+            Assert.Equal(HttpStatusCode.BadGateway, first.StatusCode);
+            Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+            Assert.True(second.Headers.Contains("Retry-After"));
+        }
+        finally
+        {
+            await db.ChatBudgetDays.ExecuteDeleteAsync();
+        }
     }
 
     [Fact]
