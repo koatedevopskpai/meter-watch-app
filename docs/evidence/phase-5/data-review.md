@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Scope: seeder, bootstrapper, migrations, schema constraints and audit storage
-- Status: the decimal finding is fixed and deployed in `5e99e48`; the runtime role and audit boundary are implemented in ADR 0005
+- Status: decimal precision fixed in `5e99e48`; runtime role and audit boundary implemented and deployed in `2afe662`
 
 ## Findings
 
@@ -54,7 +54,8 @@ Tests:
 
 ## Not verified
 
-- A live bootstrap/runtime readiness run is recorded after deployment.
+- Live deployment `2afe662`: bootstrap completed, the API secret points to `postgres-runtime-connection-string`, readiness is healthy and the verifier is 23/23.
+- No `permission denied` / `42501` entries appeared in the API traces after the deploy.
 - The web components remain outside this review.
 
 ## Local results

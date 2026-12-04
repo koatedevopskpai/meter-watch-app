@@ -75,7 +75,9 @@ REVOKE UPDATE, DELETE ON audit_events FROM meterwatch_app;
   - `UPDATE` and `DELETE` on `audit_events` fail with PostgreSQL `42501`.
   - `CREATE TABLE` fails.
 - The audit replay and idempotency tests still pass under the admin test fixture.
-- A live bootstrap run and runtime readiness check are recorded in the deployment evidence.
+- Live deployment `2afe662`: the bootstrap job completed, the API secret points at
+  `postgres-runtime-connection-string`, readiness is healthy and the verifier is 23/23. No
+  `permission denied`/`42501` entries appeared in the API traces after the deploy.
 
 ## Consequences
 
