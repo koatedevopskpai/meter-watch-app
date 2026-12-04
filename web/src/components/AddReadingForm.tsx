@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, api, type MeterSummary, type ReadingPreview } from '../api';
+import { formatDate, formatReadingValue } from '../lib/format';
 
 interface AddReadingFormProps {
   meter: MeterSummary;
@@ -121,12 +122,12 @@ export function AddReadingForm({ meter, onAdded }: AddReadingFormProps) {
           <dl>
             <div>
               <dt>Date</dt>
-              <dd>{readingDate}</dd>
+              <dd>{formatDate(preview.readingDate)}</dd>
             </div>
             <div>
               <dt>Value</dt>
               <dd>
-                {Number(value).toLocaleString()} {meter.unit}
+                {formatReadingValue(preview.value)} {meter.unit}
               </dd>
             </div>
             <div>

@@ -10,6 +10,7 @@ using MeterWatch.Api.Mcp;
 using MeterWatch.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MeterWatch.Api.Tests;
 
@@ -290,6 +291,28 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
 
         Assert.True(preview.Preview.Valid);
         Assert.NotNull(preview.Preview.ConfirmationToken);
+    }
+
+    [Fact]
+    public async Task Preview_echoes_the_values_the_token_binds()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+
+        var preview = await PreviewAsync(client, meter.Id, "2024-06-29", 100.123m);
+
+        Assert.True(preview.Preview.Valid);
+        Assert.Equal(new DateOnly(2024, 6, 29), preview.Preview.ReadingDate);
+        Assert.Equal(100.123m, preview.Preview.Value);
+
+        var tokens = _factory.Services.GetRequiredService<ConfirmationTokenService>();
+        Assert.True(tokens.TryRead(
+            preview.Preview.ConfirmationToken!,
+            meter.Id,
+            out var proposal,
+            out _));
+        Assert.Equal(proposal!.ReadingDate, preview.Preview.ReadingDate);
+        Assert.Equal(proposal.Value, preview.Preview.Value);
     }
 
     [Fact]

@@ -53,6 +53,8 @@ public sealed record ReadingPreviewDto(
     bool Valid,
     IReadOnlyList<string> Errors,
     MeterPreviewDto? Meter,
+    DateOnly ReadingDate,
+    decimal Value,
     bool Duplicate,
     decimal? PreviousReading,
     decimal? BaselineAverage,

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatPercent, formatValue, percentChange } from './format';
+import {
+  formatDate,
+  formatPercent,
+  formatReadingValue,
+  formatValue,
+  percentChange,
+} from './format';
 
 describe('format helpers', () => {
   it('formats ISO dates without timezone drift', () => {
@@ -8,6 +14,10 @@ describe('format helpers', () => {
 
   it('formats values with thousands separators and one decimal', () => {
     expect(formatValue(4200.54)).toBe('4,200.5');
+  });
+
+  it('keeps up to three decimals for a signed reading value', () => {
+    expect(formatReadingValue(100.123)).toBe('100.123');
   });
 
   it('computes and formats percentage change', () => {

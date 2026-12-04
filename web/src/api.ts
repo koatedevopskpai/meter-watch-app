@@ -140,6 +140,8 @@ export interface ReadingPreview {
     propertyId: string;
     propertyName: string;
   } | null;
+  readingDate: string;
+  value: number;
   duplicate: boolean;
   previousReading: number | null;
   baselineAverage: number | null;
