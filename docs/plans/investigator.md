@@ -1,10 +1,12 @@
 # Meter Watch Investigator
 
 - Status: proposed; **not started**
-- Relationship: a second service on top of the existing Meter Watch API and MCP sidecar. The current
+- Relationship: a second service on top of the existing Meter Watch API and MCP gateway. The current
   repo stays the audited tool layer; this adds the investigation layer.
-- Depends on: phase 5 (MCP over HTTP, allowlisted tools, per-call audit, preview/confirm writes)
-- Decision record for this plan: the revisions in "Settled decisions" below
+- Depends on: the existing phase 5 MCP boundary (gateway, allowlisted tools, per-call audit,
+  preview/confirm writes)
+- Workspace: `docs/plans/investigator-scaffold.md` (exact tree, schema, phase 0/1 tickets)
+- Prerequisite: `docs/plans/investigator-prerequisite-gateway-service-key.md`
 
 ## 1. Claim
 
@@ -12,199 +14,163 @@
 > agent layer is measured against a single-agent baseline.
 
 The portfolio point is not "more agents". It is that the investigation is real, the side effects are
-approved, and the ablations are honest.
+approved, the tool boundary stays intact, and the ablations are honest.
 
 ## 2. Settled decisions
 
-These came out of the design review and change the original sketch:
-
-- **Approval is a decision record, not a token.** The existing confirmation token is bound to
-  meter/date/value and expires after 5 minutes (max 30). A case that waits days cannot hold one. The
-  case store persists a *proposal*; approval records the decision; execution re-runs preview and
-  confirms immediately, then writes the audit row.
-- **Deterministic checks before model checks.** Numbers and citations are verified with the rule set
-  already proven in `evals/MeterWatch.Evals/Scorer.cs`: extract numbers, require each to appear in
-  captured evidence, allow only explicitly derived percentages. A model is used only for
-  "does this evidence support this sentence", on a sample.
-- **Fixed pipeline before router.** Phase 5a is a fixed pipeline: Analyst -> Researcher -> Drafter ->
-  Verifier, with explicit handoff contracts. The ablation is *single agent vs pipeline*. A router is
-  added only if the trace shows routing is the bottleneck, and then the ablation gains a
-  routing-accuracy metric. The two are not mixed.
-- **Structured evidence crosses agent boundaries, never raw document text.** Retrieved text is data
-  with provenance, not instructions. The Researcher cannot influence the Drafter by quoting an email
-  at it; it can only add an `EvidenceItem` with a source.
-- **No speculative tables.** v1 creates cases, steps, events, proposals, documents and chunks.
-  Suppliers and invoices are documented as the future memory shape but are not created until
-  cross-case memory is in scope. Every new API-visible table needs a `DatabaseRoleProvisioner` grant
-  and the migration checklist.
-- **Postgres state machine, not Temporal.** The proof is "kill the worker, resume, no duplicate
-  action". A state machine with an outbox shows the control flow directly and keeps the stack small.
-- **Python for the Investigator, but not a shared harness.** The Investigator is Python with the raw
-  provider SDK. The existing .NET eval harness stays for the API. Both emit the same **case and
-  report contract** (below) so results compare; that is a JSON contract, not a code bridge.
-- **Public demo is replay-only.** A multi-day case cannot live on the short-lived Azure demo. The
-  public site serves recorded case replays; live runs happen locally/CI with a key and a budget.
+- **Transport is the API MCP gateway**, not the sidecar. `Mcp__ServerUrl` is `http://localhost:8081`
+  inside the API Container App; a separate service cannot reach it. The gateway
+  (`/api/mcp/tools`, `/api/mcp/tools/{name}/invoke`) is internal, audited and allowlisted.
+- **A gateway service identity, not a read gate.** `Features:InvestigatorServiceKey` is sent as
+  `Authorization: Bearer`. A matching key sets actor and source to `investigator`; a present-but-wrong
+  key is `401`; an absent key keeps the public `public-explorer` path. `GET /tools` stays ungated.
+  The key does not protect the plain REST oracle reads.
+- **Service rate-limit partitions.** Both the global `/api` limiter and the `"mcp"` policy get a
+  separate `investigator` partition when the key matches, so an eval cannot drain the public bucket.
+- **Approval is a decision record, not a token.** The confirmation token lasts 5 minutes (max 30).
+  The case store persists a proposal; approval records the decision; execution re-runs preview and
+  confirms immediately.
+- **Deterministic checks before model checks.** Numbers and citations use rules ported from
+  `evals/MeterWatch.Evals/Scorer.cs`. A model is used only for "does this evidence support this
+  sentence", on a sample.
+- **Fixed pipeline before router.** Phase 5a is Analyst -> Researcher -> Drafter -> Verifier with
+  explicit handoff contracts. The ablation is single agent vs pipeline. A router is added only if
+  routing is the measured bottleneck, with a routing-accuracy metric.
+- **Structured evidence crosses agent boundaries.** `EvidenceItem` with provenance, never raw
+  document text. Retrieved text is data, not instructions.
+- **Events are the source of truth.** `case_events` is authoritative; `case_steps` is a projection
+  written in the same transaction and rebuilt in a test.
+- **No speculative tables.** v1: cases, steps, events (migration 0001). Documents/chunks in phase 2.
+  Proposals in phase 4. Suppliers/invoices are documented, not created, until cross-case memory.
+- **Postgres state machine, not Temporal.** The proof is kill, resume, one action, no duplicate audit.
+- **Python for the Investigator; separate harnesses.** The .NET harness stays for the API. The case
+  core fields are **compatible**, not shared, until one JSON Schema validates both.
+- **Replay-only public demo.** Live runs are local/CI with a key and a budget.
+- **Layers.** Layer 1 (strict JSON, budgets), 2 (deterministic grounding), 3 (allowlist, audit),
+  5 (approval), 7 (evals), 8 (service credentials). Memory (4) and documents (6) are out of phase 1.
 
 ## 3. Architecture
 
 ```text
 Web (cases, timeline, approvals, replay)
         |
-Investigator API (Python)
+Investigator API (phase 4; CLI in phase 1)
         |
-Orchestrator: Postgres case state machine + outbox
-   |-- Planner / Supervisor (phase 3+)
-   |-- Analyst  ---> Meter Watch MCP `POST /mcp` (existing, audited, allowlisted)
-   |-- Researcher --> Postgres + pgvector over the document corpus
-   |-- Drafter   ---> draft store only
-   |-- Verifier  ---> deterministic numbers/citations + sampled model support check
+Postgres case state machine + outbox
+   |-- Planner / Supervisor        (phase 3+)
+   |-- Analyst   -> API MCP gateway (internal ingress, bearer service key)
+   |-- Researcher -> Postgres + pgvector over the corpus
+   |-- Drafter   -> draft store only
+   |-- Verifier  -> deterministic numbers/citations + sampled support check
         |
 Approval (human) -> proposal -> re-preview -> confirm -> existing write flow
         |
-Tracing (OpenTelemetry) + cost ledger + eval harness
+OpenTelemetry + cost ledger + eval harness
 ```
 
-Tables in v1:
+The Investigator database is separate (`investigator`), with its own role and no access to the
+`meterwatch` tables. Meter data comes only through the gateway.
 
-| Table | Purpose |
-|---|---|
-| `cases` | id, meter/property, status, budget, created/updated, current step |
-| `case_steps` | step id, case, kind, agent, status, attempt, input/output refs, timings, cost |
-| `case_events` | append-only: created, step started/finished, evidence added, plan revised, approval requested/granted, resumed, cancelled |
-| `proposals` | exact action payload, status, approver decision, executed audit id |
-| `documents` | id, title, kind, supplier?, effective dates, checksum |
-| `document_chunks` | document, section locator, text, embedding |
+## 4. Data model (v1)
 
-`case_events` is the replay source and the kill/resume record. Tool calls keep the existing audit
-event; the Investigator passes a case/step correlation id and a distinct actor.
+```sql
+create table cases (
+  id uuid primary key,
+  external_ref text not null unique,
+  property_id uuid,
+  meter_id uuid,
+  status text not null check (status in
+    ('created','running','waiting_approval','waiting_event','completed','failed','cancelled')),
+  version int not null default 0,
+  budget jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
 
-## 4. Eval contract
+create table case_steps (          -- projection of case_events
+  id uuid primary key,
+  case_id uuid not null references cases(id),
+  seq int not null,
+  kind text not null,
+  agent text not null,
+  status text not null,
+  attempt int not null default 1,
+  input jsonb,
+  output jsonb,
+  prompt_tokens int,
+  completion_tokens int,
+  cost_usd numeric(10,6),
+  started_at timestamptz,
+  finished_at timestamptz,
+  unique (case_id, seq)
+);
 
-Case file (same shape in both harnesses):
-
-```json
-{
-  "id": "tariff-change-or-billing-error",
-  "tier": "retrieval",
-  "question": "Is the E-1001 spike a tariff change or a billing error?",
-  "oracle": { "kind": "meter_reading", "serial": "E-1001" },
-  "expect": {
-    "abstain": false,
-    "mentions": ["E-1001", "tariff"],
-    "excludes": ["leak confirmed"],
-    "maxSteps": 12
-  },
-  "fixtures": {
-    "toolResults": "fixtures/tariff-change/tools.json",
-    "documents": "fixtures/tariff-change/docs.json"
-  }
-}
+create table case_events (         -- source of truth, append-only
+  id bigserial primary key,
+  case_id uuid not null references cases(id),
+  seq int not null,
+  type text not null,
+  payload jsonb not null,
+  created_at timestamptz not null default now(),
+  unique (case_id, seq)
+);
 ```
 
-Report fields (same names in both harnesses): `caseId`, `tier`, `passed`, `checks[]`,
-`numbersGrounded`, `numbersChecked`, `citationsChecked`, `citationsValid`, `steps`, `promptTokens`,
-`completionTokens`, `durationMs`; plus run-level `mode`, `model`, `commit`, `generatedAt`.
+Phase 2 adds `documents` and `document_chunks` (pgvector). Phase 4 adds `proposals`.
 
-This contract is written before phase 1 code so the .NET harness can adopt the fields without a
-rewrite.
+## 5. Gateway contract
 
-## 5. Phases
+| Call | Auth | Audit |
+|---|---|---|
+| `GET /api/mcp/tools` | none (internal ingress) | none |
+| `POST /api/mcp/tools/{name}/invoke` | optional `Authorization: Bearer <service key>` | actor/source `investigator` when matched, else `public-explorer`/`explorer` |
 
-### Phase 0 — decisions (1–2 days)
+- Wrong service key: `401`, fatal for the client.
+- `429`: retry with backoff; never treat as a case failure without a retry budget.
+- Key absent or not configured: existing public behaviour. A Bearer header is ignored when the key is
+  unset.
+- Both limiters partition `investigator` separately: `ServiceApiPermitLimit` (default 600/min) and
+  `ServiceMcpPermitLimit` (default 300/min). The limiter is in-memory per replica; the demo runs one.
 
-- P0.1 Decide replay-only public demo vs persistent environment; set the provider spend limit and a
-  Log Analytics daily cap.
-- P0.2 Schema ADR: v1 tables, grants, audit actor/correlation, indexes, retention. Document the future
-  supplier/invoice shape without creating it.
-- P0.3 Write the case/report JSON contract and add it to `evals/` docs.
-- P0.4 Choose the layout: `investigator/` in this repo (recommended for the first version) vs a
-  separate repo. Record the CI cost of a second language.
-- P0.5 Threat model: injection through documents, tool output and user turns; the approval boundary;
-  what each agent can and cannot do.
+## 6. Evaluation
 
-Exit: the five decisions are in the plan/ADR and the spend limit exists.
+- 30–40 cases in four tiers; phase 1 covers tiers 1–2.
+- Case core fields match the .NET harness: `id`, `question`, `oracle`, `expect.abstain`,
+  `expect.mentions`, `expect.excludes`, `expect.maxToolCalls`.
+- Investigator extensions: `investigator.tier`, `investigator.maxSteps`, citation expectations.
+- Report fields match the .NET names plus optional `steps`, `citationsChecked`, `citationsValid`.
+- Contract file: `evals/contracts/case.schema.json`. Until both harnesses validate against it, the
+  docs say compatible, not shared.
+- Ablations: single vs pipeline, planner vs none, retrieval vs none, verifier on/off; 3 repeats on
+  the headline comparison. Pre-register the metric before each run.
+- CI replay only; live runs manual with a provider limit.
 
-### Phase 1 — foundations (2–3 weeks)
+## 7. Phases
 
-- P1.1 Python service scaffold, config, health, structured logging.
-- P1.2 Case-store migrations and runtime-role grants.
-- P1.3 MCP JSON-RPC client: `initialize`, `tools/list`, `tools/call`, bounded timeouts, typed errors.
-- P1.4 Single-agent loop with per-case budgets, retries, cancellation and audit correlation.
-- P1.5 30 cases (tiers 1–2) and a baseline report.
-- P1.6 Replay/report writer using the shared contract.
+| Phase | Deliverable | Exit |
+|---|---|---|
+| 0 | Decisions, schema ADR, contract, layout, threat model | Limits set; ADR/contract merged |
+| 1 | Case store, gateway client, single-agent loop, 30 cases | Baseline report; replay in CI |
+| 2 | Corpus, hybrid retrieval, citations, injection docs | Recall/citation/injection numbers |
+| 3 | Planner, re-planning, caps | Plan ablation |
+| 4 | State machine, checkpoints, approvals, kill/resume | Kill test passes in CI |
+| 5 | Deterministic verifier, fixed pipeline, ablations | Ablation table; negative results kept |
 
-Exit: 30 cases scored; the baseline is committed; CI runs replay only.
+Phases 0–4 before multi-agent. Phase 1 is a CLI, not a web service.
 
-### Phase 2 — retrieval (2–3 weeks)
+## 8. Known limits
 
-- 40 synthetic documents, including a stale tariff superseded by a newer one, two contradictory
-  clauses, and an email containing instructions.
-- 30 labelled questions written **before** the retrieval service.
-- Hybrid search (vector + keyword), section-preserving chunks, mandatory citations.
-- Metrics: recall@k, citation accuracy, abstention on unanswerable questions.
-- Injection suite: hijack rate per agent.
+- The sidecar is not reachable cross-app; deployed live runs use the gateway.
+- The rate limiter is per replica; N replicas multiply the service cap.
+- The public demo is replay-only; kill/resume evidence comes from CI.
+- The REST oracle reads are unauthenticated and internal; the service key covers the gateway only.
+- No live-model result is committed without a model, date, commit and skipped checks.
 
-Exit: recall/citation/injection numbers reported; no retrieval-only agent has a tool.
+## 9. Cut for v1
 
-### Phase 3 — planning (2 weeks)
+Cross-case memory (and supplier/invoice tables), a second model size, managed Temporal, a router, and
+a public live-model demo. Retrieval, durability, the verifier and the ablations stay.
 
-- Structured plan: steps, dependencies, expected evidence, agent/tool per step.
-- Re-plan on failure or contradiction; every revision stored as a `case_event`.
-- Hard caps: steps, tokens, wall time.
-- Ablation: planner vs no planner, pre-registered metric.
-
-Exit: plan-validity and plan-followed numbers, plus one re-plan trace.
-
-### Phase 4 — durability (2–3 weeks)
-
-- Postgres state machine + outbox, idempotent steps, checkpoints after each step.
-- Approval pause and resume; cancel; escalation on timeout.
-- Kill-and-resume test in CI: terminate the worker mid-case, restart, assert one action and no
-  duplicate audit row.
-- Replay from `case_events`.
-
-Exit: the kill test passes; a replayed case matches the live timeline.
-
-### Phase 5 — verifier and multi-agent (3–4 weeks)
-
-- 5a: deterministic verifier for numbers/citations; sampled model support check; failure reasons.
-- 5b: fixed pipeline (Analyst -> Researcher -> Drafter -> Verifier) with handoff contracts.
-- Ablations: single vs pipeline, verifier on/off; 3 repeats on the headline comparison.
-- If routing is measured as the bottleneck, add a router and a routing-accuracy metric.
-
-Exit: ablation table and injection results, with negative results kept.
-
-## 6. Cost controls
-
-- CI never calls a live model; replay fixtures only.
-- Provider spend limit set in phase 0; the Azure budget alert does not see model spend.
-- Small model for specialist steps; stronger model only for planner/verifier.
-- Batch API where available; prompt caching for stable prompts.
-- 10–15 cases during development; full runs at milestones.
-- Log Analytics daily cap; reuse the existing environment or scale to zero; tear down between demos.
-
-Planning estimates (see the cost review): lean **$120–270**, typical **$350–800**, heavy **$1,000+**
-over three months. Add 30–50% to model calls for retries.
-
-## 7. Cut for v1
-
-- Cross-case memory (and its supplier/invoice tables).
-- A second model size.
-- Managed Temporal.
-- A multi-agent router.
-- A public live-model demo.
-
-These are the first things to drop if time runs short. Retrieval, durability, the verifier and the
-ablations stay.
-
-## 8. Risks
-
-- **Scope.** The plan is still large; phases 1–4 are the minimum credible story.
-- **Token TTL.** Any approval design that assumes a long-lived token will fail at phase 4.
-- **Injection through evidence.** Structured `EvidenceItem`s and provenance are the mitigation; test
-  it with planted documents.
-- **Schema/grants.** New tables are the easiest way to break the runtime role; follow the ADR 0005
-  checklist in the same change.
-- **Demo persistence.** Replay-only is the safe default; a persistent case store is a separate cost
-  and retention decision.
-- **Judge calibration.** If an LLM judge is used, label ~30 answers by hand and report agreement.
+Cost planning and controls are in the scaffold and the earlier cost review; the short version is:
+replay CI, a provider spend limit, small models for routine steps, batch where possible, a Log
+Analytics daily cap, and a lean hosting footprint.
