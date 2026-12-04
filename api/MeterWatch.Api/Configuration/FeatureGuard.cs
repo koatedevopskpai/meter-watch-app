@@ -8,6 +8,14 @@ public static class FeatureGuard
 {
     public static void Validate(FeatureOptions features)
     {
+        // Runs before the local-override return so a short service key cannot be hidden by it.
+        if (!string.IsNullOrWhiteSpace(features.InvestigatorServiceKey)
+            && features.InvestigatorServiceKey.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "Features:InvestigatorServiceKey must be at least 32 characters when set.");
+        }
+
         if (features.AllowUnsafeLocalOverrides)
         {
             return;

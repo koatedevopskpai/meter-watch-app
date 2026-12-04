@@ -1,6 +1,6 @@
 # Prerequisite ticket: MCP gateway service identity
 
-- Status: proposed; **not started**
+- Status: implemented in the gateway PR; tests below. No deploy required with the key unset.
 - Applies to: Meter Watch (API), not the Investigator
 - Blocks: any deployed live Investigator run; not phase 1 local
 - Parent plan: [investigator.md](investigator.md)

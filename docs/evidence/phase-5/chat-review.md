@@ -44,7 +44,7 @@ future work.
 ## Local results
 
 ```text
-86 API tests passed
-22 MCP tests passed
+105 API tests passed
+23 MCP tests passed
 24 web tests passed
 ```

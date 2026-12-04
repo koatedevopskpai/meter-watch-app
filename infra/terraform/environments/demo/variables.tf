@@ -143,3 +143,15 @@ variable "state_resource_group_name" {
   type        = string
   default     = "rg-meter-watch-tfstate"
 }
+
+variable "investigator_service_key" {
+  description = "Optional Investigator service identity for the MCP gateway. Empty disables it; 32+ characters when set."
+  type        = string
+  sensitive   = true
+  default     = ""
+
+  validation {
+    condition     = var.investigator_service_key == "" || length(var.investigator_service_key) >= 32
+    error_message = "investigator_service_key must be empty or at least 32 characters."
+  }
+}

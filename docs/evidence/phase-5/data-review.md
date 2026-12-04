@@ -53,7 +53,7 @@ Tests:
   fresh database, migrates, seeds and provisions the role, then proves the real SELECT paths, a
   reading insert, the chat-budget upsert, audit insert, password reset, and `42501` for
   audit/reading UPDATE or DELETE and `CREATE TABLE`.
-- 92 API tests and 23 MCP tests pass.
+- 105 API tests and 23 MCP tests pass.
 - Live deployment `2afe662`: bootstrap completed, the API secret points to
   `postgres-runtime-connection-string`, readiness is healthy and the verifier is 23/23.
 - No `permission denied` / `42501` entries appeared in the API traces after the deploy.
@@ -67,7 +67,7 @@ Tests:
 ## Local results
 
 ```text
-92 API tests passed
+105 API tests passed
 23 MCP tests passed
 24 web tests passed
 ```

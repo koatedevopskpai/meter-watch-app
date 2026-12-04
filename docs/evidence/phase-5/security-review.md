@@ -17,6 +17,21 @@
 | 6 | CI gaps | Added Playwright e2e, CodeQL, Gitleaks, a NuGet vulnerability audit, a non-root check and Trivy `CRITICAL,HIGH`. Dependabot now proposes non-runtime NuGet majors, including Swashbuckle. | `.github/workflows/ci.yml`, `.github/dependabot.yml` |
 | 7 | Local connection fallback, exposed Compose ports, disposed JSON document, “single-use” wording | Production requires `ConnectionStrings:MeterWatch`; Compose binds ports to `127.0.0.1`; the empty arguments document is disposed; the token is described as idempotent/replay-safe. | `Program.cs`, `docker-compose.yml`, `McpEndpoints.cs`, README/ADR |
 | 8 | The web tier sent no browser security headers | nginx sends a same-origin CSP, `nosniff`, `DENY` framing, `no-referrer`, a permissions policy and HSTS, all with `always`; `server_tokens off`. | `nginx.test.ts`, `Security headers present` and `Server version hidden` in the live verifier |
+| 9 | The MCP gateway had one audit actor and one shared rate-limit bucket for every caller | An optional service key identifies the Investigator on `invoke`: actor/source `investigator`, its own `api:investigator`/`mcp:investigator` partitions, 32-character minimum. The public Explorer path is unchanged, and the key never authorizes writes. | `A_valid_key_is_audited_as_the_investigator`, `A_wrong_key_is_rejected_without_a_tool_call`, `No_key_keeps_the_public_actor`, `An_unset_key_ignores_a_bearer_header`, `A_service_key_does_not_authorize_a_write_tool`, `A_service_burst_does_not_drain_the_public_bucket`, `A_public_burst_does_not_drain_the_service_bucket`, `A_short_service_key_is_rejected_even_with_the_local_override` |
+
+## Gateway service identity
+
+- `Features:InvestigatorServiceKey` is optional; when set it must be at least 32 characters.
+- It is read only from `Authorization: Bearer`; `X-Api-Key` is ignored for this identity so nginx's
+  write-key injection cannot be confused with it.
+- A match sets actor and source to `investigator` on the invoke audit; a mismatch is `401` before the
+  tool call; an absent key keeps `public-explorer` / `explorer`.
+- The global `/api` limiter and the `"mcp"` policy get `api:investigator` / `mcp:investigator`
+  partitions (`ServiceApiPermitLimit` 600, `ServiceMcpPermitLimit` 300).
+- The key never authorizes a write; `preview_reading` still requires the write key.
+- The limiter is in-memory per replica; the demo runs one.
+- The local default is key unset. Compose and `.env.example` carry the variable; Terraform creates
+  the Key Vault secret only when the variable is non-empty.
 
 ## Browser security headers
 
@@ -95,7 +110,7 @@ terraform -chdir=infra/terraform/environments/demo validate
 
 Observed on 2026-12-04:
 
-- 92 API, 23 MCP server, 24 web tests pass.
+- 105 API, 23 MCP server, 24 web tests pass.
 - Playwright: 32 passed, 4 skipped locally; 28 passed, 4 skipped against the live demo.
 - Verifier: 26/26 after a transient liveness timeout on the first run.
 - API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.

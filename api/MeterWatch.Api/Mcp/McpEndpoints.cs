@@ -71,6 +71,14 @@ public static class McpEndpoints
                 return McpUnavailable();
             }
 
+            var identity = ServiceIdentity.Authenticate(context, features.Value.InvestigatorServiceKey);
+            if (identity == ServiceIdentityResult.Invalid)
+            {
+                return Results.Json(
+                    new { error = "unauthorized", detail = "A valid service key is required." },
+                    statusCode: StatusCodes.Status401Unauthorized);
+            }
+
             JsonElement arguments;
             if (body.ValueKind == JsonValueKind.Object
                 && body.TryGetProperty("arguments", out var argumentElement)
@@ -84,7 +92,8 @@ public static class McpEndpoints
                 arguments = empty.RootElement.Clone();
             }
 
-            var actor = ActorFrom(context);
+            var actor = identity == ServiceIdentityResult.Valid ? "investigator" : ActorFrom(context);
+            var source = identity == ServiceIdentityResult.Valid ? "investigator" : "explorer";
             var correlationId = CorrelationIdFrom(context);
             var status = "error";
             string? errorCode = null;
@@ -197,7 +206,7 @@ public static class McpEndpoints
                     arguments.GetRawText(),
                     status,
                     durationMs,
-                    "explorer",
+                    source,
                     correlationId,
                     errorCode), loggerFactory, cancellationToken);
             }

@@ -295,7 +295,7 @@ cd tests/e2e && npm install && npx playwright install chromium && npm test
 dotnet run --project evals/MeterWatch.Evals -c Release -- --mode replay
 ```
 
-The API suite has 90 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 105 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
 service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 23 protocol

@@ -89,11 +89,15 @@ builder.Services.AddRateLimiter(options =>
             return RateLimitPartition.GetNoLimiter("non-api");
         }
 
+        var isInvestigator = IsInvestigator(httpContext);
+
         return RateLimitPartition.GetFixedWindowLimiter(
-            $"api:{McpRateLimitKey.From(httpContext)}",
+            isInvestigator ? "api:investigator" : $"api:{McpRateLimitKey.From(httpContext)}",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = limitOptions.ApiPermitLimit,
+                PermitLimit = isInvestigator
+                    ? limitOptions.ServiceApiPermitLimit
+                    : limitOptions.ApiPermitLimit,
                 Window = TimeSpan.FromSeconds(limitOptions.ApiWindowSeconds),
                 QueueLimit = 0,
             });
@@ -102,16 +106,30 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("mcp", httpContext =>
     {
         // ForwardedHeaders has already resolved the trusted client address.
+        var isInvestigator = IsInvestigator(httpContext);
+
         return RateLimitPartition.GetFixedWindowLimiter(
-            $"mcp:{McpRateLimitKey.From(httpContext)}",
+            isInvestigator ? "mcp:investigator" : $"mcp:{McpRateLimitKey.From(httpContext)}",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = limitOptions.McpPermitLimit,
+                PermitLimit = isInvestigator
+                    ? limitOptions.ServiceMcpPermitLimit
+                    : limitOptions.McpPermitLimit,
                 Window = TimeSpan.FromSeconds(limitOptions.McpWindowSeconds),
                 QueueLimit = 0,
             });
     });
 });
+
+static bool IsInvestigator(HttpContext context)
+{
+    var key = context.RequestServices
+        .GetRequiredService<IOptions<FeatureOptions>>()
+        .Value
+        .InvestigatorServiceKey;
+
+    return ServiceIdentity.Matches(context, key);
+}
 builder.Services.AddProblemDetails();
 
 if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))

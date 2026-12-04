@@ -17,4 +17,10 @@ public sealed class RateLimitingOptions
     public int McpPermitLimit { get; set; } = 120;
 
     public int McpWindowSeconds { get; set; } = 60;
+
+    // A registered internal service gets its own partition so an eval run cannot drain the public
+    // bucket. The limiter is in-memory per replica; N replicas multiply these caps.
+    public int ServiceApiPermitLimit { get; set; } = 600;
+
+    public int ServiceMcpPermitLimit { get; set; } = 300;
 }
