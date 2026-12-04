@@ -15,6 +15,9 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The public API has no upload surface; keep request bodies small, including chat history.
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
+
 var connectionString = builder.Configuration.GetConnectionString("MeterWatch");
 if (string.IsNullOrWhiteSpace(connectionString))
 {

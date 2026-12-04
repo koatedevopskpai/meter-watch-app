@@ -16,6 +16,7 @@
 | 5b | Budget is global, not per caller | Documented limitation. Chat is key-gated; per-caller quotas would need caller identity. | n/a |
 | 5c | One request can make several provider calls | Documented. The request budget is a request cap, not a hard token/cost cap. | n/a |
 | 5d | API key is sent to the configured base URL | Configuration boundary. The base URL is operator-controlled; the key is never logged. | n/a |
+| 5e | Chat body was parsed before the message cap was applied | Kestrel caps request bodies at 64 KB. | configuration; no unit test |
 
 ## Grounding limitation
 

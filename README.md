@@ -225,9 +225,10 @@ Do not enable `ExplorerWritesEnabled` on a publicly reachable web tier. The loca
 the write key for the private write flow, which is an operator convenience, not user authentication.
 `Features:ProxyWriteKeyEnabled` records that this injection is active; the API refuses to start with
 it set unless `Features:AllowUnsafeLocalOverrides` is true. Nginx marks proxied writes with `X-Proxy-Write-Key`; the API
-rejects that marker when the flag is off. The Development appsettings file is excluded from the
-container image, so naming a deployment `Development` does not load the local override; Compose sets
-the override environment variable explicitly.
+rejects that marker when the flag is off. The Development appsettings file does not set the override
+and is excluded from the container image, so naming a deployment `Development` does not load it.
+`dotnet run` gets the override from `launchSettings.json`; Compose sets the environment variable
+explicitly.
 
 ### Anomaly rule
 
@@ -262,6 +263,15 @@ instance already installed on the host. Inside the Compose network the API still
 The `localdev` database password is a local-only credential for a container published on localhost.
 It is not a secret and is not used in Azure. Compose binds every published port to `127.0.0.1`, so
 the database, API and MCP bridge are not exposed on the LAN.
+
+The base `appsettings.json` has no connection string. Local `dotnet run` reads it from
+`appsettings.Development.json`; Compose and Azure supply it through configuration/secrets. A
+non-local deployment without `ConnectionStrings__MeterWatch` now fails at startup instead of silently
+trying localhost.
+
+If `npm ci` fails on Windows with `EPERM` on `napi-windows-process-start-time`, stop the running
+`npm run dev`/Vite process first. The dev server holds that native module and `npm ci` cannot
+unlink it.
 
 ### Development loop
 
@@ -322,6 +332,7 @@ terraform -chdir=infra/terraform/environments/demo validate
 - The private chat endpoint can require a service key, has an explicit request timeout, retries
   transient provider failures, and records an explicit stop reason.
 - The daily chat budget is a shared PostgreSQL row, not a process counter.
+- Kestrel caps request bodies at 64 KB; the chat handler also keeps only the newest eight messages.
 - Terraform creates 5xx and latency metric alerts when `BUDGET_CONTACT_EMAIL` or `ALERT_EMAIL` is set.
 - The API, MCP and web images run as non-root. Compose publishes its ports on loopback only.
 - The short incident runbook is [docs/runbooks/incident-response.md](docs/runbooks/incident-response.md).
