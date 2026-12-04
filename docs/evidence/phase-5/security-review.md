@@ -1,7 +1,7 @@
 # Security review follow-up
 
 - Date: 2026-12-04
-- Deployed: `0b68cc1` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47254274819
+- Deployed: `d7a3b9f` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47265975869
 - Scope: the review findings on the write boundary, audit, rate limiting, images, evidence, CI and
   local configuration
 
@@ -16,6 +16,15 @@
 | 5 | Real subscription and network identifiers in committed evidence | Redacted the subscription id and NIC GUID; added a data-hygiene note. Synthetic meter/property ids remain. | `docs/blog/azure-48h-demo/evidence.md` |
 | 6 | CI gaps | Added Playwright e2e, CodeQL, Gitleaks, a NuGet vulnerability audit, a non-root check and Trivy `CRITICAL,HIGH`. Dependabot now proposes non-runtime NuGet majors, including Swashbuckle. | `.github/workflows/ci.yml`, `.github/dependabot.yml` |
 | 7 | Local connection fallback, exposed Compose ports, disposed JSON document, “single-use” wording | Production requires `ConnectionStrings:MeterWatch`; Compose binds ports to `127.0.0.1`; the empty arguments document is disposed; the token is described as idempotent/replay-safe. | `Program.cs`, `docker-compose.yml`, `McpEndpoints.cs`, README/ADR |
+
+## Guard verification
+
+- The built API image contains only `/app/appsettings.json`; `appsettings.Development.json` is
+  excluded by `.dockerignore`.
+- Running the image with `ASPNETCORE_ENVIRONMENT=Development`, `Features__WritesEnabled=true` and no
+  override exits with `Features:WritesEnabled requires Features:RequireWriteKey`.
+- Adding `Features__AllowUnsafeLocalOverrides=true` starts the app. The guard is explicit, not
+  environment-name-based.
 
 ## Residual limits
 
