@@ -49,13 +49,19 @@ Tests:
 
 - `dotnet ef migrations has-pending-model-changes` returned **no changes** since the last migration.
 - The Testcontainers suite applies both migrations and seeds the fixture.
-- `DatabaseRoleProvisionerTests.Runtime_role_can_insert_audit_but_cannot_change_or_drop_it` proves the runtime role can insert audit and cannot update, delete or create a table (`42501`).
+- `DatabaseRoleProvisionerTests.Runtime_role_can_run_the_real_queries_and_cannot_tamper` creates a
+  fresh database, migrates, seeds and provisions the role, then proves the real SELECT paths, a
+  reading insert, the chat-budget upsert, audit insert, password reset, and `42501` for
+  audit/reading UPDATE or DELETE and `CREATE TABLE`.
 - 90 API tests and 23 MCP tests pass.
+- Live deployment `2afe662`: bootstrap completed, the API secret points to
+  `postgres-runtime-connection-string`, readiness is healthy and the verifier is 23/23.
+- No `permission denied` / `42501` entries appeared in the API traces after the deploy.
 
 ## Not verified
 
-- Live deployment `2afe662`: bootstrap completed, the API secret points to `postgres-runtime-connection-string`, readiness is healthy and the verifier is 23/23.
-- No `permission denied` / `42501` entries appeared in the API traces after the deploy.
+- A from-scratch **Azure** deploy was not run; the live deploy was an in-place update. The
+  Testcontainers test covers a from-scratch database, migrations, seed and role provisioning.
 - The web components remain outside this review.
 
 ## Local results
