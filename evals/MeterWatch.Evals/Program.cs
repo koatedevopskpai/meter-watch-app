@@ -82,7 +82,7 @@ catch (Exception exception) when (exception is HttpRequestException or InvalidOp
     return 2;
 }
 
-var commit = Environment.GetEnvironmentVariable("GITHUB_SHA") is { Length: > 7 } sha
+var commit = Environment.GetEnvironmentVariable("GITHUB_SHA") is { Length: >= 7 } sha
     ? sha[..7]
     : "unknown";
 
