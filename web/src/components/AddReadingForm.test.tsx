@@ -26,6 +26,8 @@ const preview: ReadingPreview = {
     propertyName: 'Elm House',
   },
   duplicate: false,
+  readingDate: '2026-11-01',
+  value: 50,
   previousReading: 1880,
   baselineAverage: 1917.6,
   projectedChangePercent: 2.7,
@@ -77,6 +79,8 @@ describe('AddReadingForm', () => {
 
     expect(await screen.findByRole('group', { name: 'Confirm reading' })).toBeInTheDocument();
     expect(screen.getByText(/confirm e-1003/i)).toBeInTheDocument();
+    expect(screen.getByText('1 Nov 2026')).toBeInTheDocument();
+    expect(screen.getByText('50 kWh')).toBeInTheDocument();
     expect(previewSpy).toHaveBeenCalledWith('meter-1', {
       readingDate: expect.any(String),
       value: 50,
@@ -86,6 +90,23 @@ describe('AddReadingForm', () => {
 
     await waitFor(() => expect(recordSpy).toHaveBeenCalledWith('meter-1', 'token-1'));
     expect(onAdded).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the preview values, not the form inputs, on the confirm screen', async () => {
+    vi.spyOn(api, 'previewReading').mockResolvedValue({
+      ...preview,
+      readingDate: '2026-11-30',
+      value: 49.5,
+    });
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText(/value/i), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview reading' }));
+
+    expect(await screen.findByRole('group', { name: 'Confirm reading' })).toBeInTheDocument();
+    expect(screen.getByText('30 Nov 2026')).toBeInTheDocument();
+    expect(screen.getByText('49.5 kWh')).toBeInTheDocument();
+    expect(screen.queryByText('50 kWh')).toBeNull();
   });
 
   it('shows server validation errors and does not issue a token', async () => {

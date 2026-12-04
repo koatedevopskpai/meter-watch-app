@@ -46,5 +46,5 @@ future work.
 ```text
 86 API tests passed
 22 MCP tests passed
-22 web tests passed
+24 web tests passed
 ```

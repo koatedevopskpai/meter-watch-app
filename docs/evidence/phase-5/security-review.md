@@ -95,7 +95,7 @@ terraform -chdir=infra/terraform/environments/demo validate
 
 Observed on 2026-12-04:
 
-- 91 API, 23 MCP server, 22 web tests pass.
+- 92 API, 23 MCP server, 24 web tests pass.
 - Playwright: 32 passed, 4 skipped locally; 28 passed, 4 skipped against the live demo.
 - Verifier: 26/26 after a transient liveness timeout on the first run.
 - API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.

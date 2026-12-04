@@ -153,7 +153,7 @@ Deployed in `2afe662` (the C/D/E code first shipped in `5abcaad`; click-to-run i
 - **Web review:** no script-injection sinks, no bundle secrets and a preview -> confirm write flow;
   the nginx header finding is fixed, and the fixed threshold copy, the card/anomaly rule mismatch,
   the confirm-screen values and the small UX items are recorded in [web-review.md](web-review.md).
-- **Tests:** 91 API, 23 MCP server, 22 web tests. The failure map is in
+- **Tests:** 92 API, 23 MCP server, 24 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
 - **Live:** verifier **26/26**; browser suite **28 passed, 4 skipped**; clicking a read tool in the

@@ -14,6 +14,10 @@ export function formatValue(value: number): string {
   return new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 }).format(value);
 }
 
+export function formatReadingValue(value: number): string {
+  return new Intl.NumberFormat('en-GB', { maximumFractionDigits: 3 }).format(value);
+}
+
 export function percentChange(latest: number | null, previous: number | null): number | null {
   if (latest === null || previous === null || previous === 0) {
     return null;

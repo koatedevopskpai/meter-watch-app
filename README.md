@@ -301,7 +301,7 @@ the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempot
 service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 23 protocol
 and transport tests, including the guarded preview -> record flow and error mapping. The chat suite
 covers malformed provider output, invalid answer JSON, abstention, sources, tool denial, redaction,
-timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 22 tests
+timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 24 tests
 covering formatting, the anomaly panel, the meter card rule, the write form, the MCP Explorer and
 the nginx header template.
 
