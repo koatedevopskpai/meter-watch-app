@@ -69,5 +69,5 @@ Tests:
 ```text
 90 API tests passed
 23 MCP tests passed
-6 web tests passed
+10 web tests passed
 ```

@@ -16,6 +16,31 @@
 | 5 | Real subscription and network identifiers in committed evidence | Redacted the subscription id and NIC GUID; added a data-hygiene note. Synthetic meter/property ids remain. | `docs/blog/azure-48h-demo/evidence.md` |
 | 6 | CI gaps | Added Playwright e2e, CodeQL, Gitleaks, a NuGet vulnerability audit, a non-root check and Trivy `CRITICAL,HIGH`. Dependabot now proposes non-runtime NuGet majors, including Swashbuckle. | `.github/workflows/ci.yml`, `.github/dependabot.yml` |
 | 7 | Local connection fallback, exposed Compose ports, disposed JSON document, “single-use” wording | Production requires `ConnectionStrings:MeterWatch`; Compose binds ports to `127.0.0.1`; the empty arguments document is disposed; the token is described as idempotent/replay-safe. | `Program.cs`, `docker-compose.yml`, `McpEndpoints.cs`, README/ADR |
+| 8 | The web tier sent no browser security headers | nginx sends a same-origin CSP, `nosniff`, `DENY` framing, `no-referrer`, a permissions policy and HSTS, all with `always`; `server_tokens off`. | `nginx.test.ts`, `Security headers present` and `Server version hidden` in the live verifier |
+
+## Browser security headers
+
+`web/nginx.conf.template` sets these at server scope, so they cover static files, `/api` and `/health`:
+
+| Header | Value |
+|---|---|
+| `Content-Security-Policy` | `default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; manifest-src 'self'; object-src 'none'; script-src 'self'; style-src 'self'` |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `no-referrer` |
+| `Permissions-Policy` | `camera=(), geolocation=(), microphone=()` |
+| `Strict-Transport-Security` | `max-age=31536000` |
+
+- The policy has no `unsafe-inline` or `unsafe-eval`. The built app is a single external module
+  script, one external stylesheet, same-origin fetches and no inline styles, so it does not need
+  either.
+- `always` keeps the headers on error responses. Verified locally: the nginx image served them on a
+  `200` from `/` and on a `502` from a dead `/api` upstream.
+- `nginx.test.ts` pins the directives and fails if a header loses `always` or gains an unsafe
+  source. The live verifier fails if a header is missing or the version banner returns.
+- `tests/e2e/tests/security-headers.spec.ts` is part of the demo Playwright config only, because the
+  vite dev server used by the CI suite does not run nginx. The post-deploy demo run checks the real
+  headers at the same time as the browser flows.
 
 ## Guard verification
 
@@ -63,8 +88,8 @@ terraform -chdir=infra/terraform/environments/demo validate
 
 Observed on 2026-12-04:
 
-- 90 API, 23 MCP server, 6 web tests pass.
-- Playwright: 28 passed, 4 skipped locally; 24 passed, 4 skipped against the live demo.
+- 90 API, 23 MCP server, 10 web tests pass.
+- Playwright: 32 passed, 4 skipped locally; 26 passed, 4 skipped against the live demo.
 - Verifier: 23/23 after a transient liveness timeout on the first run.
 - API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.
 - Image users: `1654`, `1654`, `nginx`.

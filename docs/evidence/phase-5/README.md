@@ -144,10 +144,13 @@ Deployed in `2afe662` (the C/D/E code first shipped in `5abcaad`; click-to-run i
   API uses a least-privilege runtime role and `audit_events` is INSERT/SELECT-only for that role.
   See [ADR 0005](../../adr/0005-database-runtime-role.md) and
   [data-review.md](data-review.md).
-- **Tests:** 90 API, 23 MCP server, 6 web tests. The failure map is in
+- **Browser headers:** nginx sends a same-origin CSP, `nosniff`, `DENY` framing, `no-referrer`, a
+  permissions policy and HSTS with `always`, and hides its version. See
+  [security-review.md](security-review.md).
+- **Tests:** 90 API, 23 MCP server, 10 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
-- **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; clicking a read tool in the
+- **Live:** verifier **25/25**; browser suite **26 passed, 4 skipped**; clicking a read tool in the
   MCP Explorer auto-runs it with seeded arguments and scrolls to a visible result; the public demo
   exposes five read tools, writes and chat off, audit 404, preview/record 403; teardown unchanged.
 - **Rate limit:** live probe on one replica returned 300 x 200 + 1 x 429 for one client, while a
@@ -168,7 +171,7 @@ limit is a shared bucket behind the proxy, and there is no live-model quality ev
 `npm run test:demo` against the live URL:
 
 ```text
-24 passed, 4 skipped
+26 passed, 4 skipped
 ```
 
 The four skipped checks are the write-form accessibility/responsive checks, which skip when
