@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Scope: the private chat loop, message handling, tool arguments and budget status
-- Deployed commit: `6cc4541` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47360594292
+- Deployed commit: `2587f51` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47391229836
 
 ## Findings and fixes
 

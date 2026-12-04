@@ -4,14 +4,14 @@
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:00Z (teardown pinned; unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `6cc4541` (signed preview echo; anomaly threshold and card rule in `9dde139`; browser security headers in `bd13b53`; runtime database role in `2afe662`; reading precision in `5e99e48`; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47360594292
+- Deployed commit: `2587f51` (gateway service identity; signed preview echo in `6cc4541`; anomaly threshold and card rule in `9dde139`; browser security headers in `bd13b53`; runtime database role in `2afe662`; reading precision in `5e99e48`; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47391229836
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261204-154426.md](smoke-20261204-154426.md) — **26/26 checks pass**, including:
+[smoke-20261204-190103.md](smoke-20261204-190103.md) — **26/26 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -149,6 +149,10 @@ Deployed in `2afe662` (the C/D/E code first shipped in `5abcaad`; click-to-run i
   [data-review.md](data-review.md).
 - **Browser headers:** nginx sends a same-origin CSP, `nosniff`, `DENY` framing, `no-referrer`, a
   permissions policy and HSTS with `always`, and hides its version. See
+  [security-review.md](security-review.md).
+- **Gateway identity:** an optional `Authorization: Bearer` service key identifies the Investigator on
+  `invoke` (actor/source `investigator`) with its own `api:`/`mcp:` rate-limit partitions. The key is
+  unset in the demo, so the public Explorer path is unchanged. See
   [security-review.md](security-review.md).
 - **Web review:** no script-injection sinks, no bundle secrets and a preview -> confirm write flow;
   the nginx header finding is fixed, and the fixed threshold copy, the card/anomaly rule mismatch,
