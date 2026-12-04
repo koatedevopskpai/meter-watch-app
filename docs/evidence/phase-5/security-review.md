@@ -1,6 +1,7 @@
 # Security review follow-up
 
-- Date: 2026-12-03
+- Date: 2026-12-04
+- Deployed: `41ced80` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47191930738
 - Scope: the review findings on the write boundary, audit, rate limiting, images, evidence, CI and
   local configuration
 
@@ -39,9 +40,11 @@ cd tests/e2e && npm test
 terraform -chdir=infra/terraform/environments/demo validate
 ```
 
-Observed on 2026-12-03:
+Observed on 2026-12-04:
 
 - 66 API, 22 MCP server, 6 web tests pass.
-- Playwright: 28 passed, 4 skipped.
+- Playwright: 28 passed, 4 skipped locally; 24 passed, 4 skipped against the live demo.
+- Verifier: 23/23 after a transient liveness timeout on the first run.
 - API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.
 - Image users: `1654`, `1654`, `nginx`.
+- CI: dotnet, web, terraform, e2e, container-scan, secret-scan and CodeQL all pass.
