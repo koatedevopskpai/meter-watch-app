@@ -28,6 +28,7 @@ services:
       ConnectionStrings__MeterWatch: Host=db;Port=5432;Database=meterwatch;Username=meterwatch;Password=localdev
       Features__WritesEnabled: "true"
       Features__ExplorerWritesEnabled: "true"
+      Features__ProxyWriteKeyEnabled: "true"
       Features__RequireWriteKey: ${METERWATCH_REQUIRE_WRITE_KEY:-false}
       Features__WriteApiKey: ${METERWATCH_API_KEY:-}
       Features__RequireChatKey: ${METERWATCH_REQUIRE_CHAT_KEY:-false}

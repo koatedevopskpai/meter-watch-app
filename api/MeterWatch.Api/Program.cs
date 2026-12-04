@@ -49,7 +49,9 @@ builder.Services.AddHttpClient<LlmChatService>(client => client.Timeout = TimeSp
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.ForwardLimit = 1;
+    // Process the whole trusted chain (Container Apps ingress -> nginx -> API). A limit of one
+    // would stop at the ingress address and collapse every visitor into one rate-limit bucket.
+    options.ForwardLimit = null;
     options.KnownNetworks.Clear();
     options.KnownProxies.Clear();
 
@@ -152,14 +154,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 var features = app.Services.GetRequiredService<IOptions<FeatureOptions>>().Value;
-if (features.WritesEnabled
-    && !features.RequireWriteKey
-    && !app.Environment.IsDevelopment()
-    && !app.Environment.IsEnvironment("Testing"))
-{
-    throw new InvalidOperationException(
-        "Features:WritesEnabled requires Features:RequireWriteKey outside Development/Testing.");
-}
+FeatureGuard.Validate(features, app.Environment);
 
 if (args.Contains("--bootstrap", StringComparer.OrdinalIgnoreCase))
 {

@@ -13,6 +13,12 @@ public sealed class FeatureOptions
     /// </summary>
     public bool ExplorerWritesEnabled { get; set; }
 
+    /// <summary>
+    /// True only when the local web proxy injects the write key. The API refuses this outside
+    /// Development/Testing because the proxy would hand the key to every visitor.
+    /// </summary>
+    public bool ProxyWriteKeyEnabled { get; set; }
+
     /// <summary>Require a service key on write and audit endpoints. This is not user authentication.</summary>
     public bool RequireWriteKey { get; set; }
 
