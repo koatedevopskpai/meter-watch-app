@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Scope: seeder, bootstrapper, migrations, schema constraints and audit storage
-- Status: decimal precision fixed in `5e99e48`; runtime role and audit boundary implemented and deployed in `2afe662`
+- Status: decimal precision fixed in `5e99e48`; runtime role and audit boundary implemented in `2afe662`, redeployed in `bd13b53`
 
 ## Findings
 

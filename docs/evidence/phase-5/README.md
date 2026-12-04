@@ -4,14 +4,14 @@
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:00Z (teardown pinned; unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `2afe662` (runtime database role; reading precision in `5e99e48`; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47325282750
+- Deployed commit: `bd13b53` (browser security headers; runtime database role in `2afe662`; reading precision in `5e99e48`; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47337527614
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261204-113536.md](smoke-20261204-113536.md) — **23/23 checks pass**, including:
+[smoke-20261204-125613.md](smoke-20261204-125613.md) — **25/25 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -22,6 +22,8 @@
 | MCP read tool returns anomalies | PASS — 2 anomalies |
 | MCP transcript hides upstream endpoints | PASS — no internal host or port |
 | MCP sidecar present | PASS — `api` and `mcp` containers |
+| Security headers present | PASS — CSP, `nosniff`, `DENY`, `no-referrer`, HSTS |
+| Server version hidden | PASS — `server=nginx` |
 
 Live boundary checks on the deployed build:
 
@@ -38,7 +40,7 @@ Live boundary checks on the deployed build:
 
 Earlier verifier runs at 01:03 UTC and 09:27 UTC recorded a single transient HTTP 0 on
 `/health/live`. In both cases the immediate retry and the recorded run returned 200 and completed
-23/23. The single failure is a client-side connection reset during a cold start, not a live failure.
+25/25. The single failure is a client-side connection reset during a cold start, not a live failure.
 The verifier does not currently retry the liveness request; the retry is manual.
 
 The sidecar has no ingress and no public URL. The only public MCP surface is the allowlisted
@@ -147,10 +149,13 @@ Deployed in `2afe662` (the C/D/E code first shipped in `5abcaad`; click-to-run i
 - **Browser headers:** nginx sends a same-origin CSP, `nosniff`, `DENY` framing, `no-referrer`, a
   permissions policy and HSTS with `always`, and hides its version. See
   [security-review.md](security-review.md).
+- **Web review:** no script-injection sinks, no bundle secrets and a preview -> confirm write flow;
+  the nginx header finding is fixed, and the fixed threshold copy, the card/anomaly rule mismatch,
+  the confirm-screen values and the small UX items are recorded in [web-review.md](web-review.md).
 - **Tests:** 90 API, 23 MCP server, 10 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
-- **Live:** verifier **25/25**; browser suite **26 passed, 4 skipped**; clicking a read tool in the
+- **Live:** verifier **25/25**; browser suite **28 passed, 4 skipped**; clicking a read tool in the
   MCP Explorer auto-runs it with seeded arguments and scrolls to a visible result; the public demo
   exposes five read tools, writes and chat off, audit 404, preview/record 403; teardown unchanged.
 - **Rate limit:** live probe on one replica returned 300 x 200 + 1 x 429 for one client, while a
@@ -171,7 +176,7 @@ limit is a shared bucket behind the proxy, and there is no live-model quality ev
 `npm run test:demo` against the live URL:
 
 ```text
-26 passed, 4 skipped
+28 passed, 4 skipped
 ```
 
 The four skipped checks are the write-form accessibility/responsive checks, which skip when

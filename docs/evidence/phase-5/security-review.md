@@ -1,7 +1,7 @@
 # Security review follow-up
 
 - Date: 2026-12-04
-- Deployed: `2afe662` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47325282750
+- Deployed: `bd13b53` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47337527614
 - Scope: the review findings on the write boundary, audit, rate limiting, images, evidence, CI and
   local configuration
 
@@ -38,9 +38,11 @@
   `200` from `/` and on a `502` from a dead `/api` upstream.
 - `nginx.test.ts` pins the directives and fails if a header loses `always` or gains an unsafe
   source. The live verifier fails if a header is missing or the version banner returns.
-- `tests/e2e/tests/security-headers.spec.ts` is part of the demo Playwright config only, because the
-  vite dev server used by the CI suite does not run nginx. The post-deploy demo run checks the real
-  headers at the same time as the browser flows.
+- `tests/e2e/tests/security-headers.spec.ts` runs in the Compose suite, where nginx is also the web
+  tier, and in the demo suite. A hand-run check against the bare vite dev server would not see the
+  headers, so those assertions belong with the containerised runs.
+- Deployed `bd13b53`: the live responses carry every header, including on a `404`, and the browser
+  console stayed empty. The verifier is 25/25 and the demo suite is 28 passed, 4 skipped.
 
 ## Guard verification
 
@@ -76,6 +78,9 @@
   credentials, but history rewriting would be required to remove them completely.
 - CodeQL, Gitleaks and the e2e job run on GitHub-hosted runners; their results are CI evidence, not a
   substitute for a live penetration test.
+- The CSP is same-origin only. A future third-party script, font, analytics call or inline style
+  needs an explicit policy change; the browser blocks it otherwise. CSP reduces injection impact but
+  does not replace output encoding, and the app still has no HTML sinks.
 
 ## Local commands
 
@@ -89,8 +94,8 @@ terraform -chdir=infra/terraform/environments/demo validate
 Observed on 2026-12-04:
 
 - 90 API, 23 MCP server, 10 web tests pass.
-- Playwright: 32 passed, 4 skipped locally; 26 passed, 4 skipped against the live demo.
-- Verifier: 23/23 after a transient liveness timeout on the first run.
+- Playwright: 32 passed, 4 skipped locally; 28 passed, 4 skipped against the live demo.
+- Verifier: 25/25 after a transient liveness timeout on the first run.
 - API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.
 - Image users: `1654`, `1654`, `nginx`.
 - CI: dotnet, web, terraform, e2e, container-scan, secret-scan and CodeQL all pass.

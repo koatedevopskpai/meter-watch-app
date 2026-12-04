@@ -301,8 +301,8 @@ covers malformed provider output, invalid answer JSON, abstention, sources, tool
 timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 10 tests
 covering formatting, the anomaly panel and the nginx security-header template.
 
-The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 30 live checks (26 passed, 4 skipped).
-With writes enabled locally the suite is 32 passed and 4 skipped. It builds and starts the Compose stack, waits for readiness, exercises the real
+The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 32 live checks (28 passed, 4 skipped).
+With writes enabled locally the suite is 32 passed and 4 skipped (36 checks). It builds and starts the Compose stack, waits for readiness, exercises the real
 preview -> confirm write form, asserts no horizontal overflow, and runs axe-core against the console
 and the open write form. It requires Docker and cleans up any manual readings before and after the
 run.
@@ -563,5 +563,7 @@ Deliberately out of scope for the portfolio window:
 - Seasonal/weather-normalised anomaly detection with backtesting.
 - Private endpoints for ACR and Key Vault, NAT for stable egress, custom domain and WAF.
 - Backup and point-in-time-restore policy with a tested restore.
+- UI copy and the meter-card highlight still assume a 20% threshold, and the card rule differs from
+  the anomaly rule; see [web-review.md](docs/evidence/phase-5/web-review.md).
 - Database-connection alerts and log retention tuning.
 - Moving the generated database password out of Terraform state with write-only arguments.
