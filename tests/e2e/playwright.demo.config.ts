@@ -16,6 +16,7 @@ export default defineConfig({
     '**/accessibility.spec.ts',
     '**/read-only.spec.ts',
     '**/mcp.spec.ts',
+    '**/security-headers.spec.ts',
   ],
   fullyParallel: false,
   workers: 1,

@@ -68,6 +68,31 @@ function Invoke-Request {
     }
 }
 
+function Get-ResponseHeaders {
+    param([string]$Url)
+
+    $headers = @{}
+
+    try {
+        $response = Invoke-WebRequest -Method Head -Uri $Url -UseBasicParsing -TimeoutSec 30
+        $raw = $response.Headers
+
+        foreach ($key in $raw.Keys) {
+            $value = $raw[$key]
+            if ($value -is [System.Collections.IEnumerable] -and $value -isnot [string]) {
+                $value = @($value) -join ", "
+            }
+
+            $headers[$key.ToString().ToLowerInvariant()] = [string]$value
+        }
+    }
+    catch {
+        # A missing header is reported by the caller as a failed check.
+    }
+
+    return $headers
+}
+
 Write-Host "Verifying $BaseUrl"
 Write-Host ""
 
@@ -76,6 +101,22 @@ Add-Check "Public URL uses HTTPS" ($BaseUrl -like "https://*") $BaseUrl
 $root = Invoke-Request -Method GET -Url "$BaseUrl/"
 Add-Check "Web root returns 200" ($root.Status -eq 200) "HTTP $($root.Status)"
 Add-Check "Web root serves Meter Watch" ($root.Body -match "<title>Meter Watch</title>") "title present"
+
+$headers = Get-ResponseHeaders -Url "$BaseUrl/"
+$csp = $headers["content-security-policy"]
+$securityHeadersOk = (
+    $csp -match "default-src 'self'" -and
+    $csp -match "frame-ancestors 'none'" -and
+    $csp -notmatch "unsafe-inline" -and
+    $csp -notmatch "unsafe-eval" -and
+    $headers["x-content-type-options"] -eq "nosniff" -and
+    $headers["x-frame-options"] -eq "DENY" -and
+    $headers["referrer-policy"] -eq "no-referrer" -and
+    $headers["strict-transport-security"] -match "max-age=" -and
+    $headers["permissions-policy"] -match "camera=\(\)"
+)
+Add-Check "Security headers present" $securityHeadersOk "csp=$(if ($csp) { 'set' } else { 'missing' }), nosniff=$($headers['x-content-type-options'])"
+Add-Check "Server version hidden" ($headers["server"] -notmatch "nginx/\d") "server=$($headers['server'])"
 
 $live = Invoke-Request -Method GET -Url "$BaseUrl/health/live"
 $liveStatus = "unparseable"

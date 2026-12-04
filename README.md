@@ -298,11 +298,11 @@ the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempot
 service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 23 protocol
 and transport tests, including the guarded preview -> record flow and error mapping. The chat suite
 covers malformed provider output, invalid answer JSON, abstention, sources, tool denial, redaction,
-timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 6 tests
-covering formatting and the anomaly panel.
+timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 10 tests
+covering formatting, the anomaly panel and the nginx security-header template.
 
-The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 28 live checks (24 passed, 4 skipped).
-With writes enabled locally the suite is 28 passed and 4 skipped. It builds and starts the Compose stack, waits for readiness, exercises the real
+The Playwright suite runs every scenario twice, once at desktop size and once at 375px, for 30 live checks (26 passed, 4 skipped).
+With writes enabled locally the suite is 32 passed and 4 skipped. It builds and starts the Compose stack, waits for readiness, exercises the real
 preview -> confirm write form, asserts no horizontal overflow, and runs axe-core against the console
 and the open write form. It requires Docker and cleans up any manual readings before and after the
 run.
@@ -340,6 +340,10 @@ terraform -chdir=infra/terraform/environments/demo validate
 - The API uses a least-privilege `meterwatch_app` runtime role; only the bootstrap job uses the
   admin login. `audit_events` is SELECT/INSERT only for the runtime, with an explicit UPDATE/DELETE
   revoke. See [ADR 0005](docs/adr/0005-database-runtime-role.md).
+- The web tier sends a strict same-origin Content-Security-Policy (`default-src 'self'`, no
+  `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a permissions policy and HSTS. Headers
+  apply with `always`, so error responses keep them; nginx hides its version.
 - The short incident runbook is [docs/runbooks/incident-response.md](docs/runbooks/incident-response.md).
 
 ### Dependency policy
