@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Scope: seeder, bootstrapper, migrations, schema constraints and audit storage
-- Status: the decimal finding is fixed; the role/audit-boundary sketch is proposed, not applied
+- Status: the decimal finding is fixed and deployed in `5e99e48`; the role/audit-boundary sketch is proposed, not applied
 
 ## Findings
 

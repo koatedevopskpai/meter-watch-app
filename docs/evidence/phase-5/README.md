@@ -4,14 +4,14 @@
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:00Z (teardown pinned; unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `e3f7613` (config guards and body cap; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47312674743
+- Deployed commit: `5e99e48` (reading precision; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47318456897
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261204-101436.md](smoke-20261204-101436.md) — **23/23 checks pass**, including:
+[smoke-20261204-105125.md](smoke-20261204-105125.md) — **23/23 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -116,7 +116,7 @@ next section records the work that closed most of them.
 
 ## Phase C/D/E: audit, grounding, controls and guarded writes
 
-Deployed in `e3f7613` (the C/D/E code first shipped in `5abcaad`; click-to-run in `1d81b4c`; the prominent result layout in `aecbbff`; the security-review fixes in `41ced80`; the CGNAT forwarded-chain fix in `94c0307`; the proxy-marker guard in `0b68cc1`; the explicit local override in `d7a3b9f`; the chat review fixes in `bd0d41a`; the config guards and body cap in `e3f7613`):
+Deployed in `5e99e48` (the C/D/E code first shipped in `5abcaad`; click-to-run in `1d81b4c`; the prominent result layout in `aecbbff`; the security-review fixes in `41ced80`; the CGNAT forwarded-chain fix in `94c0307`; the proxy-marker guard in `0b68cc1`; the explicit local override in `d7a3b9f`; the chat review fixes in `bd0d41a`; the config guards and body cap in `e3f7613`; the reading precision fix in `5e99e48`):
 
 - **Audit:** one `mcp.tool.called` event per Explorer/chat call with actor, tool, SHA-256 argument
   hash, status, latency, source and correlation id; one `reading.created` event per confirmed write,
