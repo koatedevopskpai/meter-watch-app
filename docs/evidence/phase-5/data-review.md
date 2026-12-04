@@ -45,10 +45,14 @@ Tests:
 - Chat budget: primary key on `day` supports the atomic upsert.
 - Migrations: both have working `Down` methods.
 
+## Verified
+
+- `dotnet ef migrations has-pending-model-changes` returned **no changes** since the last migration.
+- The Testcontainers suite applies both migrations and seeds the fixture.
+- 89 API tests and 23 MCP tests pass.
+
 ## Not verified
 
-- `dotnet ef migrations has-pending-model-changes` was not run locally; CI builds the model and the
-  Testcontainers suite applies the migrations.
 - The proposed runtime role and audit REVOKE are not applied to the demo.
 - The web components remain outside this review.
 
