@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Serialization;
 using MeterWatch.Api.Configuration;
 using MeterWatch.Api.Data;
@@ -165,6 +167,19 @@ if (args.Contains("--bootstrap", StringComparer.OrdinalIgnoreCase))
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseForwardedHeaders();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path == "/api/config")
+    {
+        var key = McpRateLimitKey.From(context);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..12];
+        context.Response.Headers["X-Debug-Remote"] = context.Connection.RemoteIpAddress?.ToString() ?? "null";
+        context.Response.Headers["X-Debug-Xff"] = context.Request.Headers["X-Forwarded-For"].ToString();
+        context.Response.Headers["X-Debug-Key"] = hash;
+    }
+
+    await next();
+});
 app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
