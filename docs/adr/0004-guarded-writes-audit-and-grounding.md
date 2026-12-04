@@ -93,8 +93,10 @@ metadata.
 - The audit actor is server-assigned. Caller `X-Actor` and `X-Correlation-Id` are ignored;
   `X-Client` is a channel label set by the sidecar or overwritten by nginx. The web proxy strips
   any key from `/api/audit/`, so the audit surface is not proxied with the write key.
-- `ForwardedHeaders` trusts `X-Forwarded-For` only from the configured private proxy networks, so
-  the rate limit is per client rather than one shared nginx bucket.
+- `ForwardedHeaders` has `ForwardLimit=null` and trusts the configured private proxy networks,
+  including the Azure CGNAT range (`100.64.0.0/10`), private IPv6 and IPv4-mapped private ranges, so
+  the rate limit is per client rather than one shared ingress/nginx bucket. The limiter is in-memory
+  per replica; a distributed limiter is future work.
 - The API, MCP and web images run as non-root. The web image uses
   `nginxinc/nginx-unprivileged` on port 8080.
 - CI adds Playwright e2e, CodeQL, Gitleaks, a NuGet vulnerability audit, a non-root image check and

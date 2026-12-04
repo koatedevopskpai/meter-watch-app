@@ -269,7 +269,7 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 72 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 74 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
 service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 22 protocol
@@ -296,9 +296,11 @@ terraform -chdir=infra/terraform/environments/demo validate
 - PR CI runs the .NET, web, Terraform, Playwright e2e, CodeQL and secret-scan gates, pins every
   action to a commit SHA, audits NuGet packages, checks that images run as non-root, and scans the
   API, MCP and web images with Trivy at `CRITICAL,HIGH` severity.
-- The whole `/api` surface has a coarse fixed-window rate limit. `ForwardedHeaders` trusts
-  `X-Forwarded-For` only from the configured private proxy networks, so the key is the real client
-  address rather than the shared nginx peer. The MCP gateway has a stricter per-client limit.
+- The whole `/api` surface has a coarse fixed-window rate limit. `ForwardedHeaders` has
+  `ForwardLimit=null` and trusts `X-Forwarded-For` only from the configured private proxy networks,
+  including the Azure CGNAT range (`100.64.0.0/10`), so the key is the real client address rather
+  than the shared ingress/nginx peer. The MCP gateway has a stricter per-client limit. The limiter
+  is in-memory per replica; a distributed limiter is future work.
 - The audit actor and correlation id are server-assigned. Caller-supplied `X-Actor` and
   `X-Correlation-Id` are ignored; `X-Client` is only a channel label set by the sidecar or
   overwritten by nginx. The web proxy strips any key from `/api/audit/`.

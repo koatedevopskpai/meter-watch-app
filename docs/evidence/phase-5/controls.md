@@ -80,10 +80,13 @@ Evidence: `The_daily_budget_is_shared_and_fails_closed`.
 - The whole `/api` surface has a coarse fixed-window limit (`RateLimiting:ApiPermitLimit`, default
   300 per minute). The MCP gateway has a stricter 120-per-minute policy. The earlier 60-per-10-minute
   policy was too small once all reviewers share the proxy's peer key.
-- `ForwardedHeaders` trusts `X-Forwarded-For` only from the configured private proxy networks, so the
-  limiter keys on the forwarded client address rather than the nginx peer. The integration test
-  `Forwarded_client_addresses_get_separate_rate_limit_buckets` proves two clients do not share a
-  bucket.
+- `ForwardedHeaders` has `ForwardLimit=null` and trusts the configured private proxy networks,
+  including the Azure CGNAT range (`100.64.0.0/10`), private IPv6 and IPv4-mapped private ranges. The
+  limiter keys on the forwarded client address rather than the nginx or ingress peer.
+- Live verification on one replica: 300 x 200 + 1 x 429 for one client, and a second source got 200.
+  See [rate-limit-live.md](rate-limit-live.md).
+- The limiter is in-memory per replica. With the normal two replicas the effective limit can be up to
+  twice the configured window; a distributed limiter is future work.
 - Audit actor and correlation id are server-assigned. `X-Actor` and `X-Correlation-Id` are ignored;
   `X-Client` is only a channel label set by the sidecar or nginx. The proxy strips `X-Api-Key` from
   `/api/audit/`.

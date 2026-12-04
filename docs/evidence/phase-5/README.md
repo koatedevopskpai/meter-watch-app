@@ -4,14 +4,14 @@
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:00Z (teardown pinned; unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `41ced80023d59ad1dc2cfd5d2d2b38ee531bc663`
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47191930738
+- Deployed commit: `94c0307` (CGNAT forwarded-chain fix; previous security deployment `41ced80`)
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47251745526
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261204-010402.md](smoke-20261204-010402.md) — **23/23 checks pass**, including:
+[smoke-20261204-023922.md](smoke-20261204-023922.md) — **23/23 checks pass**, including:
 
 | Check | Result |
 |---|---|
@@ -115,7 +115,7 @@ next section records the work that closed most of them.
 
 ## Phase C/D/E: audit, grounding, controls and guarded writes
 
-Deployed in `41ced80` (the C/D/E code first shipped in `5abcaad`; click-to-run in `1d81b4c`; the prominent result layout in `aecbbff`; the security-review fixes in `41ced80`):
+Deployed in `94c0307` (the C/D/E code first shipped in `5abcaad`; click-to-run in `1d81b4c`; the prominent result layout in `aecbbff`; the security-review fixes in `41ced80`; the CGNAT forwarded-chain fix in `94c0307`):
 
 - **Audit:** one `mcp.tool.called` event per Explorer/chat call with actor, tool, SHA-256 argument
   hash, status, latency, source and correlation id; one `reading.created` event per confirmed write,
@@ -134,13 +134,16 @@ Deployed in `41ced80` (the C/D/E code first shipped in `5abcaad`; click-to-run i
   column, and write-flow tools still require explicit arguments.
 - **Security review:** the write gate, server-assigned audit actor, per-client forwarded rate limit,
   non-root images, evidence redaction and CI hardening are recorded in
-  [security-review.md](security-review.md).
-- **Tests:** 72 API, 22 MCP server, 6 web tests. The failure map is in
+  [security-review.md](security-review.md); the live forwarded-chain probe is in
+  [rate-limit-live.md](rate-limit-live.md).
+- **Tests:** 74 API, 22 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
 - **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; clicking a read tool in the
   MCP Explorer auto-runs it with seeded arguments and scrolls to a visible result; the public demo
   exposes five read tools, writes and chat off, audit 404, preview/record 403; teardown unchanged.
+- **Rate limit:** live probe on one replica returned 300 x 200 + 1 x 429 for one client, while a
+  second source got 200. The limiter is per replica; a distributed limiter is future work.
 - **Local guarded write:** preview -> record -> idempotent replay, one `reading.created` audit row,
   sidecar `mcp.tool.called` rows and a separate Explorer gateway audit row; see
   [guarded-write-local.md](guarded-write-local.md).
