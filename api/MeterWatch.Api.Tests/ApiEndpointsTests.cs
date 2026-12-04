@@ -255,6 +255,44 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
     }
 
     [Fact]
+    public async Task Preview_rejects_more_than_three_decimal_places()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+
+        var preview = await PreviewAsync(client, meter.Id, "2024-06-26", 100.1234m);
+
+        Assert.False(preview.Preview.Valid);
+        Assert.Null(preview.Preview.ConfirmationToken);
+        Assert.Contains(preview.Preview.Errors, error => error.Contains("3 decimal places", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Preview_rejects_a_value_above_the_numeric_column()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+
+        var preview = await PreviewAsync(client, meter.Id, "2024-06-27", 1_000_000_000_000_000m);
+
+        Assert.False(preview.Preview.Valid);
+        Assert.Null(preview.Preview.ConfirmationToken);
+        Assert.Contains(preview.Preview.Errors, error => error.Contains("at most", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Preview_accepts_three_decimal_places()
+    {
+        var client = _factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+
+        var preview = await PreviewAsync(client, meter.Id, "2024-06-28", 100.123m);
+
+        Assert.True(preview.Preview.Valid);
+        Assert.NotNull(preview.Preview.ConfirmationToken);
+    }
+
+    [Fact]
     public async Task Writes_are_forbidden_when_the_public_demo_switch_is_off()
     {
         using var readOnlyFactory = new MeterWatchAppFactory(postgres.ConnectionString, writesEnabled: false);

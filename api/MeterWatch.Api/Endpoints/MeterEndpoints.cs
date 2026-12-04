@@ -117,6 +117,14 @@ public static class MeterEndpoints
                 {
                     errors.Add("Value must be greater than zero.");
                 }
+                else if (request.Value > ReadingLimits.MaxValue)
+                {
+                    errors.Add($"Value must be at most {ReadingLimits.MaxValue:0.############################}.");
+                }
+                else if (!ReadingLimits.HasValidScale(request.Value))
+                {
+                    errors.Add("Value must have at most 3 decimal places.");
+                }
 
                 if (request.ReadingDate > today)
                 {

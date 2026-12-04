@@ -20,6 +20,7 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
     private const int MaxProperties = 100;
     private const int MaxAnomalies = 50;
     private const int MaxReadings = 50;
+    private const decimal MaxReadingValue = 999_999_999_999_999.999m;
 
     private static readonly string[] Utilities = ["Electricity", "Gas", "Water"];
     private static readonly string[] ReadingSources = ["Manual", "Import"];
@@ -126,7 +127,7 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
         {
             meterId = UuidProperty("Meter id from get_property."),
             readingDate = DateProperty("Reading date (YYYY-MM-DD), not in the future."),
-            value = NumberProperty("Reading value. Must be greater than zero."),
+            value = NumberProperty("Reading value. Greater than zero, at most 3 decimal places."),
             source = new
             {
                 type = "string",
@@ -531,7 +532,7 @@ public sealed class McpTools(MeterWatchApiClient api, IConfiguration configurati
     private static object DateProperty(string description) => new { type = "string", format = "date", description };
 
     private static object NumberProperty(string description) =>
-        new { type = "number", minimum = 0.001m, description };
+        new { type = "number", minimum = 0.001m, maximum = MaxReadingValue, description };
 
     private static object ArrayOfObjects() => new { type = "array", items = new { type = "object" } };
 
