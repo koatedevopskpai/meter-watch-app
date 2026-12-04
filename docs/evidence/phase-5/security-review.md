@@ -21,10 +21,14 @@
 
 - The built API image contains only `/app/appsettings.json`; `appsettings.Development.json` is
   excluded by `.dockerignore`.
+- `appsettings.Development.json` no longer sets `AllowUnsafeLocalOverrides`; `launchSettings.json`
+  sets it for `dotnet run`, and Compose sets it explicitly.
 - Running the image with `ASPNETCORE_ENVIRONMENT=Development`, `Features__WritesEnabled=true` and no
   override exits with `Features:WritesEnabled requires Features:RequireWriteKey`.
 - Adding `Features__AllowUnsafeLocalOverrides=true` starts the app. The guard is explicit, not
   environment-name-based.
+- The base `appsettings.json` no longer contains a connection string. A production container without
+  `ConnectionStrings__MeterWatch` fails at startup instead of trying localhost.
 
 ## Residual limits
 
