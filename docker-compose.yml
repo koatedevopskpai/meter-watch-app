@@ -34,6 +34,8 @@ services:
       Features__WriteApiKey: ${METERWATCH_API_KEY:-}
       Features__RequireChatKey: ${METERWATCH_REQUIRE_CHAT_KEY:-false}
       Features__ChatApiKey: ${METERWATCH_CHAT_KEY:-}
+      # Optional service identity for the MCP gateway. Empty disables it. 32+ chars when set.
+      Features__InvestigatorServiceKey: ${METERWATCH_INVESTIGATOR_SERVICE_KEY:-}
       Features__ConfirmationSigningKey: ${METERWATCH_CONFIRMATION_KEY:-local-dev-confirmation-key-change-me-32-chars}
       Database__AutoMigrate: "true"
       Seed__Enabled: "true"

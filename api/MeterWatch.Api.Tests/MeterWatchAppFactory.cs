@@ -1,6 +1,10 @@
 using System.Globalization;
+using MeterWatch.Api.Mcp;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MeterWatch.Api.Tests;
 
@@ -15,7 +19,13 @@ public sealed class MeterWatchAppFactory(
     bool? explorerWritesEnabled = null,
     bool mcpEnabled = false,
     bool proxyWriteKeyEnabled = false,
-    int chatDailyBudget = 50)
+    int chatDailyBudget = 50,
+    string investigatorServiceKey = "",
+    int apiPermitLimit = 300,
+    int mcpPermitLimit = 120,
+    int serviceApiPermitLimit = 600,
+    int serviceMcpPermitLimit = 300,
+    IAuditWriter? auditWriter = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -42,5 +52,23 @@ public sealed class MeterWatchAppFactory(
         builder.UseSetting("LlmChat:DailyRequestBudget", chatDailyBudget.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("Mcp:Enabled", mcpEnabled.ToString());
         builder.UseSetting("Mcp:ServerUrl", "http://127.0.0.1:1/mcp");
+        builder.UseSetting("Features:InvestigatorServiceKey", investigatorServiceKey);
+        builder.UseSetting("RateLimiting:ApiPermitLimit", apiPermitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:McpPermitLimit", mcpPermitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting(
+            "RateLimiting:ServiceApiPermitLimit",
+            serviceApiPermitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting(
+            "RateLimiting:ServiceMcpPermitLimit",
+            serviceMcpPermitLimit.ToString(CultureInfo.InvariantCulture));
+
+        if (auditWriter is not null)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IAuditWriter>();
+                services.AddSingleton(auditWriter);
+            });
+        }
     }
 }

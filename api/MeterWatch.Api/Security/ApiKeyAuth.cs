@@ -34,7 +34,7 @@ public static class ApiKeyAuth
         return FixedTimeEquals(provided, expectedKey);
     }
 
-    private static bool FixedTimeEquals(string? provided, string expected)
+    internal static bool FixedTimeEquals(string? provided, string expected)
     {
         if (string.IsNullOrEmpty(provided))
         {

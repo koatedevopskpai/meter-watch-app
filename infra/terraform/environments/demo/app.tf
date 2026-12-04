@@ -38,6 +38,15 @@ resource "azurerm_container_app" "api" {
     key_vault_secret_id = azurerm_key_vault_secret.postgres_runtime_connection.versionless_id
   }
 
+  dynamic "secret" {
+    for_each = var.investigator_service_key == "" ? [] : [1]
+    content {
+      name                = "investigator-service-key"
+      identity            = azurerm_user_assigned_identity.app.id
+      key_vault_secret_id = azurerm_key_vault_secret.investigator_service_key[0].versionless_id
+    }
+  }
+
   template {
     min_replicas = var.api_min_replicas
     max_replicas = var.api_max_replicas
@@ -91,6 +100,14 @@ resource "azurerm_container_app" "api" {
       env {
         name  = "Mcp__Enabled"
         value = "true"
+      }
+
+      dynamic "env" {
+        for_each = var.investigator_service_key == "" ? [] : [1]
+        content {
+          name        = "Features__InvestigatorServiceKey"
+          secret_name = "investigator-service-key"
+        }
       }
 
       env {

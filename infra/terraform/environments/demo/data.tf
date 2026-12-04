@@ -114,3 +114,13 @@ resource "azurerm_key_vault_secret" "postgres_runtime_password" {
 
   depends_on = [time_sleep.rbac]
 }
+
+resource "azurerm_key_vault_secret" "investigator_service_key" {
+  count        = var.investigator_service_key == "" ? 0 : 1
+  name         = "investigator-service-key"
+  value        = var.investigator_service_key
+  key_vault_id = azurerm_key_vault.main.id
+  content_type = "text/plain"
+
+  depends_on = [time_sleep.rbac]
+}

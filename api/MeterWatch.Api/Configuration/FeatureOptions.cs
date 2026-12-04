@@ -40,4 +40,11 @@ public sealed class FeatureOptions
     public string ConfirmationSigningKey { get; set; } = string.Empty;
 
     public int ConfirmationTokenMinutes { get; set; } = 5;
+
+    /// <summary>
+    /// Optional service identity for the MCP gateway. When set, a matching
+    /// <c>Authorization: Bearer</c> marks the caller as the Investigator for audit and rate-limit
+    /// partitioning. Empty means the public Explorer path only. It never authorizes writes.
+    /// </summary>
+    public string InvestigatorServiceKey { get; set; } = string.Empty;
 }

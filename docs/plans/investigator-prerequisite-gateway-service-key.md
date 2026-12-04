@@ -1,6 +1,6 @@
 # Prerequisite ticket: MCP gateway service identity
 
-- Status: proposed; **not started**
+- Status: implemented in the gateway PR; tests below. No deploy required with the key unset.
 - Applies to: Meter Watch (API), not the Investigator
 - Blocks: any deployed live Investigator run; not phase 1 local
 - Parent plan: [investigator.md](investigator.md)
@@ -77,6 +77,9 @@ of `invoke`, not the whole API.
 7. `FeatureGuard` rejects a short key, including with `AllowUnsafeLocalOverrides=true`.
 8. An audit query returns investigator rows; no query or UI assumes only
    `public-explorer`/`private-chat`/`sidecar` actors.
+9. A valid service key does **not** authorize a write: a `preview_reading` invoke with the service key
+   and no write key is `401`/`403`, and the write key check still runs. The read identity must not be
+   a second write credential.
 
 For 5 and 6, configure a low limit (for example 5/min) in the test factory so the partition is
 observable without 300 requests.

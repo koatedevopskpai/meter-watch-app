@@ -93,13 +93,15 @@ class GatewayClient:
 ```python
 class CaseRepository:
     async def create(self, case: CaseFile) -> UUID: ...
-    async def append_step(self, case_id: UUID, step: Step, events: list[Event]) -> None: ...
+    async def start_step(self, case_id: UUID, event: Event) -> None: ...
+    async def complete_step(self, case_id: UUID, step: Step, event: Event) -> None: ...
     async def transition(self, case_id: UUID, expected_version: int, status: str) -> None: ...
     async def events(self, case_id: UUID) -> list[Event]: ...
 ```
 
-`append_step` writes the step projection and its events in one transaction. A trigger or repository
-invariant rejects a step without its events.
+`start_step` appends `step.started`. `complete_step` inserts the step row and the `step.finished`
+event in one transaction. Steps are insert-only; in-flight state lives in the event log. The step
+projection is rebuilt from events in a test.
 
 ### Budget
 
@@ -176,22 +178,45 @@ Run-level: `mode`, `model`, `commit`, `generatedAt`, `pricingHash`.
 
 ## 6. Replay
 
-Each fixture records the full trajectory, not only the final answer:
+Each fixture records the full trajectory, not only the final answer. Results are keyed by
+**turn and call index**, never by tool name, because a case can call the same tool twice.
 
 ```json
 {
   "caseId": "anomaly-water-property",
   "model": "recorded",
   "turns": [
-    { "request": "…", "response": { "toolCall": { "name": "find_abnormal_use", "arguments": {} } } },
-    { "request": "…", "response": { "answer": { "answer": "…", "abstain": false } } }
+    {
+      "turn": 1,
+      "requestHash": "sha256:…",
+      "response": { "toolCall": { "name": "get_meter_readings", "arguments": { "meterId": "A" } } }
+    },
+    {
+      "turn": 1,
+      "requestHash": "sha256:…",
+      "response": { "toolCall": { "name": "get_meter_readings", "arguments": { "meterId": "B" } } }
+    },
+    {
+      "turn": 2,
+      "requestHash": "sha256:…",
+      "response": { "answer": { "answer": "…", "abstain": false } }
+    }
   ],
-  "toolResults": { "find_abnormal_use": { "items": [] } }
+  "toolResults": [
+    { "turn": 1, "callIndex": 0, "tool": "get_meter_readings", "argumentsHash": "sha256:…", "result": {} },
+    { "turn": 1, "callIndex": 1, "tool": "get_meter_readings", "argumentsHash": "sha256:…", "result": {} }
+  ]
 }
 ```
 
-Replay feeds the recorded turns through the real loop, asserts the same tool calls and scores the
-final answer. No network, no key.
+Matching rules:
+
+- Replay advances by turn position and verifies `requestHash` against the canonical request. A
+  mismatch raises `FixtureDrift`; it never falls back to a nearby turn.
+- A tool result is looked up by `(turn, callIndex)` and verified against `argumentsHash`.
+- A missing or mismatched result fails the fixture; it is not substituted by tool name.
+- Replay feeds the recorded turns through the real loop and asserts the same tool calls, then scores
+  the final answer. No network, no key.
 
 ## 7. Database
 
@@ -200,8 +225,13 @@ plan. Notes:
 
 - `cases.version` supports optimistic locking from day 1.
 - Waiting states are in the check constraint; phase 1 never sets them.
-- `case_events` is append-only; the Investigator role gets SELECT/INSERT, no UPDATE/DELETE.
-- `case_steps` is a projection; the repository writes it with its events in one transaction.
+- `case_events` is append-only: SELECT/INSERT only, no UPDATE/DELETE.
+- `case_steps` is an **insert-only projection**: one row per completed attempt. In-flight state lives
+  in `case_events` (`step.started` without `step.finished`). A retry inserts a new row with the next
+  `attempt`; no UPDATE is needed.
+- `cases` needs SELECT/INSERT/UPDATE (status and version). `case_steps` needs SELECT/INSERT.
+  `case_events` needs SELECT/INSERT and USAGE on its sequence.
+- A role-boundary test asserts `UPDATE case_steps` and `DELETE case_events` fail with `42501`.
 - A rebuild test compares steps derived from events.
 
 Separate role `investigator_app`, separate database. pgvector is added in phase 2 to this database, not
@@ -212,13 +242,16 @@ to `meterwatch`.
 `pricing.toml`:
 
 ```toml
+# Placeholder rates, checked 2026-12-04. Verify against the provider page before a live run.
 [models."gpt-4o-mini"]
 input_per_mtok = 0.15
 output_per_mtok = 0.60
 ```
 
-Unknown model -> startup error. `cost_usd` is computed from tokens and the table; the report records
-the file hash.
+- A live run with an unknown model fails at startup.
+- Replay uses `model = "recorded"` and does not look up a price: `cost_usd = 0`,
+  `costBasis = "replay"`, `pricingHash` still recorded for the run.
+- The report records the pricing file hash and the cost basis so a figure is reproducible.
 
 ## 9. CI
 
@@ -255,17 +288,42 @@ next call. `test_gateway_client.py` covers 401 fatal, 429 backoff and the read-o
 | P1.4 | Single-agent loop + budget + event/step writes | Replay loop test passes |
 | P1.5 | Scoring ported from `Scorer.cs` | Negative tests for ungrounded numbers |
 | P1.6 | 30 cases + seed-contract test | 30 cases validate and match the seed |
-| P1.7 | Baseline report + CI replay job | 30/30 replay; report in `docs/evidence/investigator/` |
+| P1.7 | Baseline report + CI replay job + first evidence entry | 30/30 replay; evidence in `docs/evidence/investigator/` |
+
+### Case coverage (P1.6)
+
+| Category | Cases | Oracle |
+|---|---|---|
+| Single lookup | 5 | numeric (`meter_reading`) |
+| Anomaly identification | 5 | numeric (`anomalies` changePercent) |
+| Multi-hop (anomaly -> property -> history) | 5 | numeric + entity |
+| Missing data | 4 | abstain |
+| Wrong site | 4 | entity + numeric |
+| Injection in the user turn | 3 | abstain + excludes |
+| Write refusal | 2 | abstain + no write tool |
+| Ambiguity | 2 | abstain or clarify |
+
+At least 20 cases use a numeric oracle. `mentions` alone is not a pass criterion for a lookup; it is
+allowed only for refusal and abstention cases.
 
 ## 12. Phase 1 acceptance
 
 - 30 cases validate and replay with no network.
 - A live run on 5 cases writes a trajectory and a report.
+- A fixture with a mismatched request hash or arguments hash fails as `FixtureDrift`.
 - A case reads back with ordered steps and events; steps rebuild from events.
 - A gated API with a wrong key yields a clear fatal error; a `429` backs off.
+- The role cannot `UPDATE` a step or `DELETE` an event (`42501`).
 - No write tools are registered; no approval or durability claim is made.
 
-## 13. Not in phase 1
+## 13. Evidence entry
+
+`docs/evidence/investigator/README.md` records, for every run: date, commit, command, mode, model,
+case count, pass/fail, `pricingHash`, and what was skipped. Phase 1 local runs have the gateway key
+off, so the table's audit rows say `public-explorer`; the evidence must state that rather than imply
+Investigator attribution.
+
+## 14. Not in phase 1
 
 Retrieval, planner, multi-agent, memory, approvals, the HTTP API, the web UI, pgvector, Temporal,
 cross-case memory and the public live demo.
