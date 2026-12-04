@@ -1,7 +1,7 @@
 # Security review follow-up
 
 - Date: 2026-12-04
-- Deployed: `41ced80` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47191930738
+- Deployed: `0b68cc1` — https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47254274819
 - Scope: the review findings on the write boundary, audit, rate limiting, images, evidence, CI and
   local configuration
 
