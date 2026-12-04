@@ -48,6 +48,17 @@ describe('MeterCard', () => {
     expect(container.querySelector('.meter-delta.is-high')).toBeNull();
   });
 
+  it('says so when a meter has no baseline to compare against', () => {
+    const firstReading = { ...meter, previousReading: null, previousReadingDate: null };
+    const { container } = render(
+      <MeterCard meter={firstReading} writesEnabled={false} onReadingAdded={() => undefined} />,
+    );
+
+    expect(screen.getByText('First reading, no baseline yet')).toBeInTheDocument();
+    expect(screen.queryByText('No anomaly this period')).toBeNull();
+    expect(container.querySelector('.meter-delta.is-high')).toBeNull();
+  });
+
   it('only offers the write form when writes are enabled', () => {
     const { rerender } = render(
       <MeterCard meter={meter} writesEnabled={false} onReadingAdded={() => undefined} />,
