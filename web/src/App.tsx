@@ -177,13 +177,18 @@ export default function App() {
             </div>
           )}
 
-          <AnomalyPanel anomalies={anomalies} onSelectProperty={setSelectedId} />
+          <AnomalyPanel
+            anomalies={anomalies}
+            thresholdPercent={config?.anomalyThresholdPercent ?? 20}
+            onSelectProperty={setSelectedId}
+          />
 
           {loading && <p className="muted">Loading console…</p>}
 
           {!loading && detail && (
             <PropertyPanel
               property={detail}
+              anomalies={anomalies}
               writesEnabled={config?.writesEnabled ?? false}
               onReadingAdded={refreshSelectedProperty}
             />

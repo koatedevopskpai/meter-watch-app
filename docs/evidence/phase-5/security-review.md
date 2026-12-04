@@ -41,6 +41,8 @@
 - `tests/e2e/tests/security-headers.spec.ts` runs in the Compose suite, where nginx is also the web
   tier, and in the demo suite. A hand-run check against the bare vite dev server would not see the
   headers, so those assertions belong with the containerised runs.
+- nginx drops the inherited `add_header` set in a location that defines its own. `nginx.test.ts`
+  asserts that no location block does, so a future header cannot silently remove the set.
 - Deployed `bd13b53`: the live responses carry every header, including on a `404`, and the browser
   console stayed empty. The verifier is 25/25 and the demo suite is 28 passed, 4 skipped.
 
@@ -93,7 +95,7 @@ terraform -chdir=infra/terraform/environments/demo validate
 
 Observed on 2026-12-04:
 
-- 90 API, 23 MCP server, 10 web tests pass.
+- 91 API, 23 MCP server, 22 web tests pass.
 - Playwright: 32 passed, 4 skipped locally; 28 passed, 4 skipped against the live demo.
 - Verifier: 25/25 after a transient liveness timeout on the first run.
 - API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.

@@ -27,7 +27,7 @@ This section was moved out of the shared template so the standard stays project-
 | 4 | Not implemented; no memory layer |
 | 5 | Guarded write: short-lived HMAC confirmation token, exact-value binding, proposal-id idempotency key, service-key gate, one transactional audit row; no user identity or assignee approval UI |
 | 6 | Not implemented; no document or photo intake |
-| 7 | 90 API, 23 MCP server, 10 web and 15 eval tests; adversarial map; 25/25 live verifier; 32 live browser checks; raw stdio session; 8-case eval harness (replay in CI; 3-run gpt-4o-mini baseline at 4/8) |
+| 7 | 91 API, 23 MCP server, 22 web and 15 eval tests; adversarial map; 25/25 live verifier; 32 live browser checks; raw stdio session; 8-case eval harness (replay in CI; 3-run gpt-4o-mini baseline at 4/8) |
 | 8 | Service key for writes/private chat, explicit local-override guard, proxy-write marker, forwarded per-client API rate limit, 5xx/latency alerts, runbook, SHA-pinned CI actions and Trivy image scans; the limiter is per replica and there is no user auth |
 
 Evidence lives in [docs/evidence/phase-5](../evidence/phase-5/README.md), including the

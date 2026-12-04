@@ -18,20 +18,29 @@ const anomaly: Anomaly = {
 };
 
 describe('AnomalyPanel', () => {
-  it('shows a clear state when nothing is flagged', () => {
-    render(<AnomalyPanel anomalies={[]} onSelectProperty={() => undefined} />);
+  it('shows a clear state at the configured threshold', () => {
+    render(
+      <AnomalyPanel anomalies={[]} thresholdPercent={25} onSelectProperty={() => undefined} />,
+    );
 
     expect(screen.getByText(/nothing unusual this period/i)).toBeInTheDocument();
-    expect(screen.getByText(/no meter is more than 20%/i)).toBeInTheDocument();
+    expect(screen.getByText(/no meter is more than 25%/i)).toBeInTheDocument();
   });
 
   it('renders a flagged meter and selects its property', () => {
     const onSelectProperty = vi.fn();
 
-    render(<AnomalyPanel anomalies={[anomaly]} onSelectProperty={onSelectProperty} />);
+    render(
+      <AnomalyPanel
+        anomalies={[anomaly]}
+        thresholdPercent={20}
+        onSelectProperty={onSelectProperty}
+      />,
+    );
 
     expect(screen.getByText('+30.5%')).toBeInTheDocument();
     expect(screen.getByText('Northgate Court')).toBeInTheDocument();
+    expect(screen.getByText(/threshold \+20% vs 3-period average/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /northgate court/i }));
 

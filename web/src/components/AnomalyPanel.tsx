@@ -3,10 +3,11 @@ import { formatDate, formatPercent, formatValue } from '../lib/format';
 
 interface AnomalyPanelProps {
   anomalies: Anomaly[];
+  thresholdPercent: number;
   onSelectProperty: (propertyId: string) => void;
 }
 
-export function AnomalyPanel({ anomalies, onSelectProperty }: AnomalyPanelProps) {
+export function AnomalyPanel({ anomalies, thresholdPercent, onSelectProperty }: AnomalyPanelProps) {
   if (anomalies.length === 0) {
     return (
       <section className="anomaly-panel anomaly-clear" aria-label="Anomaly summary">
@@ -14,7 +15,7 @@ export function AnomalyPanel({ anomalies, onSelectProperty }: AnomalyPanelProps)
           <p className="eyebrow">Anomaly watch</p>
           <h2>Nothing unusual this period</h2>
           <p className="muted">
-            No meter is more than 20% above its trailing three-period average.
+            No meter is more than {thresholdPercent}% above its trailing three-period average.
           </p>
         </div>
         <span className="anomaly-clear-mark" aria-hidden="true">
@@ -33,7 +34,9 @@ export function AnomalyPanel({ anomalies, onSelectProperty }: AnomalyPanelProps)
             {anomalies.length} {anomalies.length === 1 ? 'meter needs' : 'meters need'} a look
           </h2>
         </div>
-        <span className="anomaly-rule">Threshold +20% vs 3-period average</span>
+        <span className="anomaly-rule">
+          Threshold +{thresholdPercent}% vs 3-period average
+        </span>
       </header>
 
       <ul className="anomaly-list">

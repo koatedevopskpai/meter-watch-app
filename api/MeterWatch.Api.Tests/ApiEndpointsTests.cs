@@ -312,6 +312,20 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
         var config = await client.GetFromJsonAsync<AppConfigDto>("/api/config", Json);
         Assert.NotNull(config);
         Assert.False(config.WritesEnabled);
+        Assert.Equal(20m, config.AnomalyThresholdPercent);
+    }
+
+    [Fact]
+    public async Task Config_publishes_the_configured_anomaly_threshold()
+    {
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Anomaly:ThresholdPercent", "25"));
+        var client = factory.CreateClient();
+
+        var config = await client.GetFromJsonAsync<AppConfigDto>("/api/config", Json);
+
+        Assert.NotNull(config);
+        Assert.Equal(25m, config.AnomalyThresholdPercent);
     }
 
     [Fact]

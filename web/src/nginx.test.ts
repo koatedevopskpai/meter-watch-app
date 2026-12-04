@@ -43,4 +43,15 @@ describe('nginx security headers', () => {
       expect(header.trim().endsWith('always;')).toBe(true);
     }
   });
+
+  it('keeps add_header out of location blocks so nginx does not drop the inherited set', () => {
+    const locationBlocks = [...nginx.matchAll(/location\s+[^{]+\{([\s\S]*?)\}/g)].map(
+      (match) => match[1],
+    );
+
+    expect(locationBlocks.length).toBeGreaterThanOrEqual(4);
+    for (const block of locationBlocks) {
+      expect(block).not.toMatch(/add_header/);
+    }
+  });
 });
