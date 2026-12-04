@@ -426,6 +426,58 @@ public sealed class ApiEndpointsTests(PostgresFixture postgres) : IDisposable
     }
 
     [Fact]
+    public async Task Proxy_write_header_is_rejected_when_proxy_injection_is_disabled()
+    {
+        using var factory = new MeterWatchAppFactory(
+            postgres.ConnectionString,
+            writesEnabled: true,
+            requireWriteKey: true,
+            writeApiKey: "expected-write-key",
+            proxyWriteKeyEnabled: false);
+        var client = factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/meters/{meter.Id}/readings/preview")
+        {
+            Content = JsonContent.Create(new { readingDate = "2024-06-24", value = 10m }),
+        };
+        request.Headers.Add("X-Api-Key", "expected-write-key");
+        request.Headers.Add("X-Proxy-Write-Key", "true");
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Proxy_write_header_is_allowed_when_proxy_injection_is_enabled()
+    {
+        using var factory = new MeterWatchAppFactory(
+            postgres.ConnectionString,
+            writesEnabled: true,
+            requireWriteKey: true,
+            writeApiKey: "expected-write-key",
+            proxyWriteKeyEnabled: true);
+        var client = factory.CreateClient();
+        var meter = await FindMeter(client, "E-1003");
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/meters/{meter.Id}/readings/preview")
+        {
+            Content = JsonContent.Create(new { readingDate = "2024-06-25", value = 10m }),
+        };
+        request.Headers.Add("X-Api-Key", "expected-write-key");
+        request.Headers.Add("X-Proxy-Write-Key", "true");
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Explorer_write_tools_are_denied_when_the_explorer_gate_is_off()
     {
         using var factory = new MeterWatchAppFactory(

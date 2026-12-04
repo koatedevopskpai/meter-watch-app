@@ -10,7 +10,7 @@
 | # | Finding | Fix | Evidence |
 |---|---|---|---|
 | 1 | Explorer invoke did not check a write key or a separate gate; nothing stopped a public deployment with writes on | `Features:ExplorerWritesEnabled` (default false) is a second gate for the browser; invoke returns `403` when off and `401` when the write key is required but missing. Outside Development/Testing the API refuses to start with `WritesEnabled=true` and `RequireWriteKey=false`. The demo Terraform validates `writes_enabled=false`. The sidecar sends `X-Api-Key` on preview/record. `ForwardLimit=null` walks the ingress -> nginx -> API chain instead of stopping at the ingress. | `Explorer_write_tools_are_denied_when_the_explorer_gate_is_off`, `Explorer_write_tools_require_the_write_key_when_the_gate_is_on`, `Does_not_list_write_tools_when_the_explorer_gate_is_off`, `Preview_and_record_send_the_service_key_to_the_api`, `Two_trusted_proxy_hops_resolve_the_client_address_for_the_rate_limit` |
-| 2 | Audit actor and correlation id were caller-controlled; proxy key injection was only documented | Explorer writes actor `public-explorer` and uses `TraceIdentifier`. Direct writes use the trusted `X-Client` channel label (`mcp` or `web`) and `TraceIdentifier`. The sidecar audit endpoint assigns the actor server-side. `X-Actor` and `X-Correlation-Id` are ignored. The proxy strips `X-Api-Key` from `/api/audit/`. `Features:ProxyWriteKeyEnabled` records proxy injection; the API refuses it outside Development/Testing. | `Write_audit_actor_comes_from_the_client_label_not_the_actor_header`, `A_sidecar_tool_call_writes_an_audit_event_with_a_server_assigned_actor`, `Production_proxy_injected_write_keys_are_rejected` |
+| 2 | Audit actor and correlation id were caller-controlled; proxy key injection was only documented | Explorer writes actor `public-explorer` and uses `TraceIdentifier`. Direct writes use the trusted `X-Client` channel label (`mcp` or `web`) and `TraceIdentifier`. The sidecar audit endpoint assigns the actor server-side. `X-Actor` and `X-Correlation-Id` are ignored. The proxy strips `X-Api-Key` from `/api/audit/`. `Features:ProxyWriteKeyEnabled` records proxy injection; the API refuses it outside Development/Testing. Nginx marks proxied writes with `X-Proxy-Write-Key`; the API rejects that marker unless the flag is on. | `Write_audit_actor_comes_from_the_client_label_not_the_actor_header`, `A_sidecar_tool_call_writes_an_audit_event_with_a_server_assigned_actor`, `Production_proxy_injected_write_keys_are_rejected`, `Proxy_write_header_is_rejected_when_proxy_injection_is_disabled`, `Proxy_write_header_is_allowed_when_proxy_injection_is_enabled` |
 | 3 | Rate limit was one shared bucket behind the proxy | `ForwardLimit=null` walks the whole trusted chain; `KnownNetworks` includes the Azure CGNAT range (`100.64.0.0/10`), private IPv6 and IPv4-mapped private ranges. The limiter keys on the forwarded client. Live check on one replica: 300 x 200 + 1 x 429 for one client, and a second source got 200. | `Forwarded_client_addresses_get_separate_rate_limit_buckets`, `Two_trusted_proxy_hops_resolve_the_client_address_for_the_rate_limit`, `Carrier_grade_nat_proxy_hops_are_trusted`, [rate-limit-live.md](rate-limit-live.md) |
 | 4 | MCP and web images ran as root | MCP uses `USER $APP_UID`; web uses `nginxinc/nginx-unprivileged` and runs as `nginx` on port 8080. CI checks the image user. | `container-scan` non-root step |
 | 5 | Real subscription and network identifiers in committed evidence | Redacted the subscription id and NIC GUID; added a data-hygiene note. Synthetic meter/property ids remain. | `docs/blog/azure-48h-demo/evidence.md` |
@@ -21,7 +21,9 @@
 
 - The service key is shared-secret authentication, not user identity or RBAC.
 - `ExplorerWritesEnabled` must not be enabled on a publicly reachable web tier. The nginx-injected
-  key is an operator convenience for local/private use.
+  key is an operator convenience for local/private use. The `X-Proxy-Write-Key` check rejects
+  proxied writes when the API flag is off, but a direct internal caller that holds the key can still
+  omit the marker.
 - The Terraform validation proves the demo module cannot enable writes, but a different module could
   still make a different choice.
 - The audit `X-Client` label is a channel marker, not proof of a named actor. A holder of the shared
@@ -45,7 +47,7 @@ terraform -chdir=infra/terraform/environments/demo validate
 
 Observed on 2026-12-04:
 
-- 74 API, 22 MCP server, 6 web tests pass.
+- 76 API, 22 MCP server, 6 web tests pass.
 - Playwright: 28 passed, 4 skipped locally; 24 passed, 4 skipped against the live demo.
 - Verifier: 23/23 after a transient liveness timeout on the first run.
 - API/MCP/web HIGH+CRITICAL scans: clean after the base-image and package updates.

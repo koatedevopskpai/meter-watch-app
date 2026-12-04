@@ -119,6 +119,20 @@ public static class McpEndpoints
                             new { error = "unauthorized", detail = "A write service key is required." },
                             statusCode: StatusCodes.Status401Unauthorized);
                     }
+
+                    if (RequestIdentity.IsProxyWriteRequest(context)
+                        && !features.Value.ProxyWriteKeyEnabled)
+                    {
+                        status = "denied";
+                        errorCode = "proxy_write_disabled";
+                        return Results.Json(
+                            new
+                            {
+                                error = "proxy_write_disabled",
+                                detail = "Proxy-injected write keys are disabled in this environment.",
+                            },
+                            statusCode: StatusCodes.Status403Forbidden);
+                    }
                 }
 
                 var result = await gateway.CallToolAsync(name, arguments, cancellationToken);

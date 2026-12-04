@@ -86,7 +86,8 @@ metadata.
   user authentication.
 - `Features:ProxyWriteKeyEnabled` records that the local proxy injects the write key. The API
   refuses to start with it set outside Development/Testing, so a public deployment cannot silently
-  hand the key to every visitor.
+  hand the key to every visitor. Nginx marks proxied writes with `X-Proxy-Write-Key`; the API rejects
+  the marker when the flag is off.
 - Outside Development/Testing the API refuses to start with `WritesEnabled=true` and
   `RequireWriteKey=false`. The demo Terraform validates `writes_enabled=false`, so the public
   deployment cannot accidentally enable writes.

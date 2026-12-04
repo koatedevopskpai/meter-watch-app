@@ -15,6 +15,7 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Client "web";
         proxy_set_header X-Api-Key "";
+        proxy_set_header X-Proxy-Write-Key "";
         proxy_read_timeout 120s;
     }
 
@@ -27,6 +28,8 @@ server {
         proxy_set_header X-Client "web";
         # Injected at the proxy so the browser never holds the service key. Empty in the public demo.
         proxy_set_header X-Api-Key "${WRITE_API_KEY}";
+        # The API rejects this marker unless Features:ProxyWriteKeyEnabled is true.
+        proxy_set_header X-Proxy-Write-Key "true";
         proxy_read_timeout 120s;
     }
 

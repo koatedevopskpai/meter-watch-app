@@ -136,7 +136,7 @@ Deployed in `94c0307` (the C/D/E code first shipped in `5abcaad`; click-to-run i
   non-root images, evidence redaction and CI hardening are recorded in
   [security-review.md](security-review.md); the live forwarded-chain probe is in
   [rate-limit-live.md](rate-limit-live.md).
-- **Tests:** 74 API, 22 MCP server, 6 web tests. The failure map is in
+- **Tests:** 76 API, 22 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
 - **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; clicking a read tool in the
