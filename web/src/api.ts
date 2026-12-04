@@ -212,7 +212,17 @@ export const api = {
   config: () => request<AppConfig>('/api/config'),
   properties: () => request<PropertySummary[]>('/api/properties'),
   property: (id: string) => request<PropertyDetail>(`/api/properties/${id}`),
-  anomalies: () => request<Anomaly[]>('/api/anomalies'),
+  anomalies: (options: { propertyId?: string; limit?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (options.propertyId) {
+      query.set('propertyId', options.propertyId);
+    }
+    if (options.limit) {
+      query.set('limit', String(options.limit));
+    }
+    const suffix = query.size > 0 ? `?${query.toString()}` : '';
+    return request<Anomaly[]>(`/api/anomalies${suffix}`);
+  },
   readings: (meterId: string, take = 12) =>
     request<Reading[]>(`/api/meters/${meterId}/readings?take=${take}`),
   previewReading: (meterId: string, body: { readingDate: string; value: number }) =>

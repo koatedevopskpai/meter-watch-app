@@ -7,6 +7,9 @@ import { PropertyPanel } from './components/PropertyPanel';
 
 type View = 'console' | 'mcp';
 
+// The API caps anomaly results at 100; one property's meters stay well inside that.
+const PROPERTY_ANOMALY_LIMIT = 100;
+
 function viewFromHash(): View {
   return window.location.hash === '#mcp' ? 'mcp' : 'console';
 }
@@ -18,6 +21,8 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<PropertyDetail | null>(null);
   const [anomalies, setAnomalies] = useState<Anomaly[]>([]);
+  // Scoped to the selected property so a meter card never depends on the capped portfolio list.
+  const [propertyAnomalies, setPropertyAnomalies] = useState<Anomaly[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -57,16 +62,20 @@ export default function App() {
   useEffect(() => {
     if (!selectedId) {
       setDetail(null);
+      setPropertyAnomalies([]);
       return;
     }
 
     let cancelled = false;
 
-    api
-      .property(selectedId)
-      .then((nextDetail) => {
+    Promise.all([
+      api.property(selectedId),
+      api.anomalies({ propertyId: selectedId, limit: PROPERTY_ANOMALY_LIMIT }),
+    ])
+      .then(([nextDetail, nextPropertyAnomalies]) => {
         if (!cancelled) {
           setDetail(nextDetail);
+          setPropertyAnomalies(nextPropertyAnomalies);
         }
       })
       .catch((caught: unknown) => {
@@ -97,12 +106,14 @@ export default function App() {
     }
 
     try {
-      const [nextDetail, nextAnomalies] = await Promise.all([
+      const [nextDetail, nextAnomalies, nextPropertyAnomalies] = await Promise.all([
         api.property(selectedId),
         api.anomalies(),
+        api.anomalies({ propertyId: selectedId, limit: PROPERTY_ANOMALY_LIMIT }),
       ]);
       setDetail(nextDetail);
       setAnomalies(nextAnomalies);
+      setPropertyAnomalies(nextPropertyAnomalies);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not refresh the property.');
     }
@@ -188,7 +199,7 @@ export default function App() {
           {!loading && detail && (
             <PropertyPanel
               property={detail}
-              anomalies={anomalies}
+              anomalies={propertyAnomalies}
               writesEnabled={config?.writesEnabled ?? false}
               onReadingAdded={refreshSelectedProperty}
             />

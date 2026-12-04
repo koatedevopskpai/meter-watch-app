@@ -74,7 +74,9 @@ export function MeterCard({ meter, anomaly, writesEnabled, onReadingAdded }: Met
             <span className={anomaly ? 'meter-delta is-high' : 'meter-delta'}>
               {anomaly
                 ? `${formatPercent(anomaly.changePercent)} vs 3-period avg`
-                : 'No anomaly this period'}
+                : meter.previousReading === null
+                  ? 'First reading, no baseline yet'
+                  : 'No anomaly this period'}
             </span>
             <span className="meter-date">
               Reading {meter.latestReadingDate ? formatDate(meter.latestReadingDate) : 'date unknown'}
