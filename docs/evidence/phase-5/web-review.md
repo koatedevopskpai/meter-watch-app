@@ -5,7 +5,7 @@
   `vite.config.ts`, the build and the unit tests
 - Status: the browser headers, threshold, card rule, confirm-screen echo and unit coverage are fixed;
   the small UX items remain open
-- Fixed in: `bd13b53` (headers), `9dde139` (threshold, card rule), latest (confirm-screen echo)
+- Fixed in: `bd13b53` (headers), `9dde139` (threshold, card rule), `6cc4541` (confirm-screen echo)
 
 ## Findings
 
@@ -38,7 +38,7 @@
 - `npm test`: 24 tests in 6 files, including the threshold variants, the card rule, the write form
   and the Explorer.
 - `tests/e2e` against the Compose stack (nginx, CSP active): 32 passed, 4 skipped.
-- Live demo `9dde139`: 28 passed, 4 skipped; zero console errors under the CSP; the verifier is
+- Live demo `6cc4541`: 28 passed, 4 skipped; zero console errors under the CSP; the verifier is
   26/26 including the header and threshold checks.
 - Local container check: the headers were present on a `200` from `/` and on a `502` from a dead
   `/api` upstream.
@@ -51,7 +51,7 @@
 ## Not verified
 
 - Trivy, CodeQL, Gitleaks and the Docker builds were not re-run locally; they run in CI, which is
-  green on `bd13b53`.
+  green on `6cc4541`.
 - `styles.css` was read but not audited rule by rule.
 
 ## Test count note

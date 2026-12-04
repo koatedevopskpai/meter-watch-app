@@ -4,14 +4,14 @@
 - Window: 2026-12-02T20:23:23Z to 2026-12-04T20:23:00Z (teardown pinned; unchanged by the redeploys)
 - Public URL: https://ca-mw-demo-za1v6b-web.wonderfulbeach-ca8d8773.uksouth.azurecontainerapps.io
   (intentionally offline after the teardown; the screenshots and JSON below are the durable evidence)
-- Deployed commit: `9dde139` (anomaly threshold and card rule; browser security headers in `bd13b53`; runtime database role in `2afe662`; reading precision in `5e99e48`; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
-- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47356219123
+- Deployed commit: `6cc4541` (signed preview echo; anomaly threshold and card rule in `9dde139`; browser security headers in `bd13b53`; runtime database role in `2afe662`; reading precision in `5e99e48`; config guards in `e3f7613`; chat hardening in `bd0d41a`; explicit local override in `d7a3b9f`; proxy-marker guard in `0b68cc1`; CGNAT forwarded-chain fix in `94c0307`; previous security deployment `41ced80`)
+- Deploy run: https://github.com/koatedevopskpai/meter-watch-app/actions/runs/47360594292
 - ACR: `acrmeterwatchza1v6b`
 - Images: `meterwatch-web`, `meterwatch-api`, `meterwatch-mcp` at the commit SHA
 
 ## Verifier
 
-[smoke-20261204-144806.md](smoke-20261204-144806.md) — **26/26 checks pass**, including:
+[smoke-20261204-154426.md](smoke-20261204-154426.md) — **26/26 checks pass**, including:
 
 | Check | Result |
 |---|---|
