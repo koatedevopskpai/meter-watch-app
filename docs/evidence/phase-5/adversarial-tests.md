@@ -47,9 +47,12 @@ dotnet test mcp/MeterWatch.Mcp.Tests/MeterWatch.Mcp.Tests.csproj
 | Explorer write key | `Explorer_write_tools_require_the_write_key_when_the_gate_is_on` | integration | PASS |
 | Production proxy key guard | `Production_proxy_injected_write_keys_are_rejected` | deterministic | PASS |
 | Production writes-without-key guard | `Production_writes_without_a_key_are_rejected` | deterministic | PASS |
+| Proxy marker rejected when the flag is off | `Proxy_write_header_is_rejected_when_proxy_injection_is_disabled` | integration | PASS |
+| Proxy marker accepted when the flag is on | `Proxy_write_header_is_allowed_when_proxy_injection_is_enabled` | integration | PASS |
 | Sidecar sends the service key | `Preview_and_record_send_the_service_key_to_the_api` | simulated | PASS |
 | Per-client forwarded rate limit | `Forwarded_client_addresses_get_separate_rate_limit_buckets` | integration | PASS |
 | Two-proxy forwarded chain | `Two_trusted_proxy_hops_resolve_the_client_address_for_the_rate_limit` | integration | PASS |
+| CGNAT proxy hops | `Carrier_grade_nat_proxy_hops_are_trusted` | integration | PASS |
 | Write audit event | `A_recorded_reading_writes_one_audit_event` | PostgreSQL | PASS |
 | Public demo write denial | `Writes_are_forbidden_when_the_public_demo_switch_is_off` | integration | PASS |
 | Public demo audit denial | `Audit_is_not_public_when_writes_are_disabled` | integration | PASS |

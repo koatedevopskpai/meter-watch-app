@@ -12,7 +12,8 @@ public sealed class MeterWatchAppFactory(
     string chatApiKey = "test-chat-key",
     bool chatEnabled = false,
     bool? explorerWritesEnabled = null,
-    bool mcpEnabled = false)
+    bool mcpEnabled = false,
+    bool proxyWriteKeyEnabled = false)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -21,6 +22,7 @@ public sealed class MeterWatchAppFactory(
         builder.UseSetting("ConnectionStrings:MeterWatch", connectionString);
         builder.UseSetting("Features:WritesEnabled", writesEnabled.ToString());
         builder.UseSetting("Features:ExplorerWritesEnabled", (explorerWritesEnabled ?? writesEnabled).ToString());
+        builder.UseSetting("Features:ProxyWriteKeyEnabled", proxyWriteKeyEnabled.ToString());
         builder.UseSetting("Features:RequireWriteKey", requireWriteKey.ToString());
         builder.UseSetting("Features:WriteApiKey", writeApiKey);
         builder.UseSetting("Features:RequireChatKey", requireChatKey.ToString());

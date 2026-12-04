@@ -90,6 +90,9 @@ Evidence: `The_daily_budget_is_shared_and_fails_closed`.
 - Audit actor and correlation id are server-assigned. `X-Actor` and `X-Correlation-Id` are ignored;
   `X-Client` is only a channel label set by the sidecar or nginx. The proxy strips `X-Api-Key` from
   `/api/audit/`.
+- Nginx marks proxied writes with `X-Proxy-Write-Key`. The API rejects that marker unless
+  `Features:ProxyWriteKeyEnabled=true`, and refuses to start with the flag outside
+  Development/Testing.
 - The API, MCP and web images run as non-root. The web image uses `nginxinc/nginx-unprivileged` and
   listens on 8080.
 

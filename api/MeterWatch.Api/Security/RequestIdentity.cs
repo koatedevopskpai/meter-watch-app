@@ -14,4 +14,13 @@ public static class RequestIdentity
     }
 
     public static string CorrelationId(HttpContext context) => context.TraceIdentifier;
+
+    /// <summary>The local nginx proxy sets this header when it injects the write key.</summary>
+    public static bool IsProxyWriteRequest(HttpContext context)
+    {
+        return string.Equals(
+            context.Request.Headers["X-Proxy-Write-Key"].FirstOrDefault(),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+    }
 }

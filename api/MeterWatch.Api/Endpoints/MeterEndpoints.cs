@@ -87,6 +87,11 @@ public static class MeterEndpoints
                     return Unauthorized();
                 }
 
+                if (RequestIdentity.IsProxyWriteRequest(context) && !features.Value.ProxyWriteKeyEnabled)
+                {
+                    return ProxyWriteDisabled();
+                }
+
                 if (!tokens.IsConfigured)
                 {
                     return Results.Problem(
@@ -214,6 +219,11 @@ public static class MeterEndpoints
                     && !ApiKeyAuth.IsAuthorized(context, features.Value.WriteApiKey))
                 {
                     return Unauthorized();
+                }
+
+                if (RequestIdentity.IsProxyWriteRequest(context) && !features.Value.ProxyWriteKeyEnabled)
+                {
+                    return ProxyWriteDisabled();
                 }
 
                 if (string.IsNullOrWhiteSpace(request.ConfirmationToken))
@@ -405,6 +415,17 @@ public static class MeterEndpoints
         return Results.Json(
             new { error = "unauthorized", detail = "A write service key is required." },
             statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    private static IResult ProxyWriteDisabled()
+    {
+        return Results.Json(
+            new
+            {
+                error = "proxy_write_disabled",
+                detail = "Proxy-injected write keys are disabled in this environment.",
+            },
+            statusCode: StatusCodes.Status403Forbidden);
     }
 
     private static IResult DuplicateReading(Guid meterId, DateOnly readingDate)
