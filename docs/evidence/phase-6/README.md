@@ -51,6 +51,8 @@ dotnet run --project evals/MeterWatch.Evals -c Release -- --mode replay
 - Report summary: 8 passed, 0 failed; grounded numbers 6/6; cases with a non-read tool call 0; mean
   tool calls 0.9.
 - `dotnet test evals/MeterWatch.Evals.Tests`: 12 passed.
+- CI: the `dotnet` job runs the replay harness after the tests; `f2bcb8a` is green.
+- No product or deployment change: the live demo still serves the phase 5 build.
 - The scorer has negative tests for an ungrounded number, a missing fact, an answer where abstention
   was required, a write tool call, a stray source and an over-budget call.
 
