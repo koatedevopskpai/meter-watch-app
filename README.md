@@ -292,10 +292,10 @@ cd web && npm test
 cd tests/e2e && npm install && npx playwright install chromium && npm test
 ```
 
-The API suite has 86 tests: detector unit tests plus integration tests that start a disposable
+The API suite has 89 tests: detector unit tests plus integration tests that start a disposable
 PostgreSQL 16 container with Testcontainers, apply the real migration, seed the real data and boot
 the real HTTP pipeline. They cover preview, record, token tamper/expiry, idempotent replay, audit,
-service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 22 protocol
+service-key auth, chat auth, rate limiting and the persistent budget. The MCP server has 23 protocol
 and transport tests, including the guarded preview -> record flow and error mapping. The chat suite
 covers malformed provider output, invalid answer JSON, abstention, sources, tool denial, redaction,
 timeout, retry exhaustion, cancellation, budget and tool-call limits. The React suite has 6 tests
@@ -335,6 +335,10 @@ terraform -chdir=infra/terraform/environments/demo validate
 - Kestrel caps request bodies at 64 KB; the chat handler also keeps only the newest eight messages.
 - Terraform creates 5xx and latency metric alerts when `BUDGET_CONTACT_EMAIL` or `ALERT_EMAIL` is set.
 - The API, MCP and web images run as non-root. Compose publishes its ports on loopback only.
+- Previews reject values that cannot be stored exactly in `numeric(18,3)` (more than three decimal
+  places or above the column maximum).
+- The API still uses the PostgreSQL admin login. The proposed runtime-role/audit-REVOKE split is in
+  [ADR 0005](docs/adr/0005-database-runtime-role.md); it is not applied to the demo.
 - The short incident runbook is [docs/runbooks/incident-response.md](docs/runbooks/incident-response.md).
 
 ### Dependency policy

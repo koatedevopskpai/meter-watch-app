@@ -1,0 +1,61 @@
+# Data-layer review follow-up
+
+- Date: 2026-12-04
+- Scope: seeder, bootstrapper, migrations, schema constraints and audit storage
+- Status: the decimal finding is fixed; the role/audit-boundary sketch is proposed, not applied
+
+## Findings
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | The API connects as the PostgreSQL server admin | **Proposed** in [ADR 0005](../../adr/0005-database-runtime-role.md). Runtime `meterwatch_app` role with SELECT/INSERT only; admin reserved for the bootstrap job. Not applied to the demo. |
+| 2 | `audit_events` is append-only by convention only | **Proposed** in the same ADR: no UPDATE/DELETE grant to the runtime role. The current demo still uses the admin connection. |
+| 3 | Preview can sign values that the numeric(18,3) column cannot store exactly | **Fixed.** `ReadingLimits` rejects more than three decimal places and values above `999999999999999.999`. The MCP schema publishes the same maximum. |
+| 4 | Audit rows grow without bound on the public demo | **Documented.** The demo teardown removes the data. A persistent deployment should add a scheduled retention purge (for example, delete rows older than 30 days) and/or a cap; the audit row itself is bounded because it stores an argument hash, not the arguments. |
+| 5 | The seeder checks then inserts, so two concurrent seeders can race | **Documented.** The bootstrap job runs with parallelism 1 and the API has `Seed:Enabled=false` in Azure. If multi-seeder startup is ever allowed, wrap it in a PostgreSQL advisory transaction lock or handle the unique violation as already seeded. Seeded rows intentionally have no audit rows. |
+
+## Finding 3 details
+
+`readings.value` is `numeric(18,3)`. Preview previously accepted any positive decimal, signed it,
+and let PostgreSQL round or overflow on insert. The fix:
+
+- `ReadingLimits.Scale = 3`, `ReadingLimits.MaxValue = 999_999_999_999_999.999`.
+- Preview rejects a value with a non-zero digit beyond three decimal places.
+- Preview rejects a value above the column maximum.
+- The MCP `preview_reading` schema publishes `maximum` alongside `minimum`.
+- The token is only issued after those checks, so the committed value is the previewed value.
+
+Tests:
+
+- `Preview_rejects_more_than_three_decimal_places`
+- `Preview_rejects_a_value_above_the_numeric_column`
+- `Preview_accepts_three_decimal_places`
+- `Preview_value_schema_has_a_maximum_that_matches_the_storage_column`
+
+## What is solid
+
+- Seeder: deterministic, idempotent in the normal path, values rounded to three decimal places,
+  positive, injected `TimeProvider`, month dates never in the future.
+- Bootstrapper: database name allow-listed before `create database`; existence check parameterized.
+- Schema: `value > 0`, unique `(meter_id, reading_date)`, unique serial number, cascade only inside
+  the property/meter/reading hierarchy. `audit_events` has no entity foreign key, which is correct
+  for an audit log.
+- Idempotency: the filtered unique `idempotency_key` index supports replay-safe writes.
+- Audit content: SHA-256 of arguments, truncated actor/source/correlation fields.
+- Chat budget: primary key on `day` supports the atomic upsert.
+- Migrations: both have working `Down` methods.
+
+## Not verified
+
+- `dotnet ef migrations has-pending-model-changes` was not run locally; CI builds the model and the
+  Testcontainers suite applies the migrations.
+- The proposed runtime role and audit REVOKE are not applied to the demo.
+- The web components remain outside this review.
+
+## Local results
+
+```text
+89 API tests passed
+23 MCP tests passed
+6 web tests passed
+```

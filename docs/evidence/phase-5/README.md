@@ -140,7 +140,11 @@ Deployed in `e3f7613` (the C/D/E code first shipped in `5abcaad`; click-to-run i
 - **Chat review:** the chat loop now offers and executes only the five read tools, keeps the newest
   eight messages, classifies unparseable tool arguments, returns `429` for an exhausted budget and
   truncates without splitting surrogate pairs; see [chat-review.md](chat-review.md).
-- **Tests:** 86 API, 22 MCP server, 6 web tests. The failure map is in
+- **Data review:** previews now reject values that cannot be stored exactly in `numeric(18,3)`; the
+  runtime-role/audit-REVOKE change is proposed in
+  [ADR 0005](../../adr/0005-database-runtime-role.md) and recorded in
+  [data-review.md](data-review.md).
+- **Tests:** 89 API, 23 MCP server, 6 web tests. The failure map is in
   [adversarial-tests.md](adversarial-tests.md), with details in
   [guarded-writes.md](guarded-writes.md) and [controls.md](controls.md).
 - **Live:** verifier **23/23**; browser suite **24 passed, 4 skipped**; clicking a read tool in the

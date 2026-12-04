@@ -103,6 +103,20 @@ public sealed class McpServerTests
     }
 
     [Fact]
+    public async Task Preview_value_schema_has_a_maximum_that_matches_the_storage_column()
+    {
+        var response = await CallAsync(
+            CreateServer(writesEnabled: true),
+            """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""");
+
+        var preview = response!["result"]!["tools"]!.AsArray()
+            .First(item => item!["name"]!.GetValue<string>() == "preview_reading");
+        var maximum = preview!["inputSchema"]!["properties"]!["value"]!["maximum"]!.GetValue<decimal>();
+
+        Assert.Equal(999_999_999_999_999.999m, maximum);
+    }
+
+    [Fact]
     public async Task Write_tools_are_advertised_when_writes_are_enabled()
     {
         var response = await CallAsync(
