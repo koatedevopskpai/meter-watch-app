@@ -4,6 +4,7 @@ export type ReadingSource = 'Manual' | 'Import';
 export interface AppConfig {
   writesEnabled: boolean;
   environment: string;
+  anomalyThresholdPercent: number;
 }
 
 export interface PropertySummary {

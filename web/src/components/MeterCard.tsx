@@ -1,24 +1,22 @@
 import { useState } from 'react';
-import { api, type MeterSummary, type Reading } from '../api';
-import { formatDate, formatPercent, formatValue, percentChange } from '../lib/format';
+import { api, type Anomaly, type MeterSummary, type Reading } from '../api';
+import { formatDate, formatPercent, formatValue } from '../lib/format';
 import { AddReadingForm } from './AddReadingForm';
 import { UtilityBadge } from './UtilityBadge';
 
 interface MeterCardProps {
   meter: MeterSummary;
+  anomaly?: Anomaly;
   writesEnabled: boolean;
   onReadingAdded: () => void;
 }
 
-export function MeterCard({ meter, writesEnabled, onReadingAdded }: MeterCardProps) {
+export function MeterCard({ meter, anomaly, writesEnabled, onReadingAdded }: MeterCardProps) {
   const [readings, setReadings] = useState<Reading[] | null>(null);
   const [showReadings, setShowReadings] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [loadingReadings, setLoadingReadings] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  const change = percentChange(meter.latestReading, meter.previousReading);
-  const isHigh = change !== null && change > 20;
 
   async function toggleReadings() {
     if (showReadings) {
@@ -73,8 +71,10 @@ export function MeterCard({ meter, writesEnabled, onReadingAdded }: MeterCardPro
               {formatValue(meter.latestReading)}
               <small>{meter.unit}</small>
             </span>
-            <span className={isHigh ? 'meter-delta is-high' : 'meter-delta'}>
-              {change === null ? 'First reading' : `${formatPercent(change)} vs previous`}
+            <span className={anomaly ? 'meter-delta is-high' : 'meter-delta'}>
+              {anomaly
+                ? `${formatPercent(anomaly.changePercent)} vs 3-period avg`
+                : 'No anomaly this period'}
             </span>
             <span className="meter-date">
               Reading {meter.latestReadingDate ? formatDate(meter.latestReadingDate) : 'date unknown'}

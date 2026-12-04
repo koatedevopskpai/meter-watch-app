@@ -1,13 +1,21 @@
-import type { PropertyDetail } from '../api';
+import type { Anomaly, PropertyDetail } from '../api';
 import { MeterCard } from './MeterCard';
 
 interface PropertyPanelProps {
   property: PropertyDetail;
+  anomalies: Anomaly[];
   writesEnabled: boolean;
   onReadingAdded: () => void;
 }
 
-export function PropertyPanel({ property, writesEnabled, onReadingAdded }: PropertyPanelProps) {
+export function PropertyPanel({
+  property,
+  anomalies,
+  writesEnabled,
+  onReadingAdded,
+}: PropertyPanelProps) {
+  const anomalyByMeter = new Map(anomalies.map((anomaly) => [anomaly.meterId, anomaly]));
+
   return (
     <section className="property-panel" aria-label={`Meters at ${property.name}`}>
       <header className="property-head">
@@ -32,6 +40,7 @@ export function PropertyPanel({ property, writesEnabled, onReadingAdded }: Prope
           <MeterCard
             key={meter.id}
             meter={meter}
+            anomaly={anomalyByMeter.get(meter.id)}
             writesEnabled={writesEnabled}
             onReadingAdded={onReadingAdded}
           />

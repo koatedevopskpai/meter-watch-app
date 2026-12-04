@@ -27,7 +27,10 @@ test.describe('MCP Explorer', () => {
     await expect(page.locator('pre.mcp-code').first()).toContainText('"meterId"');
   });
 
-  test('shows the private-chat boundary without asking for a key', async ({ page }) => {
+  test('shows the private-chat boundary without asking for a key', async ({ page, request }) => {
+    const catalogue = await (await request.get('/api/mcp/tools')).json();
+    test.skip(catalogue.chatEnabled, 'chat is enabled in this environment');
+
     await page.goto('/#mcp');
 
     await page.getByRole('button', { name: 'Run tool' }).click();

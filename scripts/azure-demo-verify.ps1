@@ -146,6 +146,7 @@ try {
 catch {
 }
 Add-Check "Writes disabled" ($config.Status -eq 200 -and $configJson.writesEnabled -eq $false) "writesEnabled=$($configJson.writesEnabled)"
+Add-Check "Anomaly threshold published" ($config.Status -eq 200 -and $configJson.anomalyThresholdPercent -eq 20) "threshold=$($configJson.anomalyThresholdPercent)"
 
 $properties = Invoke-Request -Method GET -Url "$BaseUrl/api/properties"
 $propertyList = @()

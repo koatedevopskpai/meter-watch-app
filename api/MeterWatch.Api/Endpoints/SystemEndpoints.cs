@@ -18,8 +18,14 @@ public static class SystemEndpoints
         }))
         .ExcludeFromDescription();
 
-        app.MapGet("/api/config", (IOptions<FeatureOptions> features, IHostEnvironment environment) =>
-                TypedResults.Ok(new AppConfigDto(features.Value.WritesEnabled, environment.EnvironmentName)))
+        app.MapGet("/api/config", (
+                    IOptions<FeatureOptions> features,
+                    IOptions<AnomalyOptions> anomaly,
+                    IHostEnvironment environment) =>
+                TypedResults.Ok(new AppConfigDto(
+                    features.Value.WritesEnabled,
+                    environment.EnvironmentName,
+                    anomaly.Value.ThresholdPercent)))
             .WithTags("System")
             .WithName("GetAppConfig")
             .WithSummary("Expose non-secret client configuration such as whether writes are enabled.");

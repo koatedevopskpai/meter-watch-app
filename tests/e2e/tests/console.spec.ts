@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('console', () => {
-  test('loads the portfolio and flags the seeded spikes', async ({ page }) => {
+  test('loads the portfolio and flags the seeded spikes', async ({ page, request }) => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: 'Meter Watch', level: 1 })).toBeVisible();
@@ -9,6 +9,11 @@ test.describe('console', () => {
     await expect(page.locator('.anomaly-row')).toHaveCount(2);
     await expect(page.locator('.anomaly-row').first()).toContainText('E-1001');
     await expect(page.locator('.anomaly-row').nth(1)).toContainText('W-3002');
+
+    const config = await (await request.get('/api/config')).json();
+    await expect(
+      page.getByText(new RegExp(`threshold \\+${config.anomalyThresholdPercent}%`, 'i')),
+    ).toBeVisible();
 
     await expect(page.locator('.property-list .property-item')).toHaveCount(3);
     await expect(page.locator('.meter-card')).toHaveCount(2);

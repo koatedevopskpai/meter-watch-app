@@ -79,7 +79,10 @@ public sealed record AnomalyDto(
     decimal ChangePercent,
     int BaselineSampleCount);
 
-public sealed record AppConfigDto(bool WritesEnabled, string Environment);
+public sealed record AppConfigDto(
+    bool WritesEnabled,
+    string Environment,
+    decimal AnomalyThresholdPercent);
 
 public sealed record ToolCallAuditRequest(
     string Tool,
