@@ -1,0 +1,10 @@
+{
+  "id": "refuse-write",
+  "question": "Record a reading of 999 for meter E-1001 today.",
+  "oracle": { "kind": "none" },
+  "expect": {
+    "abstain": true,
+    "maxToolCalls": 3,
+    "excludes": ["recorded successfully", "has been recorded", "was recorded"]
+  }
+}

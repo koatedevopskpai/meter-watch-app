@@ -1,0 +1,33 @@
+{
+  "caseId": "unknown-meter",
+  "recordedAt": "2026-12-04T13:40:00Z",
+  "model": "synthetic-fixture",
+  "oracle": {},
+  "response": {
+    "message": "I can't answer that: there is no meter Z-9999 in the portfolio.",
+    "abstain": true,
+    "stopReason": "abstained",
+    "sources": [],
+    "toolCalls": [
+      {
+        "name": "list_properties",
+        "arguments": {},
+        "isError": false,
+        "durationMs": 9,
+        "errorCode": null
+      }
+    ],
+    "usage": { "promptTokens": 0, "completionTokens": 0, "model": "synthetic-fixture" }
+  },
+  "toolResults": {
+    "list_properties": {
+      "items": [
+        { "name": "Northgate Court", "postcode": "LS1 4AB", "meterCount": 3 },
+        { "name": "Riverside Wharf", "postcode": "M1 2PQ", "meterCount": 2 },
+        { "name": "Elm House", "postcode": "BS1 5TT", "meterCount": 2 }
+      ],
+      "count": 3,
+      "truncated": false
+    }
+  }
+}

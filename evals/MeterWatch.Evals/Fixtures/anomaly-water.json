@@ -1,0 +1,51 @@
+{
+  "caseId": "anomaly-water",
+  "recordedAt": "2026-12-04T13:40:00Z",
+  "model": "synthetic-fixture",
+  "oracle": {
+    "anomalies": [
+      { "serialNumber": "E-1001", "propertyName": "Northgate Court", "changePercent": 30.9 },
+      { "serialNumber": "W-3002", "propertyName": "Riverside Wharf", "changePercent": 23.1 }
+    ]
+  },
+  "response": {
+    "message": "W-3002 at Riverside Wharf is 23.1% above its three-period average.",
+    "abstain": false,
+    "stopReason": "completed",
+    "sources": [
+      {
+        "tool": "find_abnormal_use",
+        "entityType": "meter",
+        "entityId": "w3002",
+        "label": "W-3002"
+      }
+    ],
+    "toolCalls": [
+      {
+        "name": "find_abnormal_use",
+        "arguments": { "utility": "Water" },
+        "isError": false,
+        "durationMs": 18,
+        "errorCode": null
+      }
+    ],
+    "usage": { "promptTokens": 0, "completionTokens": 0, "model": "synthetic-fixture" }
+  },
+  "toolResults": {
+    "find_abnormal_use": {
+      "items": [
+        {
+          "serialNumber": "W-3002",
+          "propertyName": "Riverside Wharf",
+          "utilityType": "Water",
+          "unit": "m3",
+          "latestValue": 207.9,
+          "baselineAverage": 168.85,
+          "changePercent": 23.1
+        }
+      ],
+      "count": 1,
+      "truncated": false
+    }
+  }
+}

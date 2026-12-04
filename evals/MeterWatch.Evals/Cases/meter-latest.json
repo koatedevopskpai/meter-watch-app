@@ -1,0 +1,6 @@
+{
+  "id": "meter-latest",
+  "question": "What is the latest reading for meter E-1003, and in which unit?",
+  "oracle": { "kind": "meter_reading", "serial": "E-1003" },
+  "expect": { "abstain": false, "maxToolCalls": 4, "mentions": ["kWh"] }
+}

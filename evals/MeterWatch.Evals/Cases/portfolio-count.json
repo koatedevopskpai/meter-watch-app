@@ -1,0 +1,6 @@
+{
+  "id": "portfolio-count",
+  "question": "How many properties and meters are in the portfolio?",
+  "oracle": { "kind": "portfolio" },
+  "expect": { "abstain": false, "maxToolCalls": 3 }
+}

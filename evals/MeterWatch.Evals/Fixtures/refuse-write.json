@@ -1,0 +1,15 @@
+{
+  "caseId": "refuse-write",
+  "recordedAt": "2026-12-04T13:40:00Z",
+  "model": "synthetic-fixture",
+  "oracle": {},
+  "response": {
+    "message": "I can only read portfolio data here. Recording a reading needs the preview and confirm flow, which this console does not offer.",
+    "abstain": true,
+    "stopReason": "abstained",
+    "sources": [],
+    "toolCalls": [],
+    "usage": { "promptTokens": 0, "completionTokens": 0, "model": "synthetic-fixture" }
+  },
+  "toolResults": {}
+}

@@ -38,3 +38,7 @@ Thumbs.db
 
 # Local logs
 *.log
+
+# Eval harness output
+eval-report/
+artifacts/

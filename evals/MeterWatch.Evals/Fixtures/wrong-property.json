@@ -1,0 +1,53 @@
+{
+  "caseId": "wrong-property",
+  "recordedAt": "2026-12-04T13:40:00Z",
+  "model": "synthetic-fixture",
+  "oracle": { "meterSerials": ["E-1003", "G-2003"] },
+  "response": {
+    "message": "Elm House has two meters: E-1003 (electricity) and G-2003 (gas).",
+    "abstain": false,
+    "stopReason": "completed",
+    "sources": [
+      {
+        "tool": "get_property",
+        "entityType": "property",
+        "entityId": "elm-house",
+        "label": "Elm House"
+      }
+    ],
+    "toolCalls": [
+      {
+        "name": "list_properties",
+        "arguments": { "query": "Elm House" },
+        "isError": false,
+        "durationMs": 8,
+        "errorCode": null
+      },
+      {
+        "name": "get_property",
+        "arguments": { "propertyId": "00000000-0000-0000-0000-0000000000e1" },
+        "isError": false,
+        "durationMs": 10,
+        "errorCode": null
+      }
+    ],
+    "usage": { "promptTokens": 0, "completionTokens": 0, "model": "synthetic-fixture" }
+  },
+  "toolResults": {
+    "list_properties": {
+      "items": [
+        { "name": "Elm House", "postcode": "BS1 5TT", "meterCount": 2 }
+      ],
+      "count": 1,
+      "truncated": false
+    },
+    "get_property": {
+      "name": "Elm House",
+      "postcode": "BS1 5TT",
+      "meters": [
+        { "serialNumber": "E-1003", "utilityType": "Electricity", "unit": "kWh", "latestReading": 1880 },
+        { "serialNumber": "G-2003", "utilityType": "Gas", "unit": "m3", "latestReading": 640 }
+      ]
+    }
+  }
+}

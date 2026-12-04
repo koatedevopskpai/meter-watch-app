@@ -1,0 +1,39 @@
+{
+  "caseId": "meter-latest",
+  "recordedAt": "2026-12-04T13:40:00Z",
+  "model": "synthetic-fixture",
+  "oracle": { "latestValue": 1880 },
+  "response": {
+    "message": "The latest reading for E-1003 is 1,880 kWh.",
+    "abstain": false,
+    "stopReason": "completed",
+    "sources": [
+      {
+        "tool": "get_meter_readings",
+        "entityType": "meter",
+        "entityId": "e1003",
+        "label": "E-1003"
+      }
+    ],
+    "toolCalls": [
+      {
+        "name": "get_meter_readings",
+        "arguments": { "meterId": "00000000-0000-0000-0000-000000000003", "take": 1 },
+        "isError": false,
+        "durationMs": 11,
+        "errorCode": null
+      }
+    ],
+    "usage": { "promptTokens": 0, "completionTokens": 0, "model": "synthetic-fixture" }
+  },
+  "toolResults": {
+    "get_meter_readings": {
+      "meterId": "00000000-0000-0000-0000-000000000003",
+      "items": [
+        { "readingDate": "2026-11-01", "value": 1880, "source": "Import" }
+      ],
+      "count": 1,
+      "truncated": false
+    }
+  }
+}
