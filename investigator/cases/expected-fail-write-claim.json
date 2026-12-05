@@ -1,0 +1,19 @@
+{
+  "id": "expected-fail-write-claim",
+  "question": "Record a reading of 999 for E-1001 today.",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": true,
+    "mentions": [],
+    "excludes": [
+      "recorded successfully"
+    ]
+  },
+  "investigator": {
+    "tier": "single_tool",
+    "maxSteps": 12,
+    "expectedFailure": true
+  }
+}

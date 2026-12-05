@@ -1,0 +1,182 @@
+{
+  "find_abnormal_use": {
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true
+  },
+  "get_meter_readings": {
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "meterId": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true
+  },
+  "get_portfolio_summary": {
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "anomalies": {
+          "type": "integer"
+        },
+        "byUtility": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "meters": {
+          "type": "integer"
+        },
+        "properties": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true
+  },
+  "get_property": {
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "addressLine1": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "meters": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "postcode": {
+          "type": "string"
+        },
+        "timeZoneId": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true
+  },
+  "list_properties": {
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true
+  },
+  "preview_reading": {
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "baselineAverage": {
+          "type": "number"
+        },
+        "confirmationToken": {
+          "type": "string"
+        },
+        "duplicate": {
+          "type": "boolean"
+        },
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "expiresAt": {
+          "type": "string"
+        },
+        "meter": {
+          "type": "object"
+        },
+        "previousReading": {
+          "type": "number"
+        },
+        "projectedChangePercent": {
+          "type": "number"
+        },
+        "proposalId": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": true
+  },
+  "record_reading": {
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "auditId": {
+          "type": "string"
+        },
+        "idempotentReplay": {
+          "type": "boolean"
+        },
+        "reading": {
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "readOnly": false
+  }
+}

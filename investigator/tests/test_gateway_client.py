@@ -33,7 +33,12 @@ def result_payload() -> dict[str, Any]:
         "tool": "find_abnormal_use",
         "isError": False,
         "durationMs": 7,
-        "result": {"items": [{"serialNumber": "E-1001"}]},
+        "result": {
+            "content": [{"type": "text", "text": "find_abnormal_use: 1 anomaly."}],
+            "structuredContent": {"items": [{"serialNumber": "E-1001"}], "count": 1},
+            "isError": False,
+        },
+        "transcript": {"request": {}, "response": {}},
     }
 
 
@@ -70,6 +75,7 @@ async def test_invoke_sends_the_bearer_key_and_body() -> None:
     assert seen["body"] == {"arguments": {"utility": "Water"}}
     assert result.is_error is False
     assert result.duration_ms == 7
+    assert result.result == {"items": [{"serialNumber": "E-1001"}], "count": 1}
 
 
 async def test_no_key_omits_the_authorization_header() -> None:
@@ -79,6 +85,37 @@ async def test_no_key_omits_the_authorization_header() -> None:
 
     async with GatewayClient("http://test", transport=httpx.MockTransport(handler)) as client:
         await client.invoke("find_abnormal_use", {})
+
+
+async def test_an_error_envelope_falls_back_to_the_text_content() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "tool": "find_abnormal_use",
+                "isError": True,
+                "durationMs": 2,
+                "result": {
+                    "content": [{"type": "text", "text": "upstream unavailable"}],
+                    "isError": True,
+                },
+            },
+        )
+
+    async with GatewayClient("http://test", transport=httpx.MockTransport(handler)) as client:
+        result = await client.invoke("find_abnormal_use", {})
+
+    assert result.is_error is True
+    assert result.result == "upstream unavailable"
+
+
+async def test_a_non_object_payload_is_a_gateway_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=["not", "an", "envelope"])
+
+    async with GatewayClient("http://test", transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(GatewayError):
+            await client.invoke("find_abnormal_use", {})
 
 
 async def test_401_is_fatal_without_a_retry() -> None:

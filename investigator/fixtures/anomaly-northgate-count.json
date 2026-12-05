@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "419af7b360d7d4cdda02e0d1321ce2e81f602a4bbe991f9e9ce20b5aea9de60a",
+      "requestHash": "72c7f1bce96c6b7ead37b1ea1ae5da6bb75f95adec9df92c76d136e14e49c70b",
       "response": {
         "answer": {
           "answer": "1 meter at Northgate Court is above its three-period average.",
@@ -40,10 +40,13 @@
       "result": {
         "items": [
           {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
             "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
             "propertyName": "Northgate Court",
             "utilityType": "Electricity",
             "unit": "kWh",
+            "readingDate": "2026-11-01",
             "latestValue": 5628.0,
             "baselineAverage": 4298.0,
             "changePercent": 30.9,

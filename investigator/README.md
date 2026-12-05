@@ -30,7 +30,7 @@ uv run ruff check .
 # Validate case files against the shared JSON Schema
 uv run mw-investigator validate cases/*.json
 
-# Replay the 30 cases; expected failures are labelled, not counted as unexpected
+# Replay all cases; expected failures are labelled, not counted as unexpected
 uv run mw-investigator eval --mode replay
 
 # Regenerate the recorded baseline from a running seeded API (development only)

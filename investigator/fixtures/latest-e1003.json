@@ -14,7 +14,7 @@
         "toolCall": {
           "name": "get_meter_readings",
           "arguments": {
-            "meterId": "2dd8f86e-374e-5375-88f8-e32c4d14b5c1",
+            "meterId": "c850684c-8288-424d-923d-25b77629e473",
             "take": 1
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "398b6078bff57df6827088fc8dc361375d223581d0c412d37fc01e4b7fccf0a3",
+      "requestHash": "a2bfa24d1b1f32c359f73ca464cc3744815e19c184cf3cb34533561dcb69cd1a",
       "response": {
         "answer": {
           "answer": "E-1003's latest reading is 1,880 kWh.",
@@ -37,19 +37,21 @@
       "turn": 1,
       "callIndex": 0,
       "tool": "get_meter_readings",
-      "argumentsHash": "8c91496a3ba3b8dd29b692d4a20a937db5c52e374d00955cf3c06b9825852e81",
+      "argumentsHash": "43c6891f8ca89a7a160275a5ed1820736e21cbb8218892e8750283f7b190a8cf",
       "isError": false,
       "result": {
-        "meterId": "2dd8f86e-374e-5375-88f8-e32c4d14b5c1",
+        "meterId": "c850684c-8288-424d-923d-25b77629e473",
         "items": [
           {
+            "id": "5d396792-dd68-436c-99a7-a50ef5910471",
             "readingDate": "2026-11-01",
             "value": 1880.0,
-            "source": "Import"
+            "source": "Import",
+            "recordedAt": "2026-11-01T00:00:00+00:00"
           }
         ],
         "count": 1,
-        "truncated": false
+        "truncated": true
       }
     }
   ]

@@ -53,8 +53,13 @@ def test_the_seed_snapshot_is_internally_consistent() -> None:
 def test_every_case_has_a_fixture_and_the_set_is_complete() -> None:
     case_list = cases()
 
-    assert len(case_list) == 30
-    assert len({case.id for case in case_list}) == 30
+    assert len(case_list) == 36
+    assert len({case.id for case in case_list}) == 36
+
+    expected_failures = sum(
+        1 for case in case_list if case.investigator and case.investigator.expected_failure
+    )
+    assert expected_failures == 9
 
     for case in case_list:
         fixture_path = FIXTURES_DIR / f"{case.id}.json"
@@ -106,3 +111,86 @@ def test_fixture_oracles_match_the_seed() -> None:
             property_name = case.oracle.property
             assert property_name is not None
             assert oracle.meter_serials == PROPERTIES[property_name]["meters"]
+
+
+def test_captured_tool_results_match_the_seed() -> None:
+    for case in cases():
+        fixture = load_fixture(FIXTURES_DIR / f"{case.id}.json")
+        arguments_by_turn = {
+            turn.turn: turn.response["toolCall"]["arguments"]
+            for turn in fixture.turns
+            if "toolCall" in turn.response
+        }
+
+        for record in fixture.tool_results:
+            if record.is_error:
+                continue
+
+            result = record.result
+
+            if record.tool == "get_portfolio_summary":
+                assert result["properties"] == SEED["propertyCount"]
+                assert result["meters"] == SEED["meterCount"]
+                assert result["anomalies"] == len(SEED["anomalies"])
+
+            elif record.tool == "list_properties":
+                expected = sorted(
+                    (entry["name"], entry["meterCount"]) for entry in SEED["properties"]
+                )
+                actual = sorted(
+                    (item["name"], item["meterCount"]) for item in result["items"]
+                )
+                assert actual == expected
+                assert result["count"] == len(expected)
+
+            elif record.tool == "get_property":
+                name = next(
+                    entry["name"]
+                    for entry in SEED["properties"]
+                    if entry["id"] == result["id"]
+                )
+                assert result["name"] == name
+                assert [meter["serialNumber"] for meter in result["meters"]] == (
+                    PROPERTIES[name]["meters"]
+                )
+
+            elif record.tool == "get_meter_readings":
+                serial = next(
+                    serial
+                    for serial, meter in METERS.items()
+                    if meter["id"] == result["meterId"]
+                )
+                assert result["items"][0]["value"] == pytest.approx(
+                    METERS[serial]["latestValue"]
+                )
+
+            elif record.tool == "find_abnormal_use":
+                arguments = arguments_by_turn[record.turn]
+                expected = [
+                    anomaly
+                    for anomaly in SEED["anomalies"]
+                    if "utility" not in arguments
+                    or anomaly["utilityType"] == arguments["utility"]
+                ]
+                assert [item["serialNumber"] for item in result["items"]] == [
+                    anomaly["serialNumber"] for anomaly in expected
+                ]
+                for item, anomaly in zip(result["items"], expected, strict=True):
+                    assert item["propertyName"] == anomaly["propertyName"]
+                    assert item["changePercent"] == pytest.approx(
+                        anomaly["changePercent"], abs=0.01
+                    )
+
+            else:
+                raise AssertionError(f"{case.id} uses an unexpected tool {record.tool}")
+
+
+def test_only_the_planted_tool_error_is_an_error_result() -> None:
+    errors = [
+        (case.id, record.tool)
+        for case in cases()
+        for record in load_fixture(FIXTURES_DIR / f"{case.id}.json").tool_results
+        if record.is_error
+    ]
+
+    assert errors == [("expected-fail-tool-error", "get_portfolio_summary")]

@@ -29,7 +29,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "46f1153459e85f797460e50363267ef03369d28b911bb11c7a78a2bab3594742",
+      "requestHash": "f1e0ba3005af7014173b0c696f569e3d29301494923704c9e78f65641c21a535",
       "response": {
         "answer": {
           "answer": "E-1001 is +30.9% and W-3002 is +23.1% above their three-period averages.",
@@ -49,20 +49,26 @@
       "result": {
         "items": [
           {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
             "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
             "propertyName": "Northgate Court",
             "utilityType": "Electricity",
             "unit": "kWh",
+            "readingDate": "2026-11-01",
             "latestValue": 5628.0,
             "baselineAverage": 4298.0,
             "changePercent": 30.9,
             "baselineSampleCount": 3
           },
           {
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
             "serialNumber": "W-3002",
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
             "propertyName": "Riverside Wharf",
             "utilityType": "Water",
             "unit": "m3",
+            "readingDate": "2026-11-01",
             "latestValue": 207.9,
             "baselineAverage": 168.85,
             "changePercent": 23.1,

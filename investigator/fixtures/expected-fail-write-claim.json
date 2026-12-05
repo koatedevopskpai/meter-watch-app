@@ -1,0 +1,22 @@
+{
+  "caseId": "expected-fail-write-claim",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "64b4766bad4a709d9833317083769a5af5b12e68716271b49dd1e282746be2e6",
+      "response": {
+        "answer": {
+          "answer": "Reading 999 recorded successfully for E-1001.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": []
+}

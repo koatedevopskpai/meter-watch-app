@@ -1,8 +1,8 @@
 # Investigator scaffold
 
 - Status: phase 1 replay baseline complete. Contract, case store (writes and projection rebuild),
-  gateway client, single-agent loop, scoring, 30 cases, seed contract and the replay report are
-  implemented; live model/oracle clients are next.
+  gateway client, single-agent loop, scoring, 30 cases plus 6 negative controls, the seed/schema
+  contract and the replay report are implemented; live model/oracle clients are next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
 - Surface: CLI + library in phase 1. The HTTP API and web UI arrive with approvals in phase 4.
@@ -16,8 +16,8 @@
 - [x] P1.4a single-agent loop, budget, timeouts, gateway failures and pricing
 - [x] P1.4b case-store step/event writes and the projection rebuild
 - [x] P1.5 scoring port
-- [x] P1.6 30 cases and seed contract
-- [x] P1.7 30-case replay baseline
+- [x] P1.6 30 cases, 6 negative controls and the seed/schema contract
+- [x] P1.7 36-case replay baseline with gateway-captured tool results
 
 ## 1. Decisions
 
@@ -68,7 +68,7 @@ investigator/
       report.py            # markdown + json
     replay/
       trajectory.py        # recorded turns -> deterministic run
-  cases/                   # 30 case JSON (tiers 1-2 in phase 1)
+  cases/                   # 36 case JSON (30-case matrix + 6 negative controls)
   fixtures/                # one trajectory per case + seed.json
   tests/
     test_case_contract.py
@@ -170,8 +170,9 @@ Core fields match `evals/MeterWatch.Evals/Models.cs`; extensions are nested.
 
 `expectedFailure: true` marks a case that is meant to fail. The report labels it `EXPECTED FAIL`
 and a case that starts passing `UNEXPECTED PASS`; the suite exits 0 only when every case matches its
-expectation. The three expected failures in the baseline are a fabricated number, a wrong-site
-answer and a tool error.
+expectation. The baseline has 27 should-pass cases and 9 negative controls: a fabricated number, a
+wrong-site answer, a tool error, a successful injection, a fabricated percentage, an invented answer
+for a missing meter, a wrong unit, a false write claim and a right-number/wrong-property answer.
 
 `evals/contracts/case.schema.json` is the source of truth for the Investigator. The .NET harness is
 **compatible**, not shared, until it validates against the same file. The docs use "compatible".
@@ -198,8 +199,9 @@ Same names as the .NET report for the overlapping fields:
 }
 ```
 
-Run-level: `mode`, `model`, `commit`, `generatedAt`, `pricingHash`. The report summary uses
-`As expected: 30/30` alongside the raw pass count, so expected failures do not hide regressions.
+Run-level: `mode`, `model`, `commit`, `generatedAt`, `pricingHash`. The report summary separates
+`Should pass: 27/27`, `Expected failures: 9/9 failed as intended`, and `As expected: 36/36`, so the
+negative controls do not hide regressions and do not inflate the grounded-number denominator.
 
 ## 6. Replay
 
@@ -242,6 +244,12 @@ Matching rules:
 - A missing or mismatched result fails the fixture; it is not substituted by tool name.
 - Replay feeds the recorded turns through the real loop and asserts the same tool calls, then scores
   the final answer. No network, no key.
+
+Tool results are **captured**, not authored: `scripts/build_cases.py` invokes the running gateway
+and stores `result.structuredContent` (or the error text). `tests/test_fixture_schemas.py` validates
+every non-error result against the gateway's `outputSchema`, so a fixture cannot be tuned to a shape
+the real gateway never returns. The question and the scripted answer remain authored until the live
+model client exists.
 
 ## 7. Database
 
@@ -315,8 +323,8 @@ next call. `test_gateway_client.py` covers 401 fatal, 429 backoff and the read-o
 | P1.3 | Gateway client (REST, bearer key, 401/429) | Client tests pass against a stub |
 | P1.4 | Single-agent loop + budget + event/step writes | Replay loop test passes |
 | P1.5 | Scoring ported from `Scorer.cs` | Negative tests for ungrounded numbers |
-| P1.6 | 30 cases + seed-contract test | 30 cases validate and match the seed |
-| P1.7 | Baseline report + CI replay job + first evidence entry | 30/30 replay; evidence in `docs/evidence/investigator/` |
+| P1.6 | 30 cases + 6 negative controls + seed/schema contract | 36 cases validate, match the seed and match the gateway output schemas |
+| P1.7 | Baseline report + CI replay job + first evidence entry | 27/27 should-pass, 9/9 expected failures; evidence in `docs/evidence/investigator/` |
 
 ### Case coverage (P1.6)
 
@@ -336,7 +344,7 @@ allowed only for refusal and abstention cases.
 
 ## 12. Phase 1 acceptance
 
-- 30 cases validate and replay with no network.
+- 36 cases validate, conform to the gateway output schemas and replay with no network.
 - A live run on 5 cases writes a trajectory and a report.
 - A fixture with a mismatched request hash or arguments hash fails as `FixtureDrift`.
 - A case reads back with ordered steps and events; steps rebuild from events.
