@@ -106,7 +106,7 @@ stability estimate. A second committed run would be needed to report variance.
 
 ## Harness changes after this run
 
-This run predates the hardening changes and is kept unchanged as the historical baseline.
+This run predates the hardening changes (commit 836d04d) and is kept unchanged as the historical baseline.
 
 - **Structured output** is now enabled for live runs, so `answer` is a schema-typed string. A
   three-case smoke after the change cost $0.002602 and passed 2/3: `anomaly-baseline` and
