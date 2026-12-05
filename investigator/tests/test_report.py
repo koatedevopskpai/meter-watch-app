@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
+
+from jsonschema import Draft202012Validator
 
 from mw_investigator.contracts.report import CaseResult, CheckResult, RunReport
 from mw_investigator.eval.report import write_report
@@ -69,3 +72,19 @@ def test_replay_keeps_the_expected_failure_labels(tmp_path: Path) -> None:
     assert "- Expected failures: 1/2 failed as intended" in text
     assert "| control-fail | EXPECTED FAIL |" in text
     assert "| control-pass | UNEXPECTED PASS |" in text
+
+
+def test_the_committed_live_report_validates() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    schema = json.loads(
+        (repo / "evals" / "contracts" / "report.schema.json").read_text(encoding="utf-8")
+    )
+    payload = json.loads(
+        (repo / "docs" / "evidence" / "investigator" / "live" / "run-1" / "report.json")
+        .read_text(encoding="utf-8")
+    )
+
+    Draft202012Validator(schema).validate(payload)
+    assert payload["mode"] == "live"
+    assert payload["model"] == "gpt-4o-mini"
+    assert payload["totalCostUsd"] > 0
