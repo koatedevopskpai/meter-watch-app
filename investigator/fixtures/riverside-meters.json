@@ -21,19 +21,19 @@
     },
     {
       "turn": 2,
-      "requestHash": "4b2abb786ff3581d13ead3ea108808e4f0bed72dd9e31c3f035ac3d27d889e52",
+      "requestHash": "40b02bef531b743ad7ff391108832a9e2b6d51de6e896a9e7b4a12d6a346d309",
       "response": {
         "toolCall": {
           "name": "get_property",
           "arguments": {
-            "propertyId": "8ed31720-c9e1-567b-9d3e-e42e19ce731b"
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1"
           }
         }
       }
     },
     {
       "turn": 3,
-      "requestHash": "009adc689375875a7bbad2030f0bf3997abe58e0124c17d2833141a9d5f822fe",
+      "requestHash": "25ad477169e7a9397fc3f923d5028cb3c450d6b25dc3512ec01200266c8819e4",
       "response": {
         "answer": {
           "answer": "Riverside Wharf has 2 meters: E-1002 and W-3002.",
@@ -53,15 +53,24 @@
       "result": {
         "items": [
           {
+            "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
             "name": "Elm House",
+            "addressLine1": "77 Elm Grove, Bristol",
+            "postcode": "BS1 5TT",
             "meterCount": 2
           },
           {
+            "id": "71db749b-75c5-4ee6-b4a3-81b7beade165",
             "name": "Northgate Court",
+            "addressLine1": "18 Northgate Road, Leeds",
+            "postcode": "LS1 4AB",
             "meterCount": 3
           },
           {
+            "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
             "name": "Riverside Wharf",
+            "addressLine1": "4 Wharf Street, Manchester",
+            "postcode": "M1 2PQ",
             "meterCount": 2
           }
         ],
@@ -73,24 +82,36 @@
       "turn": 2,
       "callIndex": 0,
       "tool": "get_property",
-      "argumentsHash": "16b84d9c29551ac85a0ad0134ff9ff801031f2f3f00b41a0288aa4aa6bdefba2",
+      "argumentsHash": "53da8df20397970a28ed542079c45631775e02624bc4bbf4e003796824673f1b",
       "isError": false,
       "result": {
+        "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
         "name": "Riverside Wharf",
+        "addressLine1": "4 Wharf Street, Manchester",
+        "postcode": "M1 2PQ",
+        "timeZoneId": "Europe/London",
         "meters": [
           {
+            "id": "f9cb1ef5-15ee-49d1-836e-ea21f080117a",
             "serialNumber": "E-1002",
             "utilityType": "Electricity",
             "unit": "kWh",
+            "installedOn": "2022-11-15",
             "latestReading": 3150.0,
-            "latestReadingDate": "2026-11-01"
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 3213.0,
+            "previousReadingDate": "2026-10-01"
           },
           {
+            "id": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
             "serialNumber": "W-3002",
             "utilityType": "Water",
             "unit": "m3",
+            "installedOn": "2022-11-15",
             "latestReading": 207.9,
-            "latestReadingDate": "2026-11-01"
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 168.3,
+            "previousReadingDate": "2026-10-01"
           }
         ]
       }

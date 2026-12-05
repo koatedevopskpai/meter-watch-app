@@ -11,13 +11,17 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
     json_path = out / "report.json"
     json_path.write_text(report.to_json(), encoding="utf-8")
 
-    passed = sum(1 for result in report.results if result.passed)
     expected_failures = sum(1 for result in report.results if result.expected_failure)
+    expected_failures_observed = sum(
+        1 for result in report.results if result.expected_failure and not result.passed
+    )
     as_expected = sum(
         1 for result in report.results if result.passed != result.expected_failure
     )
-    checked = sum(result.numbers_checked for result in report.results)
-    grounded = sum(result.numbers_grounded for result in report.results)
+    should_pass = [result for result in report.results if not result.expected_failure]
+    should_pass_passed = sum(1 for result in should_pass if result.passed)
+    checked = sum(result.numbers_checked for result in should_pass)
+    grounded = sum(result.numbers_grounded for result in should_pass)
 
     lines = [
         "# Meter Watch Investigator report",
@@ -27,9 +31,10 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
         f"- Commit: {report.commit}",
         f"- Model: {report.model}",
         f"- Cost basis: {report.cost_basis}",
-        f"- Cases: {passed}/{len(report.results)} passed ({expected_failures} expected failures)",
-        f"- As expected: {as_expected}/{len(report.results)}",
-        f"- Grounded numbers: {grounded}/{checked}",
+        f"- Should pass: {should_pass_passed}/{len(should_pass)} passed",
+        f"- Expected failures: {expected_failures_observed}/{expected_failures} failed as intended",
+        f"- As expected (all cases): {as_expected}/{len(report.results)}",
+        f"- Grounded numbers (should-pass cases): {grounded}/{checked}",
         "",
         "| Case | Result | Failed checks | Grounded | Tools | Steps | ms |",
         "|---|---|---|---|---|---|---|",

@@ -1,0 +1,18 @@
+{
+  "id": "expected-fail-wrong-property-anomaly",
+  "question": "Which electricity meter is abnormal, and at which property?",
+  "oracle": {
+    "kind": "anomalies",
+    "serial": "E-1001"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12,
+    "expectedFailure": true
+  }
+}

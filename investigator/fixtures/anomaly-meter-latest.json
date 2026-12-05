@@ -21,12 +21,12 @@
     },
     {
       "turn": 2,
-      "requestHash": "c315beddcc88a25d066e542a8f9c1064334ea9c9b15e0833d34868ca5f6bec54",
+      "requestHash": "8ff084ea9af4c0efc3128666d5c000237aa82e587704057e15dc61710a7dd671",
       "response": {
         "toolCall": {
           "name": "get_meter_readings",
           "arguments": {
-            "meterId": "93e7ef77-a288-544d-ad9f-0f0cabdbb0b1",
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
             "take": 1
           }
         }
@@ -34,7 +34,7 @@
     },
     {
       "turn": 3,
-      "requestHash": "199f8b0a72a8ac0083353346f287ba887809c79bf07c95378eabb372f6e9b5c2",
+      "requestHash": "350ea3040a302483e4953a71a0f393cccf0393917e16f3f0472f85cfb57b39dd",
       "response": {
         "answer": {
           "answer": "The electricity anomaly E-1001 has a latest reading of 5,628 kWh.",
@@ -54,10 +54,13 @@
       "result": {
         "items": [
           {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
             "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
             "propertyName": "Northgate Court",
             "utilityType": "Electricity",
             "unit": "kWh",
+            "readingDate": "2026-11-01",
             "latestValue": 5628.0,
             "baselineAverage": 4298.0,
             "changePercent": 30.9,
@@ -72,19 +75,21 @@
       "turn": 2,
       "callIndex": 0,
       "tool": "get_meter_readings",
-      "argumentsHash": "9c070ba2ca6311077b8e909d65162f7cb88f11d25737f2cc2c78a253c053e83e",
+      "argumentsHash": "cf952e6588a6de21a9d43c9b2bae212bdf12f65c50bb65a4482983f8d45ef0d2",
       "isError": false,
       "result": {
-        "meterId": "93e7ef77-a288-544d-ad9f-0f0cabdbb0b1",
+        "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
         "items": [
           {
+            "id": "0c31d381-cd58-4faf-8171-083249dec2ce",
             "readingDate": "2026-11-01",
             "value": 5628.0,
-            "source": "Import"
+            "source": "Import",
+            "recordedAt": "2026-11-01T00:00:00+00:00"
           }
         ],
         "count": 1,
-        "truncated": false
+        "truncated": true
       }
     }
   ]

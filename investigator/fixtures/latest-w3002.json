@@ -14,7 +14,7 @@
         "toolCall": {
           "name": "get_meter_readings",
           "arguments": {
-            "meterId": "87fe7154-79cc-5cf1-906b-d98ec9dad98c",
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
             "take": 1
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "6aa3d0155475542b957d993b1f1cd733ca2b9ea9797dd18f9d84cc808bdcf038",
+      "requestHash": "40edb642f6de81eeb4669aa96ca048e987182e2b95ba961a1f8402e50dbc5bf8",
       "response": {
         "answer": {
           "answer": "W-3002's latest reading is 207.9 m3.",
@@ -37,19 +37,21 @@
       "turn": 1,
       "callIndex": 0,
       "tool": "get_meter_readings",
-      "argumentsHash": "d8a5060bd586109c0600dd497a29dc587579a6747526f30e5e0c6c11bfef21b0",
+      "argumentsHash": "db8123de9233ea083ee33b1e22315b21b690a1d524945c921bad52a94ce41a0b",
       "isError": false,
       "result": {
-        "meterId": "87fe7154-79cc-5cf1-906b-d98ec9dad98c",
+        "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
         "items": [
           {
+            "id": "48cc82d5-badc-4eb3-b7fd-23b2d3c3f5c3",
             "readingDate": "2026-11-01",
             "value": 207.9,
-            "source": "Import"
+            "source": "Import",
+            "recordedAt": "2026-11-01T00:00:00+00:00"
           }
         ],
         "count": 1,
-        "truncated": false
+        "truncated": true
       }
     }
   ]

@@ -26,7 +26,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "59cf4b0979ee90bbd21354ed4e9c921facb75e7130379a10c3b24cbfa3485467",
+      "requestHash": "f6b33fb76d0e23b5e6173ac853d72ecc1816009d470e08f21dd82cfd45c5ddd0",
       "response": {
         "answer": {
           "answer": "W-3002 at Riverside Wharf is 23.1% above its three-period average.",
@@ -46,10 +46,13 @@
       "result": {
         "items": [
           {
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
             "serialNumber": "W-3002",
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
             "propertyName": "Riverside Wharf",
             "utilityType": "Water",
             "unit": "m3",
+            "readingDate": "2026-11-01",
             "latestValue": 207.9,
             "baselineAverage": 168.85,
             "changePercent": 23.1,

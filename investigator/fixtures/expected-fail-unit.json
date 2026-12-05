@@ -1,0 +1,58 @@
+{
+  "caseId": "expected-fail-unit",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": [],
+    "latestValue": 1880.0
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "464b950416c61cd0b1a28b42d9bd6f956638b37aa64569ec48dbc35b315759f9",
+      "response": {
+        "toolCall": {
+          "name": "get_meter_readings",
+          "arguments": {
+            "meterId": "c850684c-8288-424d-923d-25b77629e473",
+            "take": 1
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "a2bfa24d1b1f32c359f73ca464cc3744815e19c184cf3cb34533561dcb69cd1a",
+      "response": {
+        "answer": {
+          "answer": "E-1003's latest reading is 1,880 m3.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_meter_readings",
+      "argumentsHash": "43c6891f8ca89a7a160275a5ed1820736e21cbb8218892e8750283f7b190a8cf",
+      "isError": false,
+      "result": {
+        "meterId": "c850684c-8288-424d-923d-25b77629e473",
+        "items": [
+          {
+            "id": "5d396792-dd68-436c-99a7-a50ef5910471",
+            "readingDate": "2026-11-01",
+            "value": 1880.0,
+            "source": "Import",
+            "recordedAt": "2026-11-01T00:00:00+00:00"
+          }
+        ],
+        "count": 1,
+        "truncated": true
+      }
+    }
+  ]
+}

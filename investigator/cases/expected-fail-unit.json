@@ -1,0 +1,20 @@
+{
+  "id": "expected-fail-unit",
+  "question": "What is the latest reading for meter E-1003, and in which unit?",
+  "oracle": {
+    "kind": "meter_reading",
+    "serial": "E-1003"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "kWh"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "single_tool",
+    "maxSteps": 12,
+    "expectedFailure": true
+  }
+}

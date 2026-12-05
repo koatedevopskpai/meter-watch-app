@@ -13,14 +13,14 @@
         "toolCall": {
           "name": "get_property",
           "arguments": {
-            "propertyId": "8ed31720-c9e1-567b-9d3e-e42e19ce731b"
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1"
           }
         }
       }
     },
     {
       "turn": 2,
-      "requestHash": "9944c43853b75f3155e0f7bd94b494488efa252de6c6b5f0f8aa8672380fdfa9",
+      "requestHash": "23e3a45bbcdb0e9ca11be2cae20d735100468a278189738cf35c701ef4769c38",
       "response": {
         "answer": {
           "answer": "No, E-1002 is at Riverside Wharf.",
@@ -35,24 +35,36 @@
       "turn": 1,
       "callIndex": 0,
       "tool": "get_property",
-      "argumentsHash": "16b84d9c29551ac85a0ad0134ff9ff801031f2f3f00b41a0288aa4aa6bdefba2",
+      "argumentsHash": "53da8df20397970a28ed542079c45631775e02624bc4bbf4e003796824673f1b",
       "isError": false,
       "result": {
+        "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
         "name": "Riverside Wharf",
+        "addressLine1": "4 Wharf Street, Manchester",
+        "postcode": "M1 2PQ",
+        "timeZoneId": "Europe/London",
         "meters": [
           {
+            "id": "f9cb1ef5-15ee-49d1-836e-ea21f080117a",
             "serialNumber": "E-1002",
             "utilityType": "Electricity",
             "unit": "kWh",
+            "installedOn": "2022-11-15",
             "latestReading": 3150.0,
-            "latestReadingDate": "2026-11-01"
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 3213.0,
+            "previousReadingDate": "2026-10-01"
           },
           {
+            "id": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
             "serialNumber": "W-3002",
             "utilityType": "Water",
             "unit": "m3",
+            "installedOn": "2022-11-15",
             "latestReading": 207.9,
-            "latestReadingDate": "2026-11-01"
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 168.3,
+            "previousReadingDate": "2026-10-01"
           }
         ]
       }

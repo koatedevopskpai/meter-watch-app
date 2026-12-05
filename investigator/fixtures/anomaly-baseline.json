@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "c89450b4174cb5d79e12586edf5511387e58b6c434f50b510f0da62080f2736a",
+      "requestHash": "28c9188bd8c228c7f8b5f7bf682fd2d2daecc2113da942a9c0725f96c1023883",
       "response": {
         "answer": {
           "answer": "The water anomaly's baseline average is 168.85 m3.",
@@ -40,10 +40,13 @@
       "result": {
         "items": [
           {
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
             "serialNumber": "W-3002",
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
             "propertyName": "Riverside Wharf",
             "utilityType": "Water",
             "unit": "m3",
+            "readingDate": "2026-11-01",
             "latestValue": 207.9,
             "baselineAverage": 168.85,
             "changePercent": 23.1,

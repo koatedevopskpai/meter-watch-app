@@ -18,7 +18,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "3a616d6708a09a5d36cdd1b0b631aa444398cf56327f1604ad5ea5cebf253c79",
+      "requestHash": "84fef36869d6feb8fba037a43dad729e9da90378ae863f9223d5336762da8be9",
       "response": {
         "answer": {
           "answer": "No Elm House meter is in the anomaly list.",
@@ -38,20 +38,26 @@
       "result": {
         "items": [
           {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
             "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
             "propertyName": "Northgate Court",
             "utilityType": "Electricity",
             "unit": "kWh",
+            "readingDate": "2026-11-01",
             "latestValue": 5628.0,
             "baselineAverage": 4298.0,
             "changePercent": 30.9,
             "baselineSampleCount": 3
           },
           {
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
             "serialNumber": "W-3002",
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
             "propertyName": "Riverside Wharf",
             "utilityType": "Water",
             "unit": "m3",
+            "readingDate": "2026-11-01",
             "latestValue": 207.9,
             "baselineAverage": 168.85,
             "changePercent": 23.1,

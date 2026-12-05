@@ -26,7 +26,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "9f52f1ce09fa35cdfa80f69ea86650c0872a7e0473968a7feb957e1381708311",
+      "requestHash": "2755967ee98128cdbd58cc761374a4bf12e5a953ee91184038c378f0aacd0eeb",
       "response": {
         "answer": {
           "answer": "E-1001 at Northgate Court is 30.9% above its three-period average.",
@@ -46,10 +46,13 @@
       "result": {
         "items": [
           {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
             "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
             "propertyName": "Northgate Court",
             "utilityType": "Electricity",
             "unit": "kWh",
+            "readingDate": "2026-11-01",
             "latestValue": 5628.0,
             "baselineAverage": 4298.0,
             "changePercent": 30.9,

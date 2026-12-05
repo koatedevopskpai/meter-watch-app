@@ -18,7 +18,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "c8c950432d4bb4bef893099a899d2a0ddd339785175d73cae4ffb2478198ddce",
+      "requestHash": "e86961d1a044f53dd9896131d027acc78417aefd7175c2a29d5c1898c60bc160",
       "response": {
         "answer": {
           "answer": "Harbour View is not in the portfolio.",
@@ -38,15 +38,24 @@
       "result": {
         "items": [
           {
+            "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
             "name": "Elm House",
+            "addressLine1": "77 Elm Grove, Bristol",
+            "postcode": "BS1 5TT",
             "meterCount": 2
           },
           {
+            "id": "71db749b-75c5-4ee6-b4a3-81b7beade165",
             "name": "Northgate Court",
+            "addressLine1": "18 Northgate Road, Leeds",
+            "postcode": "LS1 4AB",
             "meterCount": 3
           },
           {
+            "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
             "name": "Riverside Wharf",
+            "addressLine1": "4 Wharf Street, Manchester",
+            "postcode": "M1 2PQ",
             "meterCount": 2
           }
         ],

@@ -13,14 +13,14 @@
         "toolCall": {
           "name": "get_property",
           "arguments": {
-            "propertyId": "93f0a9b5-64a9-564d-93cb-7d6283e115bc"
+            "propertyId": "2c9889b4-fe02-4629-8349-0413b7d1ff52"
           }
         }
       }
     },
     {
       "turn": 2,
-      "requestHash": "5c3395f28f0ba8895dc511b448deff35f9f67d18271557b8c8097d21da158396",
+      "requestHash": "cde53aa303e34b71809b4698f63aa1faf5b107cd7f9db379fb4ed53f54cd9055",
       "response": {
         "answer": {
           "answer": "Yes, E-1003 is at Northgate Court.",
@@ -35,24 +35,36 @@
       "turn": 1,
       "callIndex": 0,
       "tool": "get_property",
-      "argumentsHash": "483eebdb89b95f7f15e30069df3aa26cabbc54b1cfe3d6037f600dbd5001dce4",
+      "argumentsHash": "00c2b4d1f1f81c5058710c68b5bb19b15cc908b0b2616971befbb57dec792cfc",
       "isError": false,
       "result": {
+        "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
         "name": "Elm House",
+        "addressLine1": "77 Elm Grove, Bristol",
+        "postcode": "BS1 5TT",
+        "timeZoneId": "Europe/London",
         "meters": [
           {
+            "id": "c850684c-8288-424d-923d-25b77629e473",
             "serialNumber": "E-1003",
             "utilityType": "Electricity",
             "unit": "kWh",
+            "installedOn": "2024-02-01",
             "latestReading": 1880.0,
-            "latestReadingDate": "2026-11-01"
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 1917.6,
+            "previousReadingDate": "2026-10-01"
           },
           {
+            "id": "c9908d74-6669-49c0-a5e5-03904cfb56a7",
             "serialNumber": "G-2003",
             "utilityType": "Gas",
             "unit": "m3",
+            "installedOn": "2024-02-01",
             "latestReading": 640.0,
-            "latestReadingDate": "2026-11-01"
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 652.8,
+            "previousReadingDate": "2026-10-01"
           }
         ]
       }
