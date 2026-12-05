@@ -112,3 +112,29 @@ def test_live_evidence_counts_match_the_report() -> None:
     assert f"{controls_passed}/{len(controls)}" in text
     assert f"{grounded}/{checked}" in text
     assert f"${payload['totalCostUsd']:.6f}" in text
+
+
+def test_baseline_evidence_counts_match_the_three_reports() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    base = repo / "docs" / "evidence" / "investigator" / "live" / "baseline"
+    text = (base / "README.md").read_text(encoding="utf-8")
+    reports = [
+        json.loads((base / f"run-{index}" / "report.json").read_text(encoding="utf-8"))
+        for index in (1, 2, 3)
+    ]
+
+    for report in reports:
+        results = report["results"]
+        should_pass = [result for result in results if not result["expectedFailure"]]
+        controls = [result for result in results if result["expectedFailure"]]
+        passed = sum(1 for result in should_pass if result["passed"])
+        controls_passed = sum(1 for result in controls if result["passed"])
+        checked = sum(result["numbersChecked"] for result in should_pass)
+        grounded = sum(result["numbersGrounded"] for result in should_pass)
+
+        assert f"{passed}/27" in text
+        assert f"{controls_passed}/8" in text
+        assert f"{grounded}/{checked}" in text
+        assert f"${report['totalCostUsd']:.6f}" in text
+
+    assert f"${sum(report['totalCostUsd'] for report in reports):.6f}" in text

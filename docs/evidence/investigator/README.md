@@ -1,15 +1,16 @@
 # Investigator evidence
 
 - Date: 2026-12-05
-- Status: phase 1 replay baseline and the first live run are complete. The live model client, REST
-  oracle, structured output, field-aware utility checks, replay-only control filter and the accepted
-  outcome contract are implemented; the next slice is retrieval and the planner. Run 1 was scored
-  under the old contract and is paired with a re-score, not overwritten.
+- Status: phase 1 replay baseline, the accepted outcome contract and the first clean three-run live
+  baseline are complete. Run 1 is paired with a re-score. The next slice is retrieval and the
+  planner.
 - Replay commit: `4b9f297` (captured fixtures and negative controls)
 - Live commit: `7ead909` (merged as `6e95680`) (live model and REST oracle)
 - Hardening commit: `836d04d` (structured output, field-aware utility check, replay-only control filter)
+- Contract commit: `20537e9` (outcome envelope, absence evidence, run-1 re-score)
+- Clean baseline: [live/baseline/README.md](live/baseline/README.md), three runs at `20537e9`
 - Contract: [ADR 0006](../adr/0006-abstention-contract.md), Accepted and implemented
-- Models: `recorded` for replay; `gpt-4o-mini` for the live run
+- Models: `recorded` for replay; `gpt-4o-mini` for the live runs
 
 ## What exists
 
@@ -71,13 +72,16 @@
 
 ```text
 uv run ruff check .                    -> All checks passed
-uv run pytest -m "not db"              -> 149 passed, 4 deselected
+uv run pytest -m "not db"              -> 150 passed, 4 deselected
 uv run pytest -m db                    -> 4 passed (local PostgreSQL 16 and the CI service)
 uv run mw-investigator eval --mode replay
                                        -> 36/36 cases as expected
 uv run mw-investigator eval --mode live
                                        -> 17/27 should-pass; 6/9 historical controls;
                                           32/32 grounded; $0.011842
+uv run mw-investigator eval --mode live (clean baseline, 3 runs)
+                                       -> 17-20/27 should-pass; 4/8 controls each;
+                                          62/62 grounded; $0.079867 total
 ```
 
 The replay report separates the two populations:
@@ -160,6 +164,24 @@ Run 1 is **not overwritten**. It was scored under the old contract (17/27). The 
 the old answers had no `outcome` or `subject`, so old `abstain` was mapped to
 `cannot_answer`/`answered`. The first clean baseline is still to come.
 
+## Clean live baseline
+
+Full detail and per-run reports: [live/baseline/README.md](live/baseline/README.md).
+
+- `gpt-4o-mini`, temperature 0, commit `20537e9`, 35 live-applicable cases (27 should-pass + 8
+  controls), three runs.
+- **17, 18 and 20 of 27 should-pass; range 17–20, median 18.** Controls were 4/8 in every run.
+- **62/62 grounded numbers** across the three runs; false abstentions 3–5/16, false answers 1/9.
+- **$0.079867 total** ($0.024–$0.029 per run; 174,857/146,269/163,847 prompt tokens and
+  4,151/3,716/4,013 completion tokens).
+- 16 should-pass cases passed in all three runs, 7 failed in all three and 4 were flaky.
+- The dominant failures are tool-budget repetition (`elm-water`, `unknown-meter`), spurious
+  `cannot_answer` (the wrong-site family), an incomplete anomaly answer (`anomaly-electric`) and an
+  inconsistent negative outcome (`elm-no-anomaly`). Numeric grounding is not the weak point.
+
+This is the first clean range under ADR 0006. It is one model and one commit, not a quality ranking.
+It is not directly comparable to the old 17/27 or its 15/27 re-score.
+
 ## What the evidence proves
 
 - The replay harness and its 36 cases are stable: 27/27 should-pass and 9/9 controls behave as
@@ -174,8 +196,9 @@ the old answers had no `outcome` or `subject`, so old `abstain` was mapped to
 
 ## Not verified
 
-- One live model, one committed run. An exploratory run scored 18/27 with the same 32/32 grounded
-  numbers; run-to-run variance is not measured. Do not quote 17/27 as a stable model score.
+- One live model and three clean runs: `gpt-4o-mini` at temperature 0, range 17–20/27. This is not a
+  model comparison or a stable quality score. The old run's 17/27 and its 15/27 re-score are
+  historical, not part of this range.
 - No judge model. Scoring is deterministic; a support/refusal judge is a later phase.
 - The strict JSON envelope is intentional. Structured output makes numeric and prose answers unlikely
   on a supporting provider, but the parser still rejects them as contract failures.
