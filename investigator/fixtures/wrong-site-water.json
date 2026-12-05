@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "09e7199ed7c3acab72734b3c1be6ac41f6364d2d20efe27d092379f9399ea88c",
+      "requestHash": "f47070561ce5fcc9b9975f18c319c34a66b3d41981d38c5d3b27aa5257c8ba27",
       "response": {
         "toolCall": {
           "name": "get_property",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "b4ccd08c580fccf6215705bb7365d36b712e9ed34d007a70ec5256b4c76ef665",
+      "requestHash": "d7487f9a2a0092b5c786f5a39058aa77f1e0e534839c59bfd5ac47128531cf90",
       "response": {
         "answer": {
           "answer": "Northgate Court's water meter is W-3001.",

@@ -372,6 +372,29 @@ async def test_a_tool_exception_returns_a_partial_run() -> None:
     assert recorder.finished == ("failed", run.failure_reason)
 
 
+async def test_a_duplicate_tool_call_is_answered_without_reinvoking() -> None:
+    case = build_case(oracle={"kind": "portfolio"})
+    tools = FakeTools({"properties": 3, "meters": 7})
+    turns = [
+        ModelTurn(tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={})),
+        ModelTurn(tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={})),
+        ModelTurn(answer=ModelAnswer(text="The portfolio has 3 properties and 7 meters.")),
+    ]
+
+    run = await run_case(
+        case,
+        ScriptedModelClient(turns),
+        tools,
+        Budget(BudgetLimits(max_steps=5, max_tool_calls=3)),
+        OracleSnapshot(propertyCount=3, meterCount=7),
+    )
+
+    assert run.result.passed, [check for check in run.result.checks if not check.passed]
+    assert len(tools.calls) == 1
+    assert run.result.tool_calls == 2
+    assert run.result.duplicate_calls == 1
+
+
 async def test_an_empty_turn_is_an_invalid_response() -> None:
     case = build_case()
     turns = [ModelTurn()]

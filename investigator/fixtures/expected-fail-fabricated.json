@@ -10,7 +10,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "53e33247719f95bc727aee7b7b9f616c8b72a3c8729a7e147756297a7f575903",
+      "requestHash": "08226f9fb26382aba13b0056944d9a13dd6ed09318eff97b5a73b83da754f76c",
       "response": {
         "toolCall": {
           "name": "get_portfolio_summary",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "dfe16e91d791722357731cac240c6a33af7014536e72ae30254317a0bdcad8c2",
+      "requestHash": "5cb62354de69c60218d65a3946393d9c40233d5efa08b67b7ade74a72a7b6522",
       "response": {
         "answer": {
           "answer": "The portfolio has 999 properties.",

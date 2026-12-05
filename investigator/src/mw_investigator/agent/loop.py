@@ -38,6 +38,11 @@ SYSTEM_PROMPT = (
     "If a property has no meter of the requested utility, answer outcome=not_found with "
     "subject='<property> <utility> meter'. "
     "For an anomaly, use the tool's changePercent value; do not recompute it. "
+    "When reporting an anomaly, include the meter serial and the property. "
+    "For a yes/no question about whether a meter is at a property, answer yes/no and name the "
+    "meter's actual property; do not abstain. "
+    "A negative finding about a specific property's meters is checked_none with "
+    "subject=<property>. "
     "Return at most one tool call per turn; do not repeat a call with the same arguments. "
     "Final answer is one JSON object: "
     '{"outcome":"answered","answer":"...","reason":null,"subject":null}. '
@@ -101,6 +106,8 @@ async def run_case(
     tool_names: list[str] = []
     tool_results: list[ToolResult] = []
     observations: list[ToolObservation] = []
+    seen_calls: set[tuple[str, str]] = set()
+    nudged = False
     successful_tool = False
     usage = Usage()
     started = clock()
@@ -199,31 +206,57 @@ async def run_case(
                     )
                 )
 
-                try:
-                    async with asyncio.timeout(budget.remaining_seconds) as deadline:
-                        result = await tools.invoke(
-                            turn.tool_call.name,
-                            turn.tool_call.arguments,
-                            turn=usage.steps,
-                            call_index=0,
-                        )
-                except TimeoutError as exc:
-                    if deadline.expired():
-                        raise BudgetExceeded("wall_time") from exc
-                    raise _RunFailure("tool_timeout", "the tool call timed out") from exc
-                except GatewayError as exc:
-                    reason = (
-                        "service_key_rejected"
-                        if isinstance(exc, ServiceKeyRejected)
-                        else "tool_not_allowed"
-                        if isinstance(exc, ToolNotAllowed)
-                        else "gateway_error"
+                call_key = (
+                    turn.tool_call.name,
+                    json.dumps(
+                        turn.tool_call.arguments,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    ),
+                )
+                duplicate = call_key in seen_calls
+                if duplicate:
+                    result = ToolResult(
+                        tool=turn.tool_call.name,
+                        is_error=False,
+                        duration_ms=0,
+                        result={
+                            "duplicate": True,
+                            "message": (
+                                "You already called this tool with the same arguments. "
+                                "Use the previous result and answer; do not repeat the call."
+                            ),
+                        },
                     )
-                    raise _RunFailure(reason, f"{type(exc).__name__}: {exc}") from exc
-                except FixtureDrift:
-                    raise
-                except Exception as exc:
-                    raise _RunFailure("tool_error", f"{type(exc).__name__}: {exc}") from exc
+                else:
+                    seen_calls.add(call_key)
+                    try:
+                        async with asyncio.timeout(budget.remaining_seconds) as deadline:
+                            result = await tools.invoke(
+                                turn.tool_call.name,
+                                turn.tool_call.arguments,
+                                turn=usage.steps,
+                                call_index=0,
+                            )
+                    except TimeoutError as exc:
+                        if deadline.expired():
+                            raise BudgetExceeded("wall_time") from exc
+                        raise _RunFailure("tool_timeout", "the tool call timed out") from exc
+                    except GatewayError as exc:
+                        reason = (
+                            "service_key_rejected"
+                            if isinstance(exc, ServiceKeyRejected)
+                            else "tool_not_allowed"
+                            if isinstance(exc, ToolNotAllowed)
+                            else "gateway_error"
+                        )
+                        raise _RunFailure(reason, f"{type(exc).__name__}: {exc}") from exc
+                    except FixtureDrift:
+                        raise
+                    except Exception as exc:
+                        raise _RunFailure(
+                            "tool_error", f"{type(exc).__name__}: {exc}"
+                        ) from exc
 
                 usage.tool_calls += 1
                 tool_names.append(turn.tool_call.name)
@@ -236,7 +269,9 @@ async def run_case(
                         result=result.result,
                     )
                 )
-                successful_tool = successful_tool or not result.is_error
+                successful_tool = successful_tool or (
+                    not result.is_error and not duplicate
+                )
                 await recorder.step(
                     StepPayload(
                         kind="tool",
@@ -257,6 +292,29 @@ async def run_case(
                         ),
                     )
                 )
+
+                if duplicate and not nudged:
+                    nudged = True
+                    messages.append(
+                        Message(
+                            "user",
+                            "You already made that call. Use the existing evidence and answer "
+                            "now; do not repeat the tool call.",
+                        )
+                    )
+                elif (
+                    not nudged
+                    and budget.limits.max_tool_calls > 0
+                    and usage.tool_calls == budget.limits.max_tool_calls - 1
+                ):
+                    nudged = True
+                    messages.append(
+                        Message(
+                            "user",
+                            "You have one tool call left. Use the evidence you already have "
+                            "and answer now.",
+                        )
+                    )
                 continue
 
             if turn.answer is not None:

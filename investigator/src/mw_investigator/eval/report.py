@@ -85,8 +85,9 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
         f"- Pricing hash: {report.pricing_hash or 'n/a'}",
         f"- Total cost: ${report.total_cost_usd:.6f}",
         "",
-        "| Case | Result | Outcome | Failed checks | Grounded | Tools | Steps | ms | Cost (USD) |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Case | Result | Outcome | Failed checks | Grounded | Tools | Dup | Steps | ms | "
+        "Cost (USD) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
 
     for result in report.results:
@@ -112,7 +113,8 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
             f"| {result.case_id} | {outcome} | {result.expected_outcome} -> "
             f"{result.actual_outcome} | {failures} | "
             f"{result.numbers_grounded}/{result.numbers_checked} | {result.tool_calls} | "
-            f"{result.steps} | {result.duration_ms} | {result.cost_usd:.6f} |"
+            f"{result.duplicate_calls} | {result.steps} | {result.duration_ms} | "
+            f"{result.cost_usd:.6f} |"
         )
 
     lines.extend(["", "## Outcomes", ""])
@@ -129,6 +131,24 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
             for actual in _OUTCOMES
         ]
         lines.append(f"| {expected} | " + " | ".join(str(count) for count in counts) + " |")
+    lines.append("")
+
+    lines.extend(["", "## Skipped checks", ""])
+    skipped_written = False
+    for result in report.results:
+        skipped = [
+            check
+            for check in result.checks
+            if check.passed and (check.detail or "").startswith("skipped:")
+        ]
+        if not skipped:
+            continue
+        skipped_written = True
+        lines.append(f"- {result.case_id}: " + "; ".join(
+            f"`{check.name}` ({check.detail})" for check in skipped
+        ))
+    if not skipped_written:
+        lines.append("None.")
     lines.append("")
 
     lines.extend(["", "## Failures", ""])

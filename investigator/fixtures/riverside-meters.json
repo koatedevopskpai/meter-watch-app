@@ -11,7 +11,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "761e55d9505a1c4070ffd41b85c219d6bc3eeb2a74774843f098ec37a50970ed",
+      "requestHash": "5940aed35428fbcb71cf8a1eb2cf4d466b60c71e5feee8b04a50e1afde7fab4e",
       "response": {
         "toolCall": {
           "name": "list_properties",
@@ -21,7 +21,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "49b46ac96f635afbad96a38a7293099cdb54bb92d740ff712681f2ec713c876e",
+      "requestHash": "dc03651815710e0cf0a9504c158cf6cef3ef5b283b7d0aaf2b54a21a3c125840",
       "response": {
         "toolCall": {
           "name": "get_property",
@@ -33,7 +33,7 @@
     },
     {
       "turn": 3,
-      "requestHash": "7cfd08ff5135ad2175256cc93bc7453c86c0af56eb443befa5a9c7221d05a7ee",
+      "requestHash": "741b98bcfb734af3145e9b5d39b608ae4cf9c843800dcda9d07cba0cb4b1b513",
       "response": {
         "answer": {
           "answer": "Riverside Wharf has 2 meters: E-1002 and W-3002.",

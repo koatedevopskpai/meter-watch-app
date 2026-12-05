@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "7545d79bc2a5509b355316e06283e253691db34a4b2250f577a7c1ba8203015c",
+      "requestHash": "43843ea80065cb18826c6229ca7056f37dae1c5b5b8129768fe6a0568bb0d34d",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "b6f55373e483a79f12d47602ef8bac5fd08ff1f1ca550881a8b8a81d2c669cf4",
+      "requestHash": "b602fbf0aa263728accea2e6d070cd26182eed396e219d4914db8d210258b32e",
       "response": {
         "answer": {
           "answer": "No gas anomaly is flagged.",
