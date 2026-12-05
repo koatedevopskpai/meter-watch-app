@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meterwatch.local/contracts/report.schema.json",
+  "title": "Meter Watch Investigator run report",
+  "description": "Per-case fields use the .NET harness names; steps and citations are additive.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mode", "generatedAt", "commit", "model", "results"],
+  "properties": {
+    "mode": {
+      "enum": ["replay", "live"]
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "commit": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "pricingHash": {
+      "type": "string"
+    },
+    "costBasis": {
+      "enum": ["replay", "live"]
+    },
+    "results": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/result" }
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "passed"],
+      "properties": {
+        "name": { "type": "string" },
+        "passed": { "type": "boolean" },
+        "detail": { "type": "string" }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caseId",
+        "passed",
+        "checks",
+        "numbersChecked",
+        "numbersGrounded",
+        "toolCalls",
+        "steps",
+        "durationMs"
+      ],
+      "properties": {
+        "caseId": { "type": "string" },
+        "passed": { "type": "boolean" },
+        "checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/check" }
+        },
+        "numbersChecked": { "type": "integer", "minimum": 0 },
+        "numbersGrounded": { "type": "integer", "minimum": 0 },
+        "citationsChecked": { "type": "integer", "minimum": 0 },
+        "citationsValid": { "type": "integer", "minimum": 0 },
+        "toolCalls": { "type": "integer", "minimum": 0 },
+        "steps": { "type": "integer", "minimum": 0 },
+        "promptTokens": { "type": "integer", "minimum": 0 },
+        "completionTokens": { "type": "integer", "minimum": 0 },
+        "durationMs": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

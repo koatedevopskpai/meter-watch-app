@@ -1,0 +1,7 @@
+{
+  "id": "portfolio-count",
+  "question": "How many properties and meters are in the portfolio?",
+  "oracle": { "kind": "portfolio" },
+  "expect": { "abstain": false },
+  "investigator": { "tier": "single_tool", "maxSteps": 8 }
+}

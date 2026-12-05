@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ReportModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class CheckResult(ReportModel):
+    name: str
+    passed: bool
+    detail: str | None = None
+
+
+class CaseResult(ReportModel):
+    case_id: str = Field(alias="caseId")
+    passed: bool
+    checks: list[CheckResult]
+    numbers_checked: int = Field(alias="numbersChecked", ge=0)
+    numbers_grounded: int = Field(alias="numbersGrounded", ge=0)
+    citations_checked: int = Field(default=0, alias="citationsChecked", ge=0)
+    citations_valid: int = Field(default=0, alias="citationsValid", ge=0)
+    tool_calls: int = Field(default=0, alias="toolCalls", ge=0)
+    steps: int = Field(default=0, ge=0)
+    prompt_tokens: int = Field(default=0, alias="promptTokens", ge=0)
+    completion_tokens: int = Field(default=0, alias="completionTokens", ge=0)
+    duration_ms: int = Field(default=0, alias="durationMs", ge=0)
+
+
+class RunReport(ReportModel):
+    mode: Literal["replay", "live"]
+    generated_at: datetime = Field(alias="generatedAt")
+    commit: str
+    model: str
+    results: list[CaseResult]
+    pricing_hash: str | None = Field(default=None, alias="pricingHash")
+    cost_basis: Literal["replay", "live"] = Field(default="live", alias="costBasis")
+
+    def to_json(self) -> str:
+        return self.model_dump_json(by_alias=True, exclude_none=True)

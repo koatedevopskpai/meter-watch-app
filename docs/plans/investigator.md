@@ -1,6 +1,6 @@
 # Meter Watch Investigator
 
-- Status: proposed; **not started**
+- Status: phase 1 in progress (contract, case store, gateway client)
 - Relationship: a second service on top of the existing Meter Watch API and MCP gateway. The current
   repo stays the audited tool layer; this adds the investigation layer.
 - Depends on: the existing phase 5 MCP boundary (gateway, allowlisted tools, per-call audit,

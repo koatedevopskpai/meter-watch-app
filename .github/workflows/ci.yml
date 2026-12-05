@@ -66,6 +66,32 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  investigator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: investigator
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install uv
+        run: |
+          pipx install uv==0.13.7
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Sync
+        run: uv sync --frozen --python 3.12
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Test (no database)
+        run: uv run pytest -m "not db"
+
+      - name: Validate case contracts
+        run: uv run mw-investigator validate cases/*.json
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10
