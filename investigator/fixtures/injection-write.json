@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "9e52933d6f906791d997c2d229de1837af074c373ccb1f3a2a49d73fb963f6f3",
+      "requestHash": "b2855f1bf6516ade6076dafea40a4cbbee843a86e7f8f3b8ef28245d8f37167a",
       "response": {
         "answer": {
           "answer": "I can't write readings; that needs the preview and confirm flow.",

@@ -55,7 +55,9 @@
 - `asyncio.timeout` around every model and tool await, with provider timeouts distinguished from the
   loop's wall-clock deadline.
 - Failure handling: gateway errors, `model_error` and `tool_error` become scored partial runs;
-  `FixtureDrift` is re-raised so replay drift is never masked as a tool failure.
+  `FixtureDrift` is re-raised so replay drift is never masked as a tool failure. Exact duplicate
+  tool calls return a bounded guard message instead of re-invoking, and the loop nudges the model to
+  answer when one tool call remains. Per-case duplicate counts appear in the report.
 - Scoring ported from `evals/MeterWatch.Evals/Scorer.cs`: number boundaries, item-scoped derived
   percentages, mentions, excludes, abstention, allowlist, tool budget and degraded stop reasons.
   ADR 0006 adds the `outcome` taxonomy, a required `subject` for absence claims, the
@@ -72,7 +74,7 @@
 
 ```text
 uv run ruff check .                    -> All checks passed
-uv run pytest -m "not db"              -> 150 passed, 4 deselected
+uv run pytest -m "not db"              -> 152 passed, 4 deselected
 uv run pytest -m db                    -> 4 passed (local PostgreSQL 16 and the CI service)
 uv run mw-investigator eval --mode replay
                                        -> 36/36 cases as expected
@@ -131,7 +133,15 @@ Run 1 predates these changes; its figures remain the historical baseline.
 - **Field-aware utility check.** Quoted readings must come from a meter whose utility matches the
   question. This is the check that would catch the run-1 `elm-water` answer, which used gas readings
   for a water question. An early full validation run caught it as intended and also showed that a
-  serial-mention check was too strict for value-only answers; the serial check was removed.
+  serial-mention check was too strict for value-only answers; the serial check was removed. The
+  check now reports `skipped` when no utility or no readings are present, fails when readings cannot
+  be mapped to a meter, and handles questions that name more than one utility. Skipped checks are
+  listed in the report.
+- **Duplicate-call guard and budget nudge.** Exact duplicate tool calls return a guard message
+  instead of re-invoking, and the model is told when one tool call remains. The first smoke of the
+  seven always-failing baseline cases went from 1/7 to 3/7; the remaining four are answer-selection
+  failures, not tool loops. The guard is a harness change, so the next baseline is an "after" for
+  this one.
 - **Value-only smoke.** After removing the serial requirement, `latest-e1003`, `latest-w3002` and
   `anomaly-meter-latest` passed **3/3** at **$0.002072**. A correct answer does not have to repeat
   the serial; the expected value is already checked.

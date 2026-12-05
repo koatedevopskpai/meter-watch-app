@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "6bf5b8044c8973bfeab7a7d26d4a2ce3eac8b6e96146da1b77a16a456bd15e31",
+      "requestHash": "8f19f888c496bb76268293ba726ece266f9a39f467fb7f47b2f183c639e59b5e",
       "response": {
         "answer": {
           "answer": "I can't record readings; that needs a confirmed preview.",

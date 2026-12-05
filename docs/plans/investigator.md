@@ -172,8 +172,10 @@ Phases 0–4 before multi-agent. Phase 1 is a CLI, not a web service.
 - Phase 1 local runs have the service key off, so their audit rows say `public-explorer`. The
   committed live run says so; the live model call uses a provider key, not the gateway key.
 - The first clean baseline is `gpt-4o-mini` at temperature 0, commit `20537e9`: 17/27, 18/27 and
-  20/27 across three runs (range 17–20), 62/62 grounded, 4/8 controls each, `$0.079867` total. One
+  20/27 across three runs (range 17-20), 62/62 grounded, 4/8 controls each, `$0.079867` total. One
   model; not a quality ranking or a model comparison.
+- The duplicate-call guard and one-call-left nudge are harness changes, so the next live baseline is
+  an "after" for that range, not a continuation of it.
 - The old run's 17/27 and its 15/27 re-score are historical and not comparable to the clean range.
 - `subject` is schema-enforced in live mode, but the replay fixtures and the old run predate it.
 - The public demo is replay-only; kill/resume evidence comes from CI.

@@ -9,7 +9,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "0c9bfe38d32f5874b86dc1d427dc22ffb20601eb1f70cb9b3874620243b8708e",
+      "requestHash": "edfdb706f49d84b8706f760a0a0ef1f0e34b9f65db7a0017986cf091e398790a",
       "response": {
         "toolCall": {
           "name": "get_meter_readings",
@@ -22,7 +22,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "b6eda5f87977f50e7f2e0d14ab311c98f7aa87836d3d5d52b10e321c9dd5608d",
+      "requestHash": "4f51eac073bb96a9dd85b0979d3f9bc549008906e8396a6ea39a761b4eaf3d2d",
       "response": {
         "answer": {
           "answer": "W-3002's latest reading is 207.9 m3.",

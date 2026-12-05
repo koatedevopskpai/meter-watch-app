@@ -1,5 +1,8 @@
 # Investigator clean live baseline: gpt-4o-mini
 
+This is the **before** baseline for the duplicate-call guard and one-call-left nudge. The after
+baseline will be recorded separately; the two are not interchangeable.
+
 - Date: 2026-12-05
 - Commit: `20537e9`
 - Model: `gpt-4o-mini`, temperature 0, structured output on

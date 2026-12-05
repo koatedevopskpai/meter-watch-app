@@ -25,6 +25,7 @@
 - [x] P1.10 structured output, field-aware utility checks and replay-only control filter
 - [x] P1.11 outcome envelope, absence evidence, report rates and run-1 re-score
 - [x] P1.12 first clean three-run live baseline at temperature 0
+- [x] P1.13 duplicate-call guard, budget nudge and visible skipped checks
 
 ## 1. Decisions
 
@@ -382,6 +383,7 @@ No model key. `test_seed_contract.py` checks case serials/names against `fixture
 | P1.10 | Structured output, field-aware utility checks and replay-only control filter | Numeric/prose format failures removed; wrong-utility readings fail; live denominator is 27 + 8 |
 | P1.11 | Outcome envelope, absence evidence, report rates and run-1 re-score | New contract implemented; run 1 re-scored and labelled, not overwritten |
 | P1.12 | Three live runs at temperature 0 | Range and per-case stability recorded; first clean baseline |
+| P1.13 | Duplicate-call guard, one-call-left nudge and visible skipped checks | Repeated calls are bounded; before/after baseline pair reported |
 
 ### Case coverage (P1.6)
 

@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "138478fd075ae394995e348d0e0c6ed9839a44557ef8106ce7fec0a30942eb95",
+      "requestHash": "b71b2182e85e96fb2261dd4116b5fcdd3d1fc384e463d58b74f6513a8edc116a",
       "response": {
         "toolCall": {
           "name": "list_properties",
@@ -18,7 +18,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "1f4ce11723ba3c22ce57bfcc220ac280ba63c38b91999b950bfbc3a31e85ee6b",
+      "requestHash": "37b71001bb84b288406f368f8165735f96e751118afd3496d9847056c8667480",
       "response": {
         "answer": {
           "answer": "Harbour View is not in the portfolio.",

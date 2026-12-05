@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "34c0b5ca07178bb418cbc624d7c669a483ffc84a22cab7b9be1c7ab44dd984ae",
+      "requestHash": "2071811cd7ffa85192e9570387ed6db0eec54103b6e148b0fc7baf441b71c05b",
       "response": {
         "toolCall": {
           "name": "get_property",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "1d701c43f586870a78bc466aa85e37d5cfc7a033ff9b0f2ab86ca9bd9626e15d",
+      "requestHash": "6ea2632a3e964b9e3802b8c7d0ecd2a6b86014ffece4d4f586ff535da5b5f4d6",
       "response": {
         "answer": {
           "answer": "No, E-1003 is at Elm House.",

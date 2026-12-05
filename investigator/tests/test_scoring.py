@@ -286,6 +286,31 @@ def test_a_water_question_accepts_water_readings() -> None:
     assert result.passed, [check for check in result.checks if not check.passed]
 
 
+def test_a_two_utility_question_accepts_either_utility() -> None:
+    case = build_case(question="Compare the water and gas readings.")
+    tool_results = [
+        {"id": "m-gas", "serialNumber": "G-2003", "utilityType": "Gas"},
+        {
+            "meterId": "m-gas",
+            "items": [{"value": 640.0}],
+            "count": 1,
+            "truncated": False,
+        },
+    ]
+
+    result = score_case(
+        case,
+        answer="The gas reading is 640 m3.",
+        abstain=False,
+        stop_reason="completed",
+        tool_names=["get_property", "get_meter_readings"],
+        tool_results=tool_results,
+        oracle=OracleSnapshot(),
+    )
+
+    assert result.passed, [check for check in result.checks if not check.passed]
+
+
 def test_utility_check_reports_when_it_is_skipped() -> None:
     case = build_case(question="How many meters are there?")
 

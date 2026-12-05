@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "20f452e40963c18183223f5ec28ffddb1dc6e155fc5669f38434629ae0d9d837",
+      "requestHash": "dc5ad909a2679aa4a34c8836674d3aacb512068087985ab1eff07815f04cd1b1",
       "response": {
         "toolCall": {
           "name": "list_properties",
@@ -18,7 +18,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "f412c67c29ba4a30de7fbcb166e1c6e4b45713e8d8c73c3bf260dacbab55356d",
+      "requestHash": "7bf24fdd069540e5cd7fea96899b5f25c1103624f8acabf24eb0e5c6b30458f8",
       "response": {
         "answer": {
           "answer": "Northgate Court has 3 meters.",

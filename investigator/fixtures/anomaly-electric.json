@@ -14,7 +14,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "10e1cd89b958cfd72abe53ecbb57903d44758d828a2557e7e6cc631f48eee5b9",
+      "requestHash": "1f753f1c0b5a30ed59dc09ee576d95f52f18a28f2ff9c3d1f43bcf1741868d13",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -26,7 +26,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "4df3ee666fac7fe9e8575431a471747b7823589742f194b04e76480c3f2e961c",
+      "requestHash": "f84f736584f20177871bf1cc9a500a7ff7c9e38aa96fbe6b12522b330874d41e",
       "response": {
         "answer": {
           "answer": "E-1001 at Northgate Court is 30.9% above its three-period average.",

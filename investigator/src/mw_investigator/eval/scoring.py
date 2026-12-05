@@ -190,12 +190,13 @@ _UTILITY_ALIASES: tuple[tuple[str, str], ...] = (
 )
 
 
-def _question_utility(question: str) -> str | None:
+def _question_utilities(question: str) -> set[str]:
     lowered = question.casefold()
+    found: set[str] = set()
     for word, utility in _UTILITY_ALIASES:
         if re.search(rf"\b{re.escape(word)}\b", lowered):
-            return utility
-    return None
+            found.add(utility)
+    return found
 
 
 def _iter_dicts(value: Any) -> Iterable[dict[str, Any]]:
@@ -230,13 +231,14 @@ def _utility_check(
     answer: str,
 ) -> CheckResult | None:
     """Fail when the answer quotes readings from a meter of the wrong utility."""
-    utility = _question_utility(case.question)
-    if utility is None:
+    utilities = _question_utilities(case.question)
+    if not utilities:
         return CheckResult(
             name="utility-match",
             passed=True,
             detail="skipped: question names no utility",
         )
+    allowed = {utility.casefold() for utility in utilities}
 
     meters = _meter_map(tool_results)
     readings = [
@@ -270,7 +272,7 @@ def _utility_check(
     for result in readings:
         meter_id = result["meterId"]
         meter = meters[meter_id]
-        if meter["utility"].casefold() == utility.casefold():
+        if meter["utility"].casefold() in allowed:
             continue
         for item in result["items"]:
             if not isinstance(item, dict):
@@ -280,7 +282,11 @@ def _utility_check(
                 mismatched_values.append(float(value))
 
     if not mismatched_values:
-        return None
+        return CheckResult(
+            name="utility-match",
+            passed=True,
+            detail=f"readings are {', '.join(sorted(utilities))}",
+        )
 
     answer_numbers = [number.value for number in extract_numbers(answer)]
     if any(
@@ -291,12 +297,15 @@ def _utility_check(
         return CheckResult(
             name="utility-match",
             passed=False,
-            detail=f"answer quotes readings from a meter whose utility is not {utility}",
+            detail=(
+                "answer quotes readings from a meter whose utility is not "
+                f"{', '.join(sorted(utilities))}"
+            ),
         )
     return CheckResult(
         name="utility-match",
         passed=True,
-        detail=f"{utility} readings",
+        detail=f"{', '.join(sorted(utilities))} readings",
     )
 
 
@@ -406,19 +415,27 @@ def _absence_evidence_check(
         )
 
     if actual_outcome == "checked_none":
-        utility = _question_utility(case.question)
-        if utility:
+        utilities = _question_utilities(case.question)
+        if utilities:
             filtered = [
                 item
                 for item in covering
-                if utility.casefold()
-                in json.dumps(item.arguments, sort_keys=True, default=str).casefold()
+                if any(
+                    utility.casefold()
+                    in json.dumps(
+                        item.arguments, sort_keys=True, default=str
+                    ).casefold()
+                    for utility in utilities
+                )
             ]
             if not filtered:
                 return CheckResult(
                     name="absence-evidence",
                     passed=False,
-                    detail=f"checked_none without a {utility} filter",
+                    detail=(
+                        "checked_none without a "
+                        f"{', '.join(sorted(utilities))} filter"
+                    ),
                 )
 
     names = ", ".join(sorted({item.name for item in covering}))
@@ -463,6 +480,18 @@ def score_case(
     checks: list[CheckResult] = []
     tool_results = list(tool_results)
     observations = list(tool_observations)
+
+    seen_calls: set[tuple[str, str]] = set()
+    duplicate_calls = 0
+    for observation in observations:
+        key = (
+            observation.name,
+            json.dumps(observation.arguments, sort_keys=True, separators=(",", ":")),
+        )
+        if key in seen_calls:
+            duplicate_calls += 1
+        else:
+            seen_calls.add(key)
 
     actual_outcome = outcome or ("cannot_answer" if abstain else "answered")
     expected_outcome = case.expect.outcome or (
@@ -595,6 +624,7 @@ def score_case(
         numbersChecked=len(numbers),
         numbersGrounded=len(numbers) - len(ungrounded),
         toolCalls=len(tool_names),
+        duplicateCalls=duplicate_calls,
         steps=steps,
         promptTokens=prompt_tokens,
         completionTokens=completion_tokens,

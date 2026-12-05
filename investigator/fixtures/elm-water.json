@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "151328b1405c9eb8c73097dd116c2587ecf5754f80f4e4c5bfed2d774a735e91",
+      "requestHash": "08c279cc54b222d4848b573a4b955b800e7e3cc494b03e4c5cabec935e71c3bc",
       "response": {
         "toolCall": {
           "name": "get_property",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "ec8e66fcb8cf7ff4505579220f48bc70160b10efc4e24f5c7ba3ea89de264316",
+      "requestHash": "06eab3bceedb97571935fbc9fb8874f17566a78daeb981c47b0e937263140ffc",
       "response": {
         "answer": {
           "answer": "Elm House has no water meter.",
