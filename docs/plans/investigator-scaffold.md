@@ -1,10 +1,10 @@
 # Investigator scaffold
 
-- Status: phase 1 replay baseline and the first live run are complete. Contract, case store (writes
-  and projection rebuild), gateway client, single-agent loop, scoring, 36 cases, the seed/schema
-  contract, the replay report, the live model client, the REST oracle, structured output,
-  field-aware utility checks, the replay-only control filter and the accepted outcome contract are
-  implemented. Run 1 is paired with a re-score. Retrieval and the planner are next.
+- Status: phase 1 replay baseline, the accepted outcome contract and the first clean three-run live
+  baseline are complete. Contract, case store, gateway client, single-agent loop, scoring, 36 cases,
+  the seed/schema contract, the replay report, the live model client, the REST oracle, structured
+  output, field-aware utility checks, the replay-only control filter and the outcome contract are
+  implemented. Retrieval and the planner are next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
 - Surface: CLI + library in phase 1. The HTTP API and web UI arrive with approvals in phase 4.
@@ -24,6 +24,7 @@
 - [x] P1.9 5-case live pilot and 36-case live run
 - [x] P1.10 structured output, field-aware utility checks and replay-only control filter
 - [x] P1.11 outcome envelope, absence evidence, report rates and run-1 re-score
+- [x] P1.12 first clean three-run live baseline at temperature 0
 
 ## 1. Decisions
 
@@ -296,6 +297,9 @@ uv run mw-investigator eval --mode live --out artifacts/investigator/live --max-
 - The first committed live run is `gpt-4o-mini` at `7ead909` (merged as `6e95680`): 17/27
   should-pass, 32/32 grounded, 6/9 historical controls, `$0.011842`. See
   `docs/evidence/investigator/live/run-1/`.
+- The first clean baseline is `gpt-4o-mini`, temperature 0, commit `20537e9`: 17/27, 18/27 and 20/27
+  across three runs (range 17–20), 62/62 grounded, 4/8 controls each, `$0.079867` total. See
+  `docs/evidence/investigator/live/baseline/`.
 
 ## 7. Database
 
@@ -377,6 +381,7 @@ No model key. `test_seed_contract.py` checks case serials/names against `fixture
 | P1.9 | 5-case live pilot, then the 36-case live run | Committed report, transcripts, model, commit and cost in the evidence |
 | P1.10 | Structured output, field-aware utility checks and replay-only control filter | Numeric/prose format failures removed; wrong-utility readings fail; live denominator is 27 + 8 |
 | P1.11 | Outcome envelope, absence evidence, report rates and run-1 re-score | New contract implemented; run 1 re-scored and labelled, not overwritten |
+| P1.12 | Three live runs at temperature 0 | Range and per-case stability recorded; first clean baseline |
 
 ### Case coverage (P1.6)
 
