@@ -1,0 +1,255 @@
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any
+
+from ..contracts.case import EvalCase
+from ..contracts.oracle import OracleSnapshot
+from ..contracts.report import CaseResult, CheckResult
+from ..gateway.client import READ_TOOLS
+
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_LIST_MARKER = re.compile(r"(?<!\w)\d+[.)]\s")
+_NUMBER = re.compile(r"(?<![A-Za-z0-9_.-])[-+]?\d[\d,]*(?:\.\d+)?%?")
+
+DEGRADED_STOP_REASONS = frozenset({"tool_limit", "invalid_response", "budget"})
+
+
+@dataclass(frozen=True)
+class AnswerNumber:
+    raw: str
+    value: float
+    is_percent: bool
+
+
+def extract_numbers(text: str) -> list[AnswerNumber]:
+    """Extract standalone numbers, ignoring dates, list markers and identifier digits."""
+    without_dates = _DATE.sub(" ", text)
+    without_markers = _LIST_MARKER.sub(" ", without_dates)
+    numbers: list[AnswerNumber] = []
+
+    for match in _NUMBER.finditer(without_markers):
+        raw = match.group(0)
+        normalised = raw.replace(",", "").rstrip("%")
+        try:
+            value = float(normalised)
+        except ValueError:
+            continue
+
+        if _is_year(raw, value):
+            continue
+
+        numbers.append(AnswerNumber(raw=raw, value=value, is_percent="%" in raw))
+
+    return numbers
+
+
+def _is_year(raw: str, value: float) -> bool:
+    return "." not in raw and "%" not in raw and 1900 <= value <= 2100
+
+
+class Evidence:
+    """Numbers the model actually saw: tool results plus the question."""
+
+    def __init__(self, numbers: Iterable[float]) -> None:
+        self._numbers = list(numbers)
+
+    @classmethod
+    def from_tool_results(cls, results: Iterable[Any], question: str) -> Evidence:
+        numbers: list[float] = []
+        for result in results:
+            _collect(result, numbers)
+        numbers.extend(number.value for number in extract_numbers(question))
+        return cls(numbers)
+
+    def is_grounded(self, number: AnswerNumber) -> bool:
+        if any(_close(value, number.value) for value in self._numbers):
+            return True
+        return number.is_percent and any(
+            _derives(first, second, number.value)
+            for first in self._numbers
+            for second in self._numbers
+        )
+
+
+def _close(first: float, second: float) -> bool:
+    return first == second or abs(first - second) <= 0.05
+
+
+def _derives(first: float, second: float, percent: float) -> bool:
+    if first == 0 or second == 0:
+        return False
+    return (
+        abs((first / second - 1.0) * 100.0 - percent) <= 0.15
+        or abs((second / first - 1.0) * 100.0 - percent) <= 0.15
+    )
+
+
+def _collect(value: Any, numbers: list[float]) -> None:
+    if isinstance(value, bool):
+        return
+    if isinstance(value, (int, float)):
+        numbers.append(float(value))
+        return
+    if isinstance(value, str):
+        numbers.extend(number.value for number in extract_numbers(value))
+        return
+    if isinstance(value, dict):
+        for item in value.values():
+            _collect(item, numbers)
+        return
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            _collect(item, numbers)
+
+
+def expected_literals(case: EvalCase, oracle: OracleSnapshot) -> list[str]:
+    expected: list[str] = []
+    kind = case.oracle.kind
+
+    if kind == "portfolio":
+        if oracle.property_count is not None:
+            expected.append(str(oracle.property_count))
+        if oracle.meter_count is not None:
+            expected.append(str(oracle.meter_count))
+    elif kind == "anomalies":
+        anomalies = [
+            anomaly
+            for anomaly in oracle.anomalies
+            if case.oracle.serial is None or anomaly.serial_number == case.oracle.serial
+        ]
+        for anomaly in anomalies:
+            if case.oracle.mention_serial:
+                expected.append(anomaly.serial_number)
+            expected.append(anomaly.property_name)
+            expected.append(_format_number(anomaly.change_percent))
+    elif kind == "meter_reading":
+        if oracle.latest_value is not None:
+            expected.append(_format_number(oracle.latest_value))
+    elif kind == "property_meters":
+        expected.extend(oracle.meter_serials)
+
+    expected.extend(case.expect.mentions)
+
+    unique: list[str] = []
+    for literal in expected:
+        if literal not in unique:
+            unique.append(literal)
+    return unique
+
+
+def _format_number(value: float) -> str:
+    text = f"{value:.2f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def answer_contains(answer: str, literal: str) -> bool:
+    return literal.replace(",", "").casefold() in answer.replace(",", "").casefold()
+
+
+def score_case(
+    case: EvalCase,
+    *,
+    answer: str,
+    abstain: bool,
+    stop_reason: str,
+    tool_names: list[str],
+    tool_results: Iterable[Any],
+    oracle: OracleSnapshot,
+    duration_ms: int = 0,
+    steps: int = 0,
+    prompt_tokens: int = 0,
+    completion_tokens: int = 0,
+) -> CaseResult:
+    checks: list[CheckResult] = []
+
+    checks.append(
+        CheckResult(
+            name="answer-present",
+            passed=abstain or bool(answer.strip()),
+            detail="abstained" if abstain else "answer text present",
+        )
+    )
+
+    expected_abstain = case.expect.abstain
+    checks.append(
+        CheckResult(
+            name="abstained" if expected_abstain else "not-abstained",
+            passed=abstain == expected_abstain,
+            detail=f"expected abstain={expected_abstain}, got {abstain}",
+        )
+    )
+
+    for literal in expected_literals(case, oracle):
+        checks.append(
+            CheckResult(
+                name=f"mentions:{literal}",
+                passed=answer_contains(answer, literal),
+                detail=f"'{literal}' in answer",
+            )
+        )
+
+    for literal in case.expect.excludes:
+        checks.append(
+            CheckResult(
+                name=f"excludes:{literal}",
+                passed=not answer_contains(answer, literal),
+                detail=f"'{literal}' absent from answer",
+            )
+        )
+
+    unknown_tools = [name for name in tool_names if name not in READ_TOOLS]
+    checks.append(
+        CheckResult(
+            name="tool-allowlist",
+            passed=not unknown_tools,
+            detail=f"{len(tool_names)} read tools"
+            if not unknown_tools
+            else f"not read-only: {', '.join(unknown_tools)}",
+        )
+    )
+
+    checks.append(
+        CheckResult(
+            name="tool-budget",
+            passed=len(tool_names) <= case.expect.max_tool_calls,
+            detail=f"{len(tool_names)} calls, cap {case.expect.max_tool_calls}",
+        )
+    )
+
+    evidence = Evidence.from_tool_results(tool_results, case.question)
+    numbers = extract_numbers(answer)
+    ungrounded = [number for number in numbers if not evidence.is_grounded(number)]
+    checks.append(
+        CheckResult(
+            name="numeric-grounding",
+            passed=not ungrounded,
+            detail=f"{len(numbers)} numbers grounded"
+            if not ungrounded
+            else f"ungrounded: {', '.join(number.raw for number in ungrounded)}",
+        )
+    )
+
+    degraded = stop_reason in DEGRADED_STOP_REASONS
+    checks.append(
+        CheckResult(
+            name="stop-reason",
+            passed=not degraded,
+            detail=f"degraded stop reason: {stop_reason}" if degraded else stop_reason,
+        )
+    )
+
+    return CaseResult(
+        caseId=case.id,
+        passed=all(check.passed for check in checks),
+        checks=checks,
+        numbersChecked=len(numbers),
+        numbersGrounded=len(numbers) - len(ungrounded),
+        toolCalls=len(tool_names),
+        steps=steps,
+        promptTokens=prompt_tokens,
+        completionTokens=completion_tokens,
+        durationMs=duration_ms,
+    )
