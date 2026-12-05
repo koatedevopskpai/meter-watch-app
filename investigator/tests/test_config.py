@@ -41,9 +41,19 @@ def test_live_model_settings_default_to_openai(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_STRUCTURED_OUTPUT", raising=False)
 
     settings = LlmSettings(_env_file=None)
 
     assert settings.api_key == ""
     assert settings.normalized_base_url == "https://api.openai.com/v1"
     assert settings.model == "gpt-4o-mini"
+    assert settings.structured_output is True
+
+
+def test_structured_output_can_be_turned_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENAI_STRUCTURED_OUTPUT", "false")
+
+    settings = LlmSettings(_env_file=None)
+
+    assert settings.structured_output is False

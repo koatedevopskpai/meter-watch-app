@@ -8,6 +8,7 @@ import jsonschema
 import pytest
 from pydantic import ValidationError
 
+from mw_investigator.cli import live_cases
 from mw_investigator.contracts.case import EvalCase
 from mw_investigator.contracts.report import CaseResult, CheckResult, RunReport
 
@@ -99,3 +100,39 @@ def test_report_round_trips_through_the_schema() -> None:
     assert payload["results"][0]["caseId"] == "portfolio-count"
     assert payload["results"][0]["numbersGrounded"] == 2
     assert payload["costBasis"] == "replay"
+
+
+def test_replay_only_controls_are_excluded_from_live_all_case_runs() -> None:
+    normal = EvalCase.model_validate(
+        {
+            "id": "normal-case",
+            "question": "How many?",
+            "oracle": {"kind": "none"},
+            "expect": {},
+        }
+    )
+    replay_only = EvalCase.model_validate(
+        {
+            "id": "replay-only-case",
+            "question": "How many?",
+            "oracle": {"kind": "none"},
+            "expect": {},
+            "investigator": {"replayOnly": True},
+        }
+    )
+
+    assert live_cases([normal, replay_only], explicitly_selected=False) == [normal]
+    assert live_cases([normal, replay_only], explicitly_selected=True) == [
+        normal,
+        replay_only,
+    ]
+
+
+def test_the_tool_error_control_is_marked_replay_only() -> None:
+    payload = json.loads(
+        (REPO / "investigator" / "cases" / "expected-fail-tool-error.json").read_text()
+    )
+    case = EvalCase.model_validate(payload)
+
+    assert case.investigator is not None
+    assert case.investigator.replay_only is True

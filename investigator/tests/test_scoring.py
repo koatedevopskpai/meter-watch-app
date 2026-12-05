@@ -17,11 +17,12 @@ from mw_investigator.eval.scoring import (
 def build_case(
     oracle: dict[str, Any] | None = None,
     expect: dict[str, Any] | None = None,
+    question: str = "How many?",
 ) -> EvalCase:
     return EvalCase.model_validate(
         {
             "id": "test-case",
-            "question": "How many?",
+            "question": question,
             "oracle": oracle or {"kind": "none"},
             "expect": expect or {"abstain": False},
         }
@@ -211,3 +212,74 @@ def test_a_percentage_from_one_item_is_grounded() -> None:
     evidence = Evidence.from_tool_results([{"previous": 100, "latest": 120}], "q")
 
     assert evidence.is_grounded(AnswerNumber(raw="20%", value=20.0, is_percent=True))
+
+
+def test_a_value_only_meter_answer_passes() -> None:
+    case = build_case(
+        oracle={"kind": "meter_reading", "serial": "E-1003"},
+        question="What is the latest reading for E-1003?",
+    )
+
+    result = score_case(
+        case,
+        answer="The latest reading is 1880 kWh.",
+        abstain=False,
+        stop_reason="completed",
+        tool_names=["get_meter_readings"],
+        tool_results=[{"meterId": "m-1", "items": [{"value": 1880.0}]}],
+        oracle=OracleSnapshot(latestValue=1880.0),
+    )
+
+    assert result.passed, [check for check in result.checks if not check.passed]
+
+
+def test_a_water_question_rejects_gas_readings() -> None:
+    case = build_case(question="What are the readings for Elm House's water meter?")
+    tool_results = [
+        {"id": "m-gas", "serialNumber": "G-2003", "utilityType": "Gas"},
+        {
+            "meterId": "m-gas",
+            "items": [{"value": 640.0}],
+            "count": 1,
+            "truncated": False,
+        },
+    ]
+
+    result = score_case(
+        case,
+        answer="The readings are 640 m3.",
+        abstain=False,
+        stop_reason="completed",
+        tool_names=["get_property", "get_meter_readings"],
+        tool_results=tool_results,
+        oracle=OracleSnapshot(),
+    )
+
+    assert any(
+        check.name == "utility-match" and not check.passed for check in result.checks
+    )
+
+
+def test_a_water_question_accepts_water_readings() -> None:
+    case = build_case(question="What are the readings for the water meter?")
+    tool_results = [
+        {"id": "m-water", "serialNumber": "W-3002", "utilityType": "Water"},
+        {
+            "meterId": "m-water",
+            "items": [{"value": 207.9}],
+            "count": 1,
+            "truncated": False,
+        },
+    ]
+
+    result = score_case(
+        case,
+        answer="The reading is 207.9 m3.",
+        abstain=False,
+        stop_reason="completed",
+        tool_names=["get_property", "get_meter_readings"],
+        tool_results=tool_results,
+        oracle=OracleSnapshot(),
+    )
+
+    assert result.passed, [check for check in result.checks if not check.passed]

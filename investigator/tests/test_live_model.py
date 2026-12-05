@@ -70,11 +70,35 @@ async def test_a_native_tool_call_is_parsed_and_sent_without_parallel_calls() ->
     assert seen["path"] == "/v1/chat/completions"
     assert seen["body"]["parallel_tool_calls"] is False
     assert seen["body"]["tools"][0]["function"]["name"] == "list_properties"
+    assert seen["body"]["response_format"]["type"] == "json_schema"
+    assert seen["body"]["response_format"]["json_schema"]["schema"]["properties"]["answer"] == {
+        "type": "string"
+    }
     assert turn.tool_call is not None
     assert turn.tool_call.name == "list_properties"
     assert turn.tool_call.arguments == {"query": "Elm"}
     assert turn.usage.prompt_tokens == 120
     assert turn.usage.completion_tokens == 15
+
+
+async def test_structured_output_can_be_disabled() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json=completion(content='{"answer":"ok","abstain":false}'))
+
+    async with OpenAIModelClient(
+        base_url="http://test/v1",
+        api_key="test-key",
+        model="gpt-4o-mini",
+        tools=tool_spec(),
+        structured_output=False,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        await client.next_turn(request())
+
+    assert "response_format" not in seen["body"]
 
 
 async def test_a_fenced_json_answer_is_accepted() -> None:

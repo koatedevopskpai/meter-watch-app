@@ -2,7 +2,8 @@
 
 - Status: phase 1 replay baseline and the first live run are complete. Contract, case store (writes
   and projection rebuild), gateway client, single-agent loop, scoring, 36 cases, the seed/schema
-  contract, the replay report, the live model client and the REST oracle are implemented. Retrieval
+  contract, the replay report, the live model client, the REST oracle and the first hardening slice
+  (structured output, field-aware utility checks, replay-only control filter) are implemented. Retrieval
   and the planner are next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
@@ -17,10 +18,11 @@
 - [x] P1.4a single-agent loop, budget, timeouts, gateway failures and pricing
 - [x] P1.4b case-store step/event writes and the projection rebuild
 - [x] P1.5 scoring port
-- [x] P1.6 30 cases, 6 negative controls and the seed/schema contract
+- [x] P1.6 30-case matrix (3 controls) + 6 additional controls + the seed/schema contract
 - [x] P1.7 36-case replay baseline with gateway-captured tool results
 - [x] P1.8 live model client and runtime REST oracle
 - [x] P1.9 5-case live pilot and 36-case live run
+- [x] P1.10 structured output, field-aware utility checks and replay-only control filter
 
 ## 1. Decisions
 
@@ -73,7 +75,7 @@ investigator/
       report.py            # markdown + json
     replay/
       trajectory.py        # recorded turns -> deterministic run
-  cases/                   # 36 case JSON (30-case matrix + 6 negative controls)
+  cases/                   # 36 case JSON (30-case matrix including 3 controls, plus 6 controls)
   fixtures/                # one trajectory per case + seed.json
   tests/
     test_case_contract.py
@@ -279,11 +281,17 @@ uv run mw-investigator eval --mode live --out artifacts/investigator/live --max-
 - `OpenAIModelClient` translates the loop transcript to native `tool_calls`/`tool_call_id` messages,
   sends `parallel_tool_calls=false`, and parses the strict JSON answer envelope. Fenced JSON is
   accepted; a numeric, array or prose answer is a contract failure.
+- Structured output is enabled by default: `response_format` carries a JSON schema with `answer` as a
+  string, `abstain` as a boolean and `reason` as string-or-null. Set
+  `OPENAI_STRUCTURED_OUTPUT=false` only for a provider that lacks it.
+- Scoring adds a `utility-match` check for quoted readings; it does not replace the outcome checks.
 - The run-level cap is applied to each remaining case, and the report records `pricingHash`,
   per-case `costUsd` and `totalCostUsd`. The report and transcripts go under `--out`.
-- Live controls are informational: a control that passes is good and does not fail the run.
-- The first committed live run is `gpt-4o-mini` at `7ead909` (merged as `6e95680`): 17/27 should-pass, 32/32 grounded,
-  6/9 controls passed, `$0.011842`. See `docs/evidence/investigator/live/run-1/`.
+- Live controls are informational: a control that passes is good and does not fail the run. A
+  replay-only control is excluded from an all-case live run, so the denominator is 27 + 8.
+- The first committed live run is `gpt-4o-mini` at `7ead909` (merged as `6e95680`): 17/27
+  should-pass, 32/32 grounded, 6/9 historical controls, `$0.011842`. See
+  `docs/evidence/investigator/live/run-1/`.
 
 ## 7. Database
 
@@ -359,10 +367,11 @@ No model key. `test_seed_contract.py` checks case serials/names against `fixture
 | P1.3 | Gateway client (REST, bearer key, 401/429) | Client tests pass against a stub |
 | P1.4 | Single-agent loop + budget + event/step writes | Replay loop test passes |
 | P1.5 | Scoring ported from `Scorer.cs` | Negative tests for ungrounded numbers |
-| P1.6 | 30 cases + 6 negative controls + seed/schema contract | 36 cases validate, match the seed and match the gateway output schemas |
+| P1.6 | 30-case matrix (3 controls) + 6 additional controls + seed/schema contract | 36 cases validate, match the seed and match the gateway output schemas |
 | P1.7 | Baseline report + CI replay job + first evidence entry | 27/27 should-pass, 9/9 expected failures; evidence in `docs/evidence/investigator/` |
 | P1.8 | Live model client + runtime REST oracle | Stub tests for native tool calls, strict JSON and REST snapshots |
 | P1.9 | 5-case live pilot, then the 36-case live run | Committed report, transcripts, model, commit and cost in the evidence |
+| P1.10 | Structured output, field-aware utility checks and replay-only control filter | Numeric/prose format failures removed; wrong-utility readings fail; live denominator is 27 + 8 |
 
 ### Case coverage (P1.6)
 

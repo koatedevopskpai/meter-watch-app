@@ -180,6 +180,98 @@ def _format_number(value: float) -> str:
     return text or "0"
 
 
+_UTILITY_ALIASES: tuple[tuple[str, str], ...] = (
+    ("electricity", "Electricity"),
+    ("electric", "Electricity"),
+    ("gas", "Gas"),
+    ("water", "Water"),
+)
+
+
+def _question_utility(question: str) -> str | None:
+    lowered = question.casefold()
+    for word, utility in _UTILITY_ALIASES:
+        if re.search(rf"\b{re.escape(word)}\b", lowered):
+            return utility
+    return None
+
+
+def _iter_dicts(value: Any) -> Iterable[dict[str, Any]]:
+    if isinstance(value, dict):
+        yield value
+        for item in value.values():
+            yield from _iter_dicts(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _iter_dicts(item)
+
+
+def _meter_map(tool_results: Iterable[Any]) -> dict[str, dict[str, str]]:
+    meters: dict[str, dict[str, str]] = {}
+    for result in tool_results:
+        for item in _iter_dicts(result):
+            serial = item.get("serialNumber")
+            utility = item.get("utilityType")
+            meter_id = item.get("id") or item.get("meterId")
+            if (
+                isinstance(serial, str)
+                and isinstance(utility, str)
+                and isinstance(meter_id, str)
+            ):
+                meters[meter_id] = {"serial": serial, "utility": utility}
+    return meters
+
+
+def _utility_check(
+    case: EvalCase,
+    tool_results: Iterable[Any],
+    answer: str,
+) -> CheckResult | None:
+    """Fail when the answer quotes readings from a meter of the wrong utility."""
+    utility = _question_utility(case.question)
+    if utility is None:
+        return None
+
+    meters = _meter_map(tool_results)
+    mismatched_values: list[float] = []
+    for result in tool_results:
+        if not isinstance(result, dict):
+            continue
+        meter_id = result.get("meterId")
+        items = result.get("items")
+        if not isinstance(meter_id, str) or not isinstance(items, list):
+            continue
+        meter = meters.get(meter_id)
+        if meter is None or meter["utility"].casefold() == utility.casefold():
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            value = item.get("value")
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                mismatched_values.append(float(value))
+
+    if not mismatched_values:
+        return None
+
+    answer_numbers = [number.value for number in extract_numbers(answer)]
+    if any(
+        _close(value, number)
+        for value in mismatched_values
+        for number in answer_numbers
+    ):
+        return CheckResult(
+            name="utility-match",
+            passed=False,
+            detail=f"answer quotes readings from a meter whose utility is not {utility}",
+        )
+    return CheckResult(
+        name="utility-match",
+        passed=True,
+        detail=f"{utility} readings",
+    )
+
+
 def answer_contains(answer: str, literal: str) -> bool:
     target = _literal_number(literal)
     if target is not None:
@@ -212,6 +304,7 @@ def score_case(
     completion_tokens: int = 0,
 ) -> CaseResult:
     checks: list[CheckResult] = []
+    tool_results = list(tool_results)
 
     checks.append(
         CheckResult(
@@ -238,6 +331,10 @@ def score_case(
                 detail=f"'{literal}' in answer",
             )
         )
+
+    utility_check = _utility_check(case, tool_results, answer)
+    if utility_check is not None:
+        checks.append(utility_check)
 
     for literal in case.expect.excludes:
         checks.append(

@@ -19,6 +19,17 @@ from .models import (
 
 _ANSWER_KEYS = frozenset({"answer", "abstain", "reason"})
 
+ANSWER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "answer": {"type": "string"},
+        "abstain": {"type": "boolean"},
+        "reason": {"type": ["string", "null"]},
+    },
+    "required": ["answer", "abstain", "reason"],
+    "additionalProperties": False,
+}
+
 
 class ModelClientError(Exception):
     """The provider returned an unusable response or could not be reached."""
@@ -48,6 +59,7 @@ class OpenAIModelClient:
         temperature: float = 0.2,
         timeout: float = 60.0,
         max_retries: int = 1,
+        structured_output: bool = True,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         if not api_key:
@@ -60,6 +72,7 @@ class OpenAIModelClient:
         self._tools = dict(tools)
         self._temperature = temperature
         self._max_retries = max(0, max_retries)
+        self._structured_output = structured_output
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             timeout=httpx.Timeout(timeout),
@@ -131,6 +144,20 @@ class OpenAIModelClient:
             "tool_choice": "auto",
             "parallel_tool_calls": False,
             "temperature": self._temperature,
+            **(
+                {
+                    "response_format": {
+                        "type": "json_schema",
+                        "json_schema": {
+                            "name": "investigator_answer",
+                            "strict": True,
+                            "schema": ANSWER_SCHEMA,
+                        },
+                    }
+                }
+                if self._structured_output
+                else {}
+            ),
         }
 
     def _parse(self, payload: Any) -> ModelTurn:

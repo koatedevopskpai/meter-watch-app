@@ -69,8 +69,10 @@ uv run mw-investigator eval --mode live --out artifacts/investigator/live --max-
 
 The runtime oracle reads the API's REST endpoints, independently of the MCP tools. The report and a
 per-case transcript are written under `--out`; the report records the model, commit, pricing hash,
-per-case cost and total cost. Live controls are informational: a control passing does not fail the
-run. The first committed run (`gpt-4o-mini`, 36 cases) is
+per-case cost and total cost. Structured output is on by default (`OPENAI_STRUCTURED_OUTPUT=true`),
+and a replay-only control is excluded from an all-case live run, so the live denominator is
+27 should-pass + 8 applicable controls. Live controls are informational: a control passing does not
+fail the run. The first committed run (`gpt-4o-mini`, 36 cases) is
 [docs/evidence/investigator/live/run-1](../docs/evidence/investigator/live/run-1/README.md).
 
 ## Local case store

@@ -117,6 +117,10 @@
         "expectedFailure": {
           "type": "boolean",
           "default": false
+        },
+        "replayOnly": {
+          "type": "boolean",
+          "default": false
         }
       }
     }

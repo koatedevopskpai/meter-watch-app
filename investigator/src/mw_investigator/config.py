@@ -54,6 +54,13 @@ class LlmSettings(BaseSettings):
     temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     timeout_seconds: float = Field(default=60.0, gt=0)
     max_retries: int = Field(default=1, ge=0)
+    structured_output: bool = Field(
+        default=True,
+        validation_alias=AliasChoices(
+            "OPENAI_STRUCTURED_OUTPUT",
+            "INVESTIGATOR_LLM_STRUCTURED_OUTPUT",
+        ),
+    )
 
     @property
     def normalized_base_url(self) -> str:
