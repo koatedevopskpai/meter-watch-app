@@ -10,7 +10,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "eb9476c6c6b201cc1eec687236fe503d08bec00436c07aead9caa6df6f4cef2e",
+      "requestHash": "53e33247719f95bc727aee7b7b9f616c8b72a3c8729a7e147756297a7f575903",
       "response": {
         "toolCall": {
           "name": "get_portfolio_summary",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "89d39cef08187754c36e6b5f0f33f02c1f098385b4d7985244ec0488fd87366d",
+      "requestHash": "cf5dc712d9377dd514cf3517b814cb2ff8760902bbe6be149326195c7fd41b85",
       "response": {
         "answer": {
           "answer": "There are 3 properties and 7 meters.",

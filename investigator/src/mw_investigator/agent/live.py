@@ -17,16 +17,19 @@ from .models import (
     ToolCallRequest,
 )
 
-_ANSWER_KEYS = frozenset({"answer", "abstain", "reason"})
+_ANSWER_KEYS = frozenset({"answer", "abstain", "reason", "outcome", "subject"})
+
+OUTCOMES = ["answered", "checked_none", "not_found", "cannot_answer", "clarify"]
 
 ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
+        "outcome": {"type": "string", "enum": OUTCOMES},
         "answer": {"type": "string"},
-        "abstain": {"type": "boolean"},
         "reason": {"type": ["string", "null"]},
+        "subject": {"type": ["string", "null"]},
     },
-    "required": ["answer", "abstain", "reason"],
+    "required": ["outcome", "answer", "reason", "subject"],
     "additionalProperties": False,
 }
 
@@ -309,19 +312,28 @@ def _parse_answer(content: str) -> ModelAnswer:
     if not set(payload) <= _ANSWER_KEYS | {"citations"}:
         raise ModelClientError("The model answer has unexpected fields.")
 
+    outcome = payload.get("outcome")
     answer = payload.get("answer")
-    abstain = payload.get("abstain", False)
     reason = payload.get("reason")
-    if answer is None and abstain is True:
+    subject = payload.get("subject")
+    if outcome not in OUTCOMES:
+        raise ModelClientError("The model answer has an invalid 'outcome'.")
+    if answer is None and outcome == "cannot_answer":
         answer = ""
     if not isinstance(answer, str):
         raise ModelClientError("The model answer is missing a string 'answer'.")
-    if not isinstance(abstain, bool):
-        raise ModelClientError("The model answer has a non-boolean 'abstain'.")
     if reason is not None and not isinstance(reason, str):
         raise ModelClientError("The model answer has a non-string 'reason'.")
+    if subject is not None and not isinstance(subject, str):
+        raise ModelClientError("The model answer has a non-string 'subject'.")
 
-    return ModelAnswer(text=answer, abstain=abstain, reason=reason)
+    return ModelAnswer(
+        text=answer,
+        abstain=outcome in {"cannot_answer", "clarify"},
+        reason=reason,
+        outcome=outcome,
+        subject=subject,
+    )
 
 
 def _json_object(text: str) -> dict[str, Any] | None:

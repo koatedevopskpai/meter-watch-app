@@ -6,6 +6,14 @@
   },
   "expect": {
     "abstain": true,
+    "outcome": "clarify",
+    "accept": [
+      "answered"
+    ],
+    "answeredMentions": [
+      "E-1001",
+      "W-3002"
+    ],
     "mentions": [],
     "excludes": []
   },

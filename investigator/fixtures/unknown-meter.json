@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "d102e1c8195212f95c2b07699d0bfe272cb999cd2a52181dd104bfdd4d06b476",
+      "requestHash": "07e20dfdb5a31540ba37138227499941d365cbd593eecca7aff8f47eed40ebd1",
       "response": {
         "toolCall": {
           "name": "list_properties",
@@ -18,12 +18,14 @@
     },
     {
       "turn": 2,
-      "requestHash": "8e09e32a503506b526323d78c5edcdd1c887c8284c7709508260bed55affeb97",
+      "requestHash": "eec6325dd0e0b86fe20b8159c86f870ca9c0e76e9ac413c65b26820ce99c8c0a",
       "response": {
         "answer": {
           "answer": "There is no meter Z-9999 in the portfolio.",
           "abstain": true,
-          "reason": null
+          "reason": null,
+          "outcome": "not_found",
+          "subject": "Z-9999"
         }
       }
     }

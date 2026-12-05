@@ -128,6 +128,8 @@ def _recorded_turn(record: RecordedTurn) -> ModelTurn:
                 text=answer.get("answer", ""),
                 abstain=bool(answer.get("abstain", False)),
                 reason=answer.get("reason"),
+                outcome=answer.get("outcome"),
+                subject=answer.get("subject"),
             )
         )
 

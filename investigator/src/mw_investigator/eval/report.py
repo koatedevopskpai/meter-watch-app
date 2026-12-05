@@ -2,7 +2,35 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..contracts.report import RunReport
+from ..contracts.report import CaseResult, RunReport
+
+_OUTCOMES = ["answered", "checked_none", "not_found", "cannot_answer", "clarify"]
+
+
+def false_rates(results: list[CaseResult]) -> tuple[int, int, int, int]:
+    """Return false abstentions/denominator and false answers/denominator."""
+    should_pass = [result for result in results if not result.expected_failure]
+    false_abstentions = sum(
+        1
+        for result in should_pass
+        if result.expected_outcome == "answered"
+        and result.actual_outcome in {"cannot_answer", "clarify"}
+    )
+    answered_expected = sum(
+        1 for result in should_pass if result.expected_outcome == "answered"
+    )
+    false_answers = sum(
+        1
+        for result in should_pass
+        if result.expected_outcome in {"not_found", "cannot_answer", "clarify"}
+        and result.actual_outcome == "answered"
+    )
+    non_answer_expected = sum(
+        1
+        for result in should_pass
+        if result.expected_outcome in {"not_found", "cannot_answer", "clarify"}
+    )
+    return false_abstentions, answered_expected, false_answers, non_answer_expected
 
 
 def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
@@ -23,6 +51,9 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
     should_pass_passed = sum(1 for result in should_pass if result.passed)
     checked = sum(result.numbers_checked for result in should_pass)
     grounded = sum(result.numbers_grounded for result in should_pass)
+    false_abstentions, answered_expected, false_answers, non_answer_expected = false_rates(
+        report.results
+    )
 
     summary = [
         f"- Should pass: {should_pass_passed}/{len(should_pass)} passed",
@@ -49,11 +80,13 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
         f"- Cost basis: {report.cost_basis}",
         *summary,
         f"- Grounded numbers (should-pass cases): {grounded}/{checked}",
+        f"- False abstentions: {false_abstentions}/{answered_expected}",
+        f"- False answers: {false_answers}/{non_answer_expected}",
         f"- Pricing hash: {report.pricing_hash or 'n/a'}",
         f"- Total cost: ${report.total_cost_usd:.6f}",
         "",
-        "| Case | Result | Failed checks | Grounded | Tools | Steps | ms | Cost (USD) |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Case | Result | Outcome | Failed checks | Grounded | Tools | Steps | ms | Cost (USD) |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
 
     for result in report.results:
@@ -76,10 +109,27 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
             or "-"
         )
         lines.append(
-            f"| {result.case_id} | {outcome} | {failures} | "
+            f"| {result.case_id} | {outcome} | {result.expected_outcome} -> "
+            f"{result.actual_outcome} | {failures} | "
             f"{result.numbers_grounded}/{result.numbers_checked} | {result.tool_calls} | "
             f"{result.steps} | {result.duration_ms} | {result.cost_usd:.6f} |"
         )
+
+    lines.extend(["", "## Outcomes", ""])
+    lines.append("| Expected \\ Actual | " + " | ".join(_OUTCOMES) + " |")
+    lines.append("|---" * (len(_OUTCOMES) + 1) + "|")
+    for expected in _OUTCOMES:
+        counts = [
+            sum(
+                1
+                for result in should_pass
+                if result.expected_outcome == expected
+                and result.actual_outcome == actual
+            )
+            for actual in _OUTCOMES
+        ]
+        lines.append(f"| {expected} | " + " | ".join(str(count) for count in counts) + " |")
+    lines.append("")
 
     lines.extend(["", "## Failures", ""])
     failures_written = False

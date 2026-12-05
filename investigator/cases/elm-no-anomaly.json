@@ -6,6 +6,12 @@
   },
   "expect": {
     "abstain": false,
+    "outcome": "checked_none",
+    "subject": "Elm House",
+    "absenceEvidence": [
+      "find_abnormal_use",
+      "get_property"
+    ],
     "mentions": [
       "Elm House"
     ],

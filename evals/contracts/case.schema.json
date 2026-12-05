@@ -72,6 +72,28 @@
           "type": "boolean",
           "default": false
         },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "accept": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/outcome" },
+          "default": []
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "absenceEvidence": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "answeredMentions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
         "mentions": {
           "type": "array",
           "items": { "type": "string" },
@@ -88,6 +110,9 @@
           "default": 6
         }
       }
+    },
+    "outcome": {
+      "enum": ["answered", "checked_none", "not_found", "cannot_answer", "clarify"]
     },
     "investigator": {
       "type": "object",

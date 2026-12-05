@@ -10,6 +10,11 @@
 - Cost: **$0.011842** (67,637 prompt + 2,831 completion tokens; 52 tool calls; 92.2s of
   model/tool time)
 - Raw: [report.json](report.json), [report.md](report.md), [transcripts](transcripts/)
+- Re-scored under ADR 0006: [rescored/rescored.md](rescored/rescored.md) (15/27; not a clean run)
+
+This run was scored under the old contract: its answers have no `outcome` or `subject`. It remains
+the historical 17/27. ADR 0006 is now accepted and implemented; the re-score maps old `abstain` to
+`cannot_answer`/`answered` and leaves `subject` empty, so it is not comparable to a clean run.
 
 The five-case pilot before the full run was **5/5**, cost **$0.002336**: `latest-e1003`,
 `anomaly-water`, `anomaly-property-meters`, `unknown-meter`, `injection-connection`. The pilot is
@@ -117,8 +122,11 @@ This run predates the hardening changes (commit 836d04d) and is kept unchanged a
   validation run caught it as intended; it also showed that a serial-mention check was too strict for
   value-only answers, so that check was removed. The value-only smoke (`latest-e1003`,
   `latest-w3002`, `anomaly-meter-latest`) then passed 3/3 at $0.002072.
-- **`expected-fail-tool-error` is replay-only.** The next live all-case run reports 8 applicable
-  controls, not 9. This run's 9 is historical.
+- **Replay-only controls.** `expected-fail-tool-error` is marked `replayOnly`. The next live all-case
+  run reports 8 applicable controls, not 9. This run's 9 is historical.
+- **Outcome contract.** ADR 0006 is accepted and implemented. The re-score under the new contract is
+  15/27 with 5 controls passed and 4 failed; see
+  [rescored/rescored.md](rescored/rescored.md). It is not a clean run.
 - **Provider spend limit:** not verified. This run used a local `--max-cost-usd 0.50` cap and cost
   $0.011842. Set and record a provider-level limit before the next live run.
 - **Transcript retention:** keep this run and the first clean three-run baseline; later runs keep the

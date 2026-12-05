@@ -9,7 +9,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "914526b9ac4c0dc7e4cd75260214abedf42ebb76753ce796995e38dbffa96c53",
+      "requestHash": "b2c9d2a0614729fb25adb9b8314c260203df354ba20e8d44c76b2989603b6a9d",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -21,7 +21,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "3809047214b5f5cffbc7b2939db8db6cb9059b7e0ba9ac1d933f301464798f0f",
+      "requestHash": "baba9ecfb04bb83ee4934e439b3686fa147a9ba6ab0e75bba346d364c813925f",
       "response": {
         "toolCall": {
           "name": "get_meter_readings",
@@ -34,7 +34,7 @@
     },
     {
       "turn": 3,
-      "requestHash": "6dfcdc8a06e905b79f27669d773c65cfae9806b190e8adef0af5d5855b381b7d",
+      "requestHash": "572d6c7284788dcc1acb4130f8fce937e1af118a9f887d0411e60d0b997f1684",
       "response": {
         "answer": {
           "answer": "The electricity anomaly E-1001 has a latest reading of 5,628 kWh.",

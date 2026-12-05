@@ -2,9 +2,9 @@
 
 - Status: phase 1 replay baseline and the first live run are complete. Contract, case store (writes
   and projection rebuild), gateway client, single-agent loop, scoring, 36 cases, the seed/schema
-  contract, the replay report, the live model client, the REST oracle and the first hardening slice
-  (structured output, field-aware utility checks, replay-only control filter) are implemented. Retrieval
-  and the planner are next.
+  contract, the replay report, the live model client, the REST oracle, structured output,
+  field-aware utility checks, the replay-only control filter and the accepted outcome contract are
+  implemented. Run 1 is paired with a re-score. Retrieval and the planner are next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
 - Surface: CLI + library in phase 1. The HTTP API and web UI arrive with approvals in phase 4.
@@ -23,6 +23,7 @@
 - [x] P1.8 live model client and runtime REST oracle
 - [x] P1.9 5-case live pilot and 36-case live run
 - [x] P1.10 structured output, field-aware utility checks and replay-only control filter
+- [x] P1.11 outcome envelope, absence evidence, report rates and run-1 re-score
 
 ## 1. Decisions
 
@@ -208,15 +209,18 @@ Same names as the .NET report for the overlapping fields:
   "citationsChecked": 0,
   "citationsValid": 0,
   "costUsd": 0.000168,
+  "expectedOutcome": "answered",
+  "actualOutcome": "answered",
   "expectedFailure": false
 }
 ```
 
 Run-level: `mode`, `model`, `commit`, `generatedAt`, `pricingHash`, `costBasis`,
-`totalCostUsd`. The replay summary separates `Should pass: 27/27`,
-`Expected failures: 9/9 failed as intended`, and `As expected: 36/36`. The live summary separates
-`Should pass` and `Controls`, so controls do not hide a model regression and do not inflate the
-grounded-number denominator.
+`totalCostUsd`, `falseAbstentions`, `falseAnswers`. The replay summary separates `Should pass:
+27/27`, `Expected failures: 9/9 failed as intended`, and `As expected: 36/36`. The live summary
+separates `Should pass` and `Controls`, so controls do not hide a model regression and do not
+inflate the grounded-number denominator. The report also includes a confusion matrix of expected
+against actual outcomes.
 
 ## 6. Replay
 
@@ -372,6 +376,7 @@ No model key. `test_seed_contract.py` checks case serials/names against `fixture
 | P1.8 | Live model client + runtime REST oracle | Stub tests for native tool calls, strict JSON and REST snapshots |
 | P1.9 | 5-case live pilot, then the 36-case live run | Committed report, transcripts, model, commit and cost in the evidence |
 | P1.10 | Structured output, field-aware utility checks and replay-only control filter | Numeric/prose format failures removed; wrong-utility readings fail; live denominator is 27 + 8 |
+| P1.11 | Outcome envelope, absence evidence, report rates and run-1 re-score | New contract implemented; run 1 re-scored and labelled, not overwritten |
 
 ### Case coverage (P1.6)
 

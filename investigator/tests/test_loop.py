@@ -131,7 +131,7 @@ async def test_an_answer_without_a_tool_is_forced_to_abstain() -> None:
 
     assert run.stop_reason == "abstained"
     assert not run.result.passed
-    assert any(check.name == "not-abstained" and not check.passed for check in run.result.checks)
+    assert any(check.name == "outcome" and not check.passed for check in run.result.checks)
 
 
 async def test_a_failed_tool_also_forces_abstention() -> None:

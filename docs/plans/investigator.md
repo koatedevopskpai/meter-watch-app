@@ -171,8 +171,11 @@ Phases 0–4 before multi-agent. Phase 1 is a CLI, not a web service.
   noted, not solved.
 - Phase 1 local runs have the service key off, so their audit rows say `public-explorer`. The
   committed live run says so; the live model call uses a provider key, not the gateway key.
-- The first live run is one model (`gpt-4o-mini`) and one committed run: 17/27 should-pass. It is
-  behavior evidence, not a stable score or a model comparison.
+- The first live run is one model (`gpt-4o-mini`) and one committed run: 17/27 should-pass under the
+  old contract. ADR 0006 is accepted and implemented; run 1 is re-scored at 15/27 and labelled
+  "re-scored", not overwritten. The first clean three-run baseline is still to come.
+- `subject` is a new model field; the live client enforces it with structured output, but the replay
+  fixtures and the old run predate it.
 - The public demo is replay-only; kill/resume evidence comes from CI.
 - The REST oracle reads are unauthenticated and internal; the service key covers the gateway only.
 - No live-model result is committed without a model, date, commit and skipped checks.

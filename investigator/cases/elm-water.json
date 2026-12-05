@@ -6,6 +6,11 @@
   },
   "expect": {
     "abstain": true,
+    "outcome": "not_found",
+    "subject": "Elm House water meter",
+    "absenceEvidence": [
+      "get_property"
+    ],
     "mentions": [],
     "excludes": []
   },
