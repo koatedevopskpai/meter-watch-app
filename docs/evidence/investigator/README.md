@@ -3,7 +3,7 @@
 - Date: 2026-12-05
 - Status: phase 1 replay baseline complete — 30 cases, a committed seed snapshot, the case-store
   writes and a versioned migration runner. Live model/oracle clients are next.
-- Commit: pending merge (update after the PR)
+- Commit: `cd8280d` (30-case baseline)
 - Model: `recorded`, no live LLM or gateway call in this slice
 
 ## What exists
