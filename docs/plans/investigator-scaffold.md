@@ -1,8 +1,8 @@
 # Investigator scaffold
 
-- Status: phase 1 in progress. Contract, case store (writes and projection rebuild), gateway client,
-  single-agent loop, scoring and a 3-case replay baseline are implemented; the 30-case set and the
-  live clients are next.
+- Status: phase 1 replay baseline complete. Contract, case store (writes and projection rebuild),
+  gateway client, single-agent loop, scoring, 30 cases, seed contract and the replay report are
+  implemented; live model/oracle clients are next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
 - Surface: CLI + library in phase 1. The HTTP API and web UI arrive with approvals in phase 4.
@@ -16,8 +16,8 @@
 - [x] P1.4a single-agent loop, budget, timeouts, gateway failures and pricing
 - [x] P1.4b case-store step/event writes and the projection rebuild
 - [x] P1.5 scoring port
-- [ ] P1.6 30 cases and seed contract (3 replay cases exist)
-- [ ] P1.7 30-case baseline (3-case replay runs in CI)
+- [x] P1.6 30 cases and seed contract
+- [x] P1.7 30-case replay baseline
 
 ## 1. Decisions
 
@@ -162,10 +162,16 @@ Core fields match `evals/MeterWatch.Evals/Models.cs`; extensions are nested.
   "investigator": {
     "tier": "multi_tool",
     "maxSteps": 12,
-    "maxWallSeconds": 90
+    "maxWallSeconds": 90,
+    "expectedFailure": false
   }
 }
 ```
+
+`expectedFailure: true` marks a case that is meant to fail. The report labels it `EXPECTED FAIL`
+and a case that starts passing `UNEXPECTED PASS`; the suite exits 0 only when every case matches its
+expectation. The three expected failures in the baseline are a fabricated number, a wrong-site
+answer and a tool error.
 
 `evals/contracts/case.schema.json` is the source of truth for the Investigator. The .NET harness is
 **compatible**, not shared, until it validates against the same file. The docs use "compatible".
@@ -187,11 +193,13 @@ Same names as the .NET report for the overlapping fields:
   "durationMs": 6200,
   "steps": 3,
   "citationsChecked": 0,
-  "citationsValid": 0
+  "citationsValid": 0,
+  "expectedFailure": false
 }
 ```
 
-Run-level: `mode`, `model`, `commit`, `generatedAt`, `pricingHash`.
+Run-level: `mode`, `model`, `commit`, `generatedAt`, `pricingHash`. The report summary uses
+`As expected: 30/30` alongside the raw pass count, so expected failures do not hide regressions.
 
 ## 6. Replay
 

@@ -1,0 +1,18 @@
+{
+  "id": "northgate-count",
+  "question": "How many meters are at Northgate Court?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "3"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "single_tool",
+    "maxSteps": 12
+  }
+}

@@ -70,7 +70,8 @@
         "steps": { "type": "integer", "minimum": 0 },
         "promptTokens": { "type": "integer", "minimum": 0 },
         "completionTokens": { "type": "integer", "minimum": 0 },
-        "durationMs": { "type": "integer", "minimum": 0 }
+        "durationMs": { "type": "integer", "minimum": 0 },
+        "expectedFailure": { "type": "boolean" }
       }
     }
   }

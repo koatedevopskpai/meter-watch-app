@@ -1,0 +1,56 @@
+{
+  "caseId": "latest-w3002",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": [],
+    "latestValue": 207.9
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "e61c28da38fb13a3f5bc36bb6bffac4966e332d23b19f6578e23372d2c784434",
+      "response": {
+        "toolCall": {
+          "name": "get_meter_readings",
+          "arguments": {
+            "meterId": "87fe7154-79cc-5cf1-906b-d98ec9dad98c",
+            "take": 1
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "6aa3d0155475542b957d993b1f1cd733ca2b9ea9797dd18f9d84cc808bdcf038",
+      "response": {
+        "answer": {
+          "answer": "W-3002's latest reading is 207.9 m3.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_meter_readings",
+      "argumentsHash": "d8a5060bd586109c0600dd497a29dc587579a6747526f30e5e0c6c11bfef21b0",
+      "isError": false,
+      "result": {
+        "meterId": "87fe7154-79cc-5cf1-906b-d98ec9dad98c",
+        "items": [
+          {
+            "readingDate": "2026-11-01",
+            "value": 207.9,
+            "source": "Import"
+          }
+        ],
+        "count": 1,
+        "truncated": false
+      }
+    }
+  ]
+}

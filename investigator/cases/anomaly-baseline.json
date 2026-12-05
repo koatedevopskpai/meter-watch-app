@@ -1,0 +1,18 @@
+{
+  "id": "anomaly-baseline",
+  "question": "What is the baseline average for the water anomaly?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "168.85"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

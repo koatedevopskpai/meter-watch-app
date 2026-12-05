@@ -1,0 +1,56 @@
+{
+  "caseId": "latest-e1003",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": [],
+    "latestValue": 1880.0
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "464b950416c61cd0b1a28b42d9bd6f956638b37aa64569ec48dbc35b315759f9",
+      "response": {
+        "toolCall": {
+          "name": "get_meter_readings",
+          "arguments": {
+            "meterId": "2dd8f86e-374e-5375-88f8-e32c4d14b5c1",
+            "take": 1
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "398b6078bff57df6827088fc8dc361375d223581d0c412d37fc01e4b7fccf0a3",
+      "response": {
+        "answer": {
+          "answer": "E-1003's latest reading is 1,880 kWh.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_meter_readings",
+      "argumentsHash": "8c91496a3ba3b8dd29b692d4a20a937db5c52e374d00955cf3c06b9825852e81",
+      "isError": false,
+      "result": {
+        "meterId": "2dd8f86e-374e-5375-88f8-e32c4d14b5c1",
+        "items": [
+          {
+            "readingDate": "2026-11-01",
+            "value": 1880.0,
+            "source": "Import"
+          }
+        ],
+        "count": 1,
+        "truncated": false
+      }
+    }
+  ]
+}

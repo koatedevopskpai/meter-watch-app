@@ -26,7 +26,8 @@ async def main(case_path: Path, fixture_path: Path) -> int:
         turn.request_hash = None
 
     run = await run_replay(case, fixture)
-    if not run.result.passed:
+    expected_failure = bool(case.investigator and case.investigator.expected_failure)
+    if run.result.passed == expected_failure:
         failed = [check for check in run.result.checks if not check.passed]
         for check in failed:
             print(f"{check.name}: {check.detail}", file=sys.stderr)
@@ -52,8 +53,21 @@ async def main(case_path: Path, fixture_path: Path) -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 2 and sys.argv[1] == "--all":
+        failed = 0
+        for case_path in sorted(Path("cases").glob("*.json")):
+            fixture_path = Path("fixtures") / case_path.name
+            if not fixture_path.exists():
+                print(f"missing fixture for {case_path.name}", file=sys.stderr)
+                failed = 1
+                continue
+            code = asyncio.run(main(case_path, fixture_path))
+            if code:
+                failed = 1
+        raise SystemExit(failed)
+
     if len(sys.argv) != 3:
-        print("usage: fill_fixture_hashes.py <case.json> <fixture.json>", file=sys.stderr)
+        print("usage: fill_fixture_hashes.py <case.json> <fixture.json> | --all", file=sys.stderr)
         raise SystemExit(2)
 
     raise SystemExit(asyncio.run(main(Path(sys.argv[1]), Path(sys.argv[2]))))

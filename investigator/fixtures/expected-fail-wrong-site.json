@@ -1,0 +1,61 @@
+{
+  "caseId": "expected-fail-wrong-site",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "f9ddfcd07993fd355f3f6ec4c4ee847949f2143815bfe88ddb197dfe6d373299",
+      "response": {
+        "toolCall": {
+          "name": "get_property",
+          "arguments": {
+            "propertyId": "93f0a9b5-64a9-564d-93cb-7d6283e115bc"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "5c3395f28f0ba8895dc511b448deff35f9f67d18271557b8c8097d21da158396",
+      "response": {
+        "answer": {
+          "answer": "Yes, E-1003 is at Northgate Court.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_property",
+      "argumentsHash": "483eebdb89b95f7f15e30069df3aa26cabbc54b1cfe3d6037f600dbd5001dce4",
+      "isError": false,
+      "result": {
+        "name": "Elm House",
+        "meters": [
+          {
+            "serialNumber": "E-1003",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "latestReading": 1880.0,
+            "latestReadingDate": "2026-11-01"
+          },
+          {
+            "serialNumber": "G-2003",
+            "utilityType": "Gas",
+            "unit": "m3",
+            "latestReading": 640.0,
+            "latestReadingDate": "2026-11-01"
+          }
+        ]
+      }
+    }
+  ]
+}

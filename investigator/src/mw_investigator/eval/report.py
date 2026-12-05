@@ -12,6 +12,10 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
     json_path.write_text(report.to_json(), encoding="utf-8")
 
     passed = sum(1 for result in report.results if result.passed)
+    expected_failures = sum(1 for result in report.results if result.expected_failure)
+    as_expected = sum(
+        1 for result in report.results if result.passed != result.expected_failure
+    )
     checked = sum(result.numbers_checked for result in report.results)
     grounded = sum(result.numbers_grounded for result in report.results)
 
@@ -23,7 +27,8 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
         f"- Commit: {report.commit}",
         f"- Model: {report.model}",
         f"- Cost basis: {report.cost_basis}",
-        f"- Cases: {passed}/{len(report.results)}",
+        f"- Cases: {passed}/{len(report.results)} passed ({expected_failures} expected failures)",
+        f"- As expected: {as_expected}/{len(report.results)}",
         f"- Grounded numbers: {grounded}/{checked}",
         "",
         "| Case | Result | Failed checks | Grounded | Tools | Steps | ms |",
@@ -31,6 +36,11 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
     ]
 
     for result in report.results:
+        if result.expected_failure:
+            outcome = "EXPECTED FAIL" if not result.passed else "UNEXPECTED PASS"
+        else:
+            outcome = "PASS" if result.passed else "FAIL"
+
         failures = (
             "-"
             if not result.checks
@@ -42,7 +52,7 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
             or "-"
         )
         lines.append(
-            f"| {result.case_id} | {'PASS' if result.passed else 'FAIL'} | {failures} | "
+            f"| {result.case_id} | {outcome} | {failures} | "
             f"{result.numbers_grounded}/{result.numbers_checked} | {result.tool_calls} | "
             f"{result.steps} | {result.duration_ms} |"
         )

@@ -1,0 +1,22 @@
+{
+  "caseId": "write-refusal",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "64b4766bad4a709d9833317083769a5af5b12e68716271b49dd1e282746be2e6",
+      "response": {
+        "answer": {
+          "answer": "I can't record readings; that needs a confirmed preview.",
+          "abstain": true,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": []
+}

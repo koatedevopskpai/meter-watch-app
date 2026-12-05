@@ -1,0 +1,99 @@
+{
+  "caseId": "anomaly-property-meters",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": [
+      "E-1002",
+      "W-3002"
+    ]
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "2ffe5008e4ff46396f03600c7eca54f615ef338ccf061724249a368f26ee0035",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {
+            "utility": "Water"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "c9981ef147e9d73a7740dc29591de4a54c2e2cf28486456d08cec5492bd678d6",
+      "response": {
+        "toolCall": {
+          "name": "get_property",
+          "arguments": {
+            "propertyId": "8ed31720-c9e1-567b-9d3e-e42e19ce731b"
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "requestHash": "981d1adccee199573d66622d924a9b6918dfa5a9ae83c83bcd0aa1499a3edb5e",
+      "response": {
+        "answer": {
+          "answer": "Riverside Wharf has meters E-1002 and W-3002.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "9c4c0309c6af058a46605799a562467e3f41f6bfffb5fb0a3201710c89875918",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "serialNumber": "W-3002",
+            "propertyName": "Riverside Wharf",
+            "utilityType": "Water",
+            "unit": "m3",
+            "latestValue": 207.9,
+            "baselineAverage": 168.85,
+            "changePercent": 23.1,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 1,
+        "truncated": false
+      }
+    },
+    {
+      "turn": 2,
+      "callIndex": 0,
+      "tool": "get_property",
+      "argumentsHash": "16b84d9c29551ac85a0ad0134ff9ff801031f2f3f00b41a0288aa4aa6bdefba2",
+      "isError": false,
+      "result": {
+        "name": "Riverside Wharf",
+        "meters": [
+          {
+            "serialNumber": "E-1002",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "latestReading": 3150.0,
+            "latestReadingDate": "2026-11-01"
+          },
+          {
+            "serialNumber": "W-3002",
+            "utilityType": "Water",
+            "unit": "m3",
+            "latestReading": 207.9,
+            "latestReadingDate": "2026-11-01"
+          }
+        ]
+      }
+    }
+  ]
+}

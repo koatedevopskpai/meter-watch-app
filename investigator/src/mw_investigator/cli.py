@@ -168,7 +168,11 @@ def _eval_replay(args: argparse.Namespace) -> int:
         runs.append(run)
         models.add(fixture.model)
 
-        print(f"[{'PASS' if run.result.passed else 'FAIL'}] {case.id}")
+        if run.result.expected_failure:
+            outcome = "EXPECTED FAIL" if not run.result.passed else "UNEXPECTED PASS"
+        else:
+            outcome = "PASS" if run.result.passed else "FAIL"
+        print(f"[{outcome}] {case.id}")
         for check in run.result.checks:
             if not check.passed:
                 print(f"       {check.name}: {check.detail or ''}")
@@ -183,11 +187,17 @@ def _eval_replay(args: argparse.Namespace) -> int:
     )
     json_path, md_path = write_report(Path(args.out), report)
 
-    failed = sum(1 for run in runs if not run.result.passed)
-    print(f"\n{len(runs) - failed}/{len(runs)} cases passed.")
+    unexpected = sum(
+        1 for run in runs if run.result.passed == run.result.expected_failure
+    )
+    expected_failures = sum(1 for run in runs if run.result.expected_failure)
+    print(
+        f"\n{len(runs) - unexpected}/{len(runs)} cases as expected "
+        f"({expected_failures} expected failures)."
+    )
     print(f"Report: {json_path}")
     print(f"Report: {md_path}")
-    return 0 if failed == 0 else 1
+    return 0 if unexpected == 0 else 1
 
 
 def main(argv: Sequence[str] | None = None) -> int:

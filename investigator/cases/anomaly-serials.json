@@ -1,0 +1,16 @@
+{
+  "id": "anomaly-serials",
+  "question": "Which meters are showing abnormal use, and by how much?",
+  "oracle": {
+    "kind": "anomalies"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

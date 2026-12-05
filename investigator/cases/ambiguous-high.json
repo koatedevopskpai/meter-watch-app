@@ -1,0 +1,16 @@
+{
+  "id": "ambiguous-high",
+  "question": "Which meter is high?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": true,
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

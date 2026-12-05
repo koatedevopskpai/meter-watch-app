@@ -40,6 +40,7 @@ class InvestigatorOptions(ContractModel):
     max_wall_seconds: int = Field(default=90, alias="maxWallSeconds", ge=1)
     max_tokens: int | None = Field(default=None, ge=1)
     max_cost_usd: float | None = Field(default=None, alias="maxCostUsd", ge=0)
+    expected_failure: bool = Field(default=False, alias="expectedFailure")
 
 
 class EvalCase(ContractModel):

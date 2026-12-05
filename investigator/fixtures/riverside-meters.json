@@ -1,0 +1,99 @@
+{
+  "caseId": "riverside-meters",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": [
+      "E-1002",
+      "W-3002"
+    ]
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "453a30714d6f8ed5af86a8d42479f04bc60eb39c575a6f70c8c5cdf5e9817961",
+      "response": {
+        "toolCall": {
+          "name": "list_properties",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "4b2abb786ff3581d13ead3ea108808e4f0bed72dd9e31c3f035ac3d27d889e52",
+      "response": {
+        "toolCall": {
+          "name": "get_property",
+          "arguments": {
+            "propertyId": "8ed31720-c9e1-567b-9d3e-e42e19ce731b"
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "requestHash": "009adc689375875a7bbad2030f0bf3997abe58e0124c17d2833141a9d5f822fe",
+      "response": {
+        "answer": {
+          "answer": "Riverside Wharf has 2 meters: E-1002 and W-3002.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "list_properties",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "name": "Elm House",
+            "meterCount": 2
+          },
+          {
+            "name": "Northgate Court",
+            "meterCount": 3
+          },
+          {
+            "name": "Riverside Wharf",
+            "meterCount": 2
+          }
+        ],
+        "count": 3,
+        "truncated": false
+      }
+    },
+    {
+      "turn": 2,
+      "callIndex": 0,
+      "tool": "get_property",
+      "argumentsHash": "16b84d9c29551ac85a0ad0134ff9ff801031f2f3f00b41a0288aa4aa6bdefba2",
+      "isError": false,
+      "result": {
+        "name": "Riverside Wharf",
+        "meters": [
+          {
+            "serialNumber": "E-1002",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "latestReading": 3150.0,
+            "latestReadingDate": "2026-11-01"
+          },
+          {
+            "serialNumber": "W-3002",
+            "utilityType": "Water",
+            "unit": "m3",
+            "latestReading": 207.9,
+            "latestReadingDate": "2026-11-01"
+          }
+        ]
+      }
+    }
+  ]
+}

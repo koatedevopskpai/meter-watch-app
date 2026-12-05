@@ -29,6 +29,7 @@ class CaseResult(ReportModel):
     prompt_tokens: int = Field(default=0, alias="promptTokens", ge=0)
     completion_tokens: int = Field(default=0, alias="completionTokens", ge=0)
     duration_ms: int = Field(default=0, alias="durationMs", ge=0)
+    expected_failure: bool = Field(default=False, alias="expectedFailure")
 
 
 class RunReport(ReportModel):
