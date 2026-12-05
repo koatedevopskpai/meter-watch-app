@@ -16,6 +16,19 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _LIST_MARKER = re.compile(r"(?<!\w)\d+[.)]\s")
 _NUMBER = re.compile(r"(?<![A-Za-z0-9_.-])[-+]?\d[\d,]*(?:\.\d+)?%?")
 _NUMERIC_LITERAL = re.compile(r"^[+-]?\d[\d,]*(?:\.\d+)?$")
+_NUMBER_WORDS = {
+    "zero": 0,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+}
 
 DEGRADED_STOP_REASONS = frozenset(
     {
@@ -231,6 +244,13 @@ def _utility_check(
     answer: str,
 ) -> CheckResult | None:
     """Fail when the answer quotes readings from a meter of the wrong utility."""
+    if "reading" not in case.question.casefold():
+        return CheckResult(
+            name="utility-match",
+            passed=True,
+            detail="skipped: question does not ask for readings",
+        )
+
     utilities = _question_utilities(case.question)
     if not utilities:
         return CheckResult(
@@ -312,7 +332,10 @@ def _utility_check(
 def answer_contains(answer: str, literal: str) -> bool:
     target = _literal_number(literal)
     if target is not None:
-        return any(abs(number.value - target) <= 0.001 for number in extract_numbers(answer))
+        if any(abs(number.value - target) <= 0.001 for number in extract_numbers(answer)):
+            return True
+        words = re.findall(r"[a-z]+", answer.casefold())
+        return any(_NUMBER_WORDS.get(word) == target for word in words)
     return literal.replace(",", "").casefold() in answer.replace(",", "").casefold()
 
 

@@ -311,6 +311,39 @@ def test_a_two_utility_question_accepts_either_utility() -> None:
     assert result.passed, [check for check in result.checks if not check.passed]
 
 
+def test_number_words_match_numeric_literals() -> None:
+    assert answer_contains("There is one electricity meter above baseline.", "1")
+    assert answer_contains("There are two meters.", "2")
+    assert not answer_contains("There is one meter.", "2")
+
+
+def test_utility_check_skips_a_non_reading_question() -> None:
+    case = build_case(question="Which water meter is at Northgate Court?")
+    tool_results = [
+        {"id": "m-gas", "serialNumber": "G-2001", "utilityType": "Gas"},
+        {
+            "meterId": "m-gas",
+            "items": [{"value": 980.0}],
+            "count": 1,
+            "truncated": False,
+        },
+    ]
+
+    result = score_case(
+        case,
+        answer="The water meter is W-3001.",
+        abstain=False,
+        stop_reason="completed",
+        tool_names=["get_property", "get_meter_readings"],
+        tool_results=tool_results,
+        oracle=OracleSnapshot(),
+    )
+
+    check = next(check for check in result.checks if check.name == "utility-match")
+    assert check.passed
+    assert "does not ask for readings" in (check.detail or "")
+
+
 def test_utility_check_reports_when_it_is_skipped() -> None:
     case = build_case(question="How many meters are there?")
 
