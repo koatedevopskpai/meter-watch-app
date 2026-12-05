@@ -282,7 +282,7 @@ uv run mw-investigator eval --mode live --out artifacts/investigator/live --max-
 - The run-level cap is applied to each remaining case, and the report records `pricingHash`,
   per-case `costUsd` and `totalCostUsd`. The report and transcripts go under `--out`.
 - Live controls are informational: a control that passes is good and does not fail the run.
-- The first committed live run is `gpt-4o-mini` at `7ead909`: 17/27 should-pass, 32/32 grounded,
+- The first committed live run is `gpt-4o-mini` at `7ead909` (merged as `6e95680`): 17/27 should-pass, 32/32 grounded,
   6/9 controls passed, `$0.011842`. See `docs/evidence/investigator/live/run-1/`.
 
 ## 7. Database

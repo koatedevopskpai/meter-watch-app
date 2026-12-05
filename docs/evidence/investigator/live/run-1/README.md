@@ -1,7 +1,7 @@
 # Investigator live run 1: gpt-4o-mini
 
 - Date: 2026-12-05
-- Commit: `7ead909`
+- Commit: `7ead909` (merged as `6e95680`)
 - Model: `gpt-4o-mini`, temperature 0.2
 - Environment: local Compose; API and MCP gateway on `127.0.0.1:8080`; provider
   `https://api.openai.com/v1`

@@ -4,7 +4,7 @@
 - Status: phase 1 replay baseline and the first live run are complete. The live model client and the
   REST oracle are implemented; the next slice is retrieval and the planner.
 - Replay commit: `4b9f297` (captured fixtures and negative controls)
-- Live commit: `7ead909` (live model and REST oracle)
+- Live commit: `7ead909` (merged as `6e95680`) (live model and REST oracle)
 - Models: `recorded` for replay; `gpt-4o-mini` for the live run
 
 ## What exists
