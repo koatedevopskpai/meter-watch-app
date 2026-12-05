@@ -4,7 +4,7 @@
 - Status: phase 1 replay baseline complete — 36 cases (27 should-pass and 9 negative controls), a
   committed seed snapshot, gateway-captured tool results, the case-store writes and a versioned
   migration runner. Live model/oracle clients are next.
-- Commit: `cd8280d` (30-case baseline; this slice updates it)
+- Commit: `4b9f297` (captured fixtures and negative controls)
 - Model: `recorded`, no live LLM call. Tool results are captured from the local MCP gateway.
 
 ## What exists
