@@ -361,8 +361,9 @@ terraform -chdir=infra/terraform/environments/demo validate
 ### Dependency policy
 
 - EF Core and Npgsql provider majors are pinned to the .NET 8 line; EF Core 9+ requires .NET 9+.
-- Other NuGet majors are proposed by Dependabot and gated by CI, so a Swashbuckle or test-stack
-  major is visible rather than silently ignored.
+- Other NuGet majors are proposed by Dependabot and gated by CI. Swashbuckle is the exception: the
+  11.x line needs a Microsoft.OpenApi 2 migration, so the major is ignored until that is scheduled.
+  The test stack is grouped into one PR.
 - Docker base-image and npm majors are reviewed with the runtime/UI upgrade; minor and patch updates
   stay automated.
 - Major upgrades are not merged on a green Dependabot check alone; they need the full API, web, e2e,

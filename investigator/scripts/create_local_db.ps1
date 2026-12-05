@@ -6,7 +6,6 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$migrations = Join-Path $PSScriptRoot "..\src\mw_investigator\db\migrations"
 
 docker rm -f $Container 2>$null | Out-Null
 docker run -d --name $Container `
@@ -35,10 +34,15 @@ if ($exists -ne "1") {
         -c "create role investigator_app login password '$Password'" | Out-Null
 }
 
-Get-Content (Join-Path $migrations "0001_cases.sql") |
-    docker exec -i $Container psql -U postgres -d investigator -v ON_ERROR_STOP=1
-Get-Content (Join-Path $migrations "0001_grants.sql") |
-    docker exec -i $Container psql -U postgres -d investigator -v ON_ERROR_STOP=1
+Push-Location (Join-Path $PSScriptRoot "..")
+try {
+    $env:INVESTIGATOR_DATABASE_URL = "postgresql://postgres:$Password@127.0.0.1:$Port/investigator"
+    uv run python -m mw_investigator.db.migrate
+}
+finally {
+    Remove-Item Env:\INVESTIGATOR_DATABASE_URL -ErrorAction SilentlyContinue
+    Pop-Location
+}
 
 Write-Host ""
 Write-Host "Case store ready. Set:"

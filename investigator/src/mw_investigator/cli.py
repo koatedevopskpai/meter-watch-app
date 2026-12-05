@@ -8,7 +8,9 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import UUID
 
+import asyncpg
 import jsonschema
 from pydantic import ValidationError
 
@@ -93,6 +95,45 @@ def _commit() -> str:
     return sha[:7] if len(sha) >= 7 else "unknown"
 
 
+async def _events(case_id: str, database_url: str) -> int:
+    try:
+        case_uuid = UUID(case_id)
+    except ValueError:
+        print(f"invalid case id: {case_id}", file=sys.stderr)
+        return 2
+
+    connection = await asyncpg.connect(database_url)
+    try:
+        rows = await connection.fetch(
+            """
+            select seq, type, payload, created_at
+            from case_events
+            where case_id = $1
+            order by seq
+            """,
+            case_uuid,
+        )
+    finally:
+        await connection.close()
+
+    for row in rows:
+        print(
+            json.dumps(
+                {
+                    "seq": row["seq"],
+                    "type": row["type"],
+                    "payload": json.loads(row["payload"]),
+                    "createdAt": row["created_at"].isoformat(),
+                },
+                sort_keys=True,
+            )
+        )
+
+    if not rows:
+        print(f"no events for {case_id}", file=sys.stderr)
+    return 0
+
+
 def _eval_replay(args: argparse.Namespace) -> int:
     case_paths = sorted(Path(args.cases).glob("*.json"))
     if not case_paths:
@@ -174,6 +215,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     evaluate.add_argument("--fixtures", default="fixtures")
     evaluate.add_argument("--out", default="artifacts/investigator")
 
+    events = subparsers.add_parser(
+        "events",
+        help="print the ordered events for a stored case",
+    )
+    events.add_argument("--case", required=True)
+    events.add_argument(
+        "--database-url",
+        default=os.environ.get("INVESTIGATOR_DATABASE_URL", ""),
+    )
+
     args = parser.parse_args(argv)
     if args.command == "validate":
         return _validate(args.paths)
@@ -181,6 +232,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return asyncio.run(_gateway_tools())
     if args.command == "eval":
         return _eval_replay(args)
+    if args.command == "events":
+        if not args.database_url:
+            parser.error("--database-url or INVESTIGATOR_DATABASE_URL is required")
+        return asyncio.run(_events(args.case, args.database_url))
 
     parser.error("unknown command")
     return 2

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..contracts.oracle import OracleSnapshot
 from ..gateway.models import ToolResult
+from .errors import FixtureDrift
 from .models import (
     ModelAnswer,
     ModelRequest,
@@ -16,10 +17,6 @@ from .models import (
     arguments_hash,
     request_hash,
 )
-
-
-class FixtureDrift(Exception):
-    """A recorded turn or tool result does not match the replayed request."""
 
 
 class RecordedTurn(BaseModel):

@@ -9,6 +9,7 @@ from mw_investigator.agent.budget import Budget, BudgetLimits
 from mw_investigator.agent.loop import run_case
 from mw_investigator.agent.models import ModelAnswer, ModelTurn, ModelUsage, ToolCallRequest
 from mw_investigator.agent.pricing import ModelPrice, Pricing, PricingError
+from mw_investigator.agent.recorder import StepPayload
 from mw_investigator.agent.replay import ScriptedModelClient
 from mw_investigator.contracts.case import EvalCase
 from mw_investigator.contracts.oracle import OracleSnapshot
@@ -52,6 +53,22 @@ class RaisingTools:
         call_index: int,
     ) -> ToolResult:
         raise self.exception
+
+
+class RecordingRecorder:
+    def __init__(self) -> None:
+        self.started = False
+        self.steps: list[StepPayload] = []
+        self.finished: tuple[str, str | None] | None = None
+
+    async def case_started(self) -> None:
+        self.started = True
+
+    async def step(self, step: StepPayload) -> None:
+        self.steps.append(step)
+
+    async def case_finished(self, status: str, reason: str | None) -> None:
+        self.finished = (status, reason)
 
 
 def build_case(
@@ -289,6 +306,69 @@ async def test_an_unknown_model_fails_before_the_first_turn() -> None:
         )
 
     assert CountingModel.calls == 0
+
+
+async def test_the_loop_records_model_and_tool_steps() -> None:
+    case = build_case(oracle={"kind": "portfolio"})
+    recorder = RecordingRecorder()
+    turns = [
+        ModelTurn(tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={})),
+        ModelTurn(answer=ModelAnswer(text="The portfolio has 3 properties and 7 meters.")),
+    ]
+
+    run = await run_case(
+        case,
+        ScriptedModelClient(turns),
+        FakeTools({"properties": 3, "meters": 7}),
+        Budget(BudgetLimits(max_steps=5)),
+        OracleSnapshot(propertyCount=3, meterCount=7),
+        recorder=recorder,
+    )
+
+    assert run.result.passed
+    assert recorder.started
+    assert [step.kind for step in recorder.steps] == ["model", "tool", "model"]
+    assert recorder.finished == ("completed", "completed")
+
+
+async def test_a_model_exception_returns_a_partial_run() -> None:
+    class FailingModel:
+        async def next_turn(self, request: Any) -> ModelTurn:
+            raise RuntimeError("provider blew up")
+
+    recorder = RecordingRecorder()
+
+    run = await run_case(
+        build_case(),
+        FailingModel(),
+        FakeTools({}),
+        Budget(BudgetLimits(max_steps=3)),
+        OracleSnapshot(),
+        recorder=recorder,
+    )
+
+    assert run.stop_reason == "model_error"
+    assert "RuntimeError" in (run.failure_reason or "")
+    assert recorder.finished == ("failed", run.failure_reason)
+    assert recorder.steps == []
+
+
+async def test_a_tool_exception_returns_a_partial_run() -> None:
+    turns = [ModelTurn(tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={}))]
+    recorder = RecordingRecorder()
+
+    run = await run_case(
+        build_case(),
+        ScriptedModelClient(turns),
+        RaisingTools(RuntimeError("tool blew up")),
+        Budget(BudgetLimits(max_steps=3)),
+        OracleSnapshot(),
+        recorder=recorder,
+    )
+
+    assert run.stop_reason == "tool_error"
+    assert [step.kind for step in recorder.steps] == ["model"]
+    assert recorder.finished == ("failed", run.failure_reason)
 
 
 async def test_an_empty_turn_is_an_invalid_response() -> None:
