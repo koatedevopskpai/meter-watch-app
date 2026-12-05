@@ -6,6 +6,14 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Keep the test stack in one PR: xunit, its runner, the test SDK and coverlet move together,
+    # and separate PRs conflict on the same csproj files.
+    groups:
+      test-stack:
+        patterns:
+          - "xunit*"
+          - "Microsoft.NET.Test.Sdk"
+          - "coverlet.collector"
     # EF Core 9+ requires .NET 9+. Keep these runtime-bound majors pinned until the app moves
     # off net8. Other NuGet majors are proposed and gated by CI.
     ignore:
