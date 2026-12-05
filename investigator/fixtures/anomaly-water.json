@@ -14,7 +14,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "14294b119225da6d4c312e3627b713c449783e5660d25d6c56d3e5fb2c23bf0f",
+      "requestHash": "3f53e74adaed4058a00b5bf02ecce0fc1bcf1f5335a2f6bc8871ba21b8f5399c",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -24,7 +24,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "ad5ceb8dbe478f5d32625c5ddcf48d9f73d54fe7386c22c6f88b7dedc322bd86",
+      "requestHash": "1767994476cff737abe8861cbe8f3372f491adf93695ff1f218c5170acfdaf4c",
       "response": {
         "answer": {
           "answer": "W-3002 at Riverside Wharf is 23.1% above its three-period average.",
@@ -40,6 +40,7 @@
       "callIndex": 0,
       "tool": "find_abnormal_use",
       "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
       "result": {
         "items": [
           {

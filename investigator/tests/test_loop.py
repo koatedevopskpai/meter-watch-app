@@ -1,12 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
-import pytest
-
-from mw_investigator.agent.budget import Budget, BudgetExceeded, BudgetLimits
+from mw_investigator.agent.budget import Budget, BudgetLimits
 from mw_investigator.agent.loop import run_case
-from mw_investigator.agent.models import ModelAnswer, ModelTurn, ToolCallRequest
+from mw_investigator.agent.models import ModelAnswer, ModelTurn, ModelUsage, ToolCallRequest
+from mw_investigator.agent.pricing import ModelPrice, Pricing
 from mw_investigator.agent.replay import ScriptedModelClient
 from mw_investigator.contracts.case import EvalCase
 from mw_investigator.contracts.oracle import OracleSnapshot
@@ -116,23 +116,73 @@ async def test_a_failed_tool_also_forces_abstention() -> None:
     assert run.stop_reason == "abstained"
 
 
-async def test_the_tool_budget_is_checked_before_the_call() -> None:
+async def test_the_tool_budget_returns_a_partial_run() -> None:
     case = build_case()
     turns = [
         ModelTurn(tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={})),
         ModelTurn(tool_call=ToolCallRequest(name="find_abnormal_use", arguments={})),
     ]
 
-    with pytest.raises(BudgetExceeded) as raised:
-        await run_case(
-            case,
-            ScriptedModelClient(turns),
-            FakeTools({}),
-            Budget(BudgetLimits(max_steps=5, max_tool_calls=1)),
-            OracleSnapshot(),
-        )
+    run = await run_case(
+        case,
+        ScriptedModelClient(turns),
+        FakeTools({}),
+        Budget(BudgetLimits(max_steps=5, max_tool_calls=1)),
+        OracleSnapshot(),
+    )
 
-    assert raised.value.reason == "tool_calls"
+    assert run.stop_reason == "budget"
+    assert run.failure_reason == "tool_calls"
+    assert run.steps == 2
+    assert run.result.tool_calls == 1
+    assert len(run.tool_results) == 1
+    assert any(check.name == "budget" and not check.passed for check in run.result.checks)
+
+
+async def test_a_hung_model_call_hits_the_wall_clock_cap() -> None:
+    class SlowModel:
+        async def next_turn(self, request: Any) -> ModelTurn:
+            await asyncio.sleep(0.2)
+            return ModelTurn(answer=ModelAnswer(text="done"))
+
+    case = build_case()
+
+    run = await run_case(
+        case,
+        SlowModel(),
+        FakeTools({}),
+        Budget(BudgetLimits(max_steps=3, max_wall_seconds=0.05)),
+        OracleSnapshot(),
+    )
+
+    assert run.stop_reason == "budget"
+    assert run.failure_reason == "wall_time"
+    assert run.steps == 0
+    assert run.messages
+
+
+async def test_the_cost_cap_fires() -> None:
+    case = build_case()
+    turns = [
+        ModelTurn(
+            answer=ModelAnswer(text="done"),
+            usage=ModelUsage(prompt_tokens=1_000_000, completion_tokens=1_000_000),
+        )
+    ]
+
+    run = await run_case(
+        case,
+        ScriptedModelClient(turns),
+        FakeTools({}),
+        Budget(BudgetLimits(max_steps=3, max_cost_usd=0.5)),
+        OracleSnapshot(),
+        pricing=Pricing({"test-model": ModelPrice(input_per_mtok=1.0, output_per_mtok=1.0)}),
+        model_name="test-model",
+    )
+
+    assert run.stop_reason == "budget"
+    assert run.failure_reason == "cost"
+    assert run.steps == 1
 
 
 async def test_an_empty_turn_is_an_invalid_response() -> None:

@@ -37,7 +37,7 @@ create table case_steps (
     cost_usd numeric(10, 6) check (cost_usd >= 0),
     started_at timestamptz,
     finished_at timestamptz,
-    unique (case_id, seq)
+    unique (case_id, seq, attempt)
 );
 
 create table case_events (

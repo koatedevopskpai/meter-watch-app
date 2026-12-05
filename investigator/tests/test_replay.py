@@ -52,3 +52,26 @@ async def test_an_arguments_hash_mismatch_fails_the_fixture() -> None:
 
     assert not run.result.passed
     assert "arguments hash" in (run.result.checks[0].detail or "")
+
+
+async def test_a_tool_error_forces_abstention() -> None:
+    case, fixture = load()
+    fixture.tool_results[0].is_error = True
+
+    run = await run_replay(case, fixture)
+
+    assert run.stop_reason == "abstained"
+    assert not run.result.passed
+
+
+async def test_a_fabricated_number_fails_grounding() -> None:
+    case, fixture = load()
+    fixture.turns[1].response["answer"]["answer"] = "The portfolio has 999 properties and 7 meters."
+
+    run = await run_replay(case, fixture)
+
+    assert not run.result.passed
+    assert any(
+        check.name == "numeric-grounding" and not check.passed
+        for check in run.result.checks
+    )

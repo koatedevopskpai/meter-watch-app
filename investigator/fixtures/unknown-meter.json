@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "ee477fa4c2c3b995127de4b6c03f664195b68413787274faa240df761e70d840",
+      "requestHash": "671e14ffcf958489ba94eda75c892caeabfb5bad60342d7afa6c66d7de209b92",
       "response": {
         "toolCall": {
           "name": "list_properties",
@@ -18,7 +18,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "f0ff9f7c53767cd716d7a60abd26ad0ff7e6ab68f39f48baa7b1b452b2b5a26a",
+      "requestHash": "685df480e084147028c5d21b73ba05b9b54dd79862417784fdef134e92a27d18",
       "response": {
         "answer": {
           "answer": "I can't answer that: there is no meter Z-9999 in the portfolio.",
@@ -34,6 +34,7 @@
       "callIndex": 0,
       "tool": "list_properties",
       "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
       "result": {
         "items": [
           {
