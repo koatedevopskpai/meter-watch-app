@@ -4,8 +4,9 @@ import time
 from collections.abc import Callable
 
 from ..agent.budget import Budget, BudgetLimits
+from ..agent.errors import FixtureDrift
 from ..agent.loop import CaseRun, run_case
-from ..agent.replay import FixtureDrift, ReplayFixture, ReplayToolInvoker, ScriptedModelClient
+from ..agent.replay import ReplayFixture, ReplayToolInvoker, ScriptedModelClient
 from ..contracts.case import EvalCase
 from ..contracts.report import CaseResult, CheckResult
 

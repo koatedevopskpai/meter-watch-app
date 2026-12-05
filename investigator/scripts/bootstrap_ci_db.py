@@ -1,14 +1,13 @@
-"""Create the CI role and apply the case-store migration to a fresh database."""
+"""Create the CI role and apply the case-store migrations to a fresh database."""
 
 from __future__ import annotations
 
 import asyncio
 import os
-from pathlib import Path
 
 import asyncpg
 
-MIGRATIONS = Path(__file__).resolve().parents[1] / "src" / "mw_investigator" / "db" / "migrations"
+from mw_investigator.db.migrate import MIGRATIONS_DIR, apply_migrations
 
 
 async def main() -> None:
@@ -24,11 +23,8 @@ async def main() -> None:
                 "create role investigator_app login password 'localdev'"
             )
 
-        for name in ("0001_cases.sql", "0001_grants.sql"):
-            sql = (MIGRATIONS / name).read_text(encoding="utf-8")
-            for statement in sql.split(";"):
-                if statement.strip():
-                    await connection.execute(statement)
+        applied = await apply_migrations(connection, MIGRATIONS_DIR)
+        print("applied: " + (", ".join(applied) if applied else "none"))
     finally:
         await connection.close()
 

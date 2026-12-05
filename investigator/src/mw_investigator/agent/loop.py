@@ -13,6 +13,7 @@ from ..eval.scoring import score_case
 from ..gateway.client import GatewayError, ServiceKeyRejected, ToolNotAllowed
 from ..gateway.models import ToolResult
 from .budget import Budget, BudgetExceeded, Usage
+from .errors import FixtureDrift
 from .models import (
     READ_TOOL_NAMES,
     Message,
@@ -22,6 +23,7 @@ from .models import (
     ToolInvoker,
 )
 from .pricing import Pricing
+from .recorder import CaseRecorder, NullRecorder, StepPayload
 
 SYSTEM_PROMPT = (
     "You are the Meter Watch Investigator, a read-only analyst. "
@@ -64,9 +66,13 @@ async def run_case(
     clock: Callable[[], float] = time.monotonic,
     pricing: Pricing | None = None,
     model_name: str | None = None,
+    recorder: CaseRecorder | None = None,
 ) -> CaseRun:
     if pricing is not None and model_name and model_name != "recorded":
         pricing.require(model_name)
+
+    recorder = recorder or NullRecorder()
+    await recorder.case_started()
 
     messages = [
         Message("system", SYSTEM_PROMPT),
@@ -89,6 +95,7 @@ async def run_case(
 
             request = ModelRequest(messages=list(messages), tools=list(READ_TOOL_NAMES))
             requests.append(request)
+            turn_started = clock()
 
             try:
                 async with asyncio.timeout(budget.remaining_seconds) as deadline:
@@ -97,20 +104,60 @@ async def run_case(
                 if deadline.expired():
                     raise BudgetExceeded("wall_time") from exc
                 raise _RunFailure("model_timeout", "the model call timed out") from exc
+            except FixtureDrift:
+                raise
+            except Exception as exc:
+                raise _RunFailure("model_error", f"{type(exc).__name__}: {exc}") from exc
 
+            turn_ms = int((clock() - turn_started) * 1000)
             usage.steps += 1
             usage.prompt_tokens += turn.usage.prompt_tokens
             usage.completion_tokens += turn.usage.completion_tokens
             budget.check_tokens(usage)
             budget.check_wall_time()
 
+            turn_cost = 0.0
             if pricing is not None and model_name and model_name != "recorded":
-                usage.cost_usd += pricing.cost_usd(
+                turn_cost = pricing.cost_usd(
                     model_name,
                     turn.usage.prompt_tokens,
                     turn.usage.completion_tokens,
                 )
+                usage.cost_usd += turn_cost
                 budget.check_cost(usage)
+
+            if turn.tool_call is not None:
+                turn_output = {
+                    "toolCall": {
+                        "name": turn.tool_call.name,
+                        "arguments": turn.tool_call.arguments,
+                    }
+                }
+                turn_status = "ok"
+            elif turn.answer is not None:
+                turn_output = {
+                    "answer": {
+                        "answer": turn.answer.text,
+                        "abstain": turn.answer.abstain,
+                    }
+                }
+                turn_status = "ok"
+            else:
+                turn_output = {"invalid": True}
+                turn_status = "error"
+
+            await recorder.step(
+                StepPayload(
+                    kind="model",
+                    agent="analyst",
+                    status=turn_status,
+                    output=turn_output,
+                    prompt_tokens=turn.usage.prompt_tokens,
+                    completion_tokens=turn.usage.completion_tokens,
+                    cost_usd=turn_cost,
+                    duration_ms=turn_ms,
+                )
+            )
 
             if turn.tool_call is not None:
                 budget.check_before_tool_call(usage)
@@ -136,11 +183,24 @@ async def run_case(
                         else "gateway_error"
                     )
                     raise _RunFailure(reason, f"{type(exc).__name__}: {exc}") from exc
+                except FixtureDrift:
+                    raise
+                except Exception as exc:
+                    raise _RunFailure("tool_error", f"{type(exc).__name__}: {exc}") from exc
 
                 usage.tool_calls += 1
                 tool_names.append(turn.tool_call.name)
                 tool_results.append(result)
                 successful_tool = successful_tool or not result.is_error
+                await recorder.step(
+                    StepPayload(
+                        kind="tool",
+                        agent="analyst",
+                        status="error" if result.is_error else "ok",
+                        output=result.result,
+                        duration_ms=result.duration_ms,
+                    )
+                )
                 messages.append(
                     Message(
                         "assistant",
@@ -212,6 +272,9 @@ async def run_case(
         prompt_tokens=usage.prompt_tokens,
         completion_tokens=usage.completion_tokens,
     )
+
+    case_status = "completed" if stop_reason in {"completed", "abstained"} else "failed"
+    await recorder.case_finished(case_status, stop_detail or stop_reason)
 
     return CaseRun(
         case_id=case.id,

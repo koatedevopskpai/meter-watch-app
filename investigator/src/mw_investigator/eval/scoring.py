@@ -22,6 +22,8 @@ DEGRADED_STOP_REASONS = frozenset(
         "budget",
         "model_timeout",
         "tool_timeout",
+        "model_error",
+        "tool_error",
         "gateway_error",
         "service_key_rejected",
         "tool_not_allowed",

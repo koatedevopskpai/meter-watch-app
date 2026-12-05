@@ -1,7 +1,8 @@
 # Investigator scaffold
 
-- Status: phase 1 in progress. Contract, case store, gateway client, single-agent loop, scoring and
-  a 3-case replay baseline are implemented; persistence and the 30-case set are next.
+- Status: phase 1 in progress. Contract, case store (writes and projection rebuild), gateway client,
+  single-agent loop, scoring and a 3-case replay baseline are implemented; the 30-case set and the
+  live clients are next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
 - Surface: CLI + library in phase 1. The HTTP API and web UI arrive with approvals in phase 4.
@@ -13,7 +14,7 @@
 - [x] P1.2 migration, grants and local bootstrap
 - [x] P1.3 gateway client
 - [x] P1.4a single-agent loop, budget, timeouts, gateway failures and pricing
-- [ ] P1.4b case-store step/event writes
+- [x] P1.4b case-store step/event writes and the projection rebuild
 - [x] P1.5 scoring port
 - [ ] P1.6 30 cases and seed contract (3 replay cases exist)
 - [ ] P1.7 30-case baseline (3-case replay runs in CI)
@@ -104,17 +105,19 @@ class GatewayClient:
 ### Case repository
 
 ```python
-class CaseRepository:
-    async def create(self, case: CaseFile) -> UUID: ...
-    async def start_step(self, case_id: UUID, event: Event) -> None: ...
-    async def complete_step(self, case_id: UUID, step: Step, event: Event) -> None: ...
-    async def transition(self, case_id: UUID, expected_version: int, status: str) -> None: ...
-    async def events(self, case_id: UUID) -> list[Event]: ...
+class PostgresCaseRepository:
+    async def create_case(self, case: EvalCase) -> UUID: ...
+    async def start_case(self, case_id: UUID) -> None: ...
+    async def append_step(self, case_id: UUID, seq: int, step: StepPayload) -> None: ...
+    async def finish_case(self, case_id: UUID, status: str, reason: str | None) -> None: ...
+    async def steps(self, case_id: UUID) -> list[Record]: ...
+    async def events(self, case_id: UUID) -> list[Record]: ...
 ```
 
-`start_step` appends `step.started`. `complete_step` inserts the step row and the `step.finished`
-event in one transaction. Steps are insert-only; in-flight state lives in the event log. The step
-projection is rebuilt from events in a test.
+`start_case` appends `case.started`. `append_step` inserts the step row and its `step.completed`
+event in one transaction. `finish_case` updates the case status/version and appends `case.finished`.
+Steps are insert-only; in-flight state lives in the event log. The step projection is rebuilt from
+events in `tests/test_case_store.py`.
 
 ### Budget
 
@@ -240,6 +243,9 @@ plan. Notes:
 - `cases.version` supports optimistic locking from day 1.
 - Waiting states are in the check constraint; phase 1 never sets them.
 - `case_events` is append-only: SELECT/INSERT only, no UPDATE/DELETE.
+- Migrations are applied by `db/migrate.py` with a `schema_migrations` table (version, name,
+  checksum), one transaction per file, and drift detection for changed applied files. CI and the
+  local script both use it.
 - `case_steps` is an **insert-only projection**: one row per completed attempt. In-flight state lives
   in `case_events` (`step.started` without `step.finished`). A retry inserts a new row with the next
   `attempt`; no UPDATE is needed. The unique key is `(case_id, seq, attempt)`.

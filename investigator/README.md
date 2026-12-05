@@ -33,21 +33,30 @@ uv run mw-investigator validate cases/*.json
 # Inspect the gateway catalogue (requires a running API)
 $env:METERWATCH_BASE_URL = "http://127.0.0.1:8080"
 uv run mw-investigator gateway-tools
+
+# Migration status (after the local database exists)
+$env:INVESTIGATOR_DATABASE_URL = "postgresql://investigator_app:localdev@127.0.0.1:5435/investigator"
+uv run python -m mw_investigator.db.migrate --status
+
+# Ordered events for a stored case
+uv run mw-investigator events --case <uuid>
 ```
 
 ## Local case store
 
 ```powershell
-# Creates mw-investigator-db on 127.0.0.1:5435, the investigator_app role, and applies 0001
+# Creates mw-investigator-db on 127.0.0.1:5435, the investigator_app role, and applies the migrations
 ./scripts/create_local_db.ps1
 
+$env:INVESTIGATOR_TEST_ADMIN_URL = "postgresql://postgres:localdev@127.0.0.1:5435/investigator"
 $env:INVESTIGATOR_TEST_APP_URL = "postgresql://investigator_app:localdev@127.0.0.1:5435/investigator"
 uv run pytest -m db
 ```
 
-The migration is `src/mw_investigator/db/migrations/0001_cases.sql`; grants are
-`0001_grants.sql`. The role gets `UPDATE` on `cases`, `INSERT` on steps/events, and no
-`UPDATE`/`DELETE` on the append-only tables.
+The migrations are `0001_cases.sql` and `0002_grants.sql`, applied by
+`src/mw_investigator/db/migrate.py` with a `schema_migrations` table (version, name, checksum).
+A changed file that was already applied is rejected. The role gets `UPDATE` on `cases`, `INSERT` on
+steps/events, and no `UPDATE`/`DELETE` on the append-only tables.
 
 ## Layers
 

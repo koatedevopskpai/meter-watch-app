@@ -1,5 +1,3 @@
-begin;
-
 create table cases (
     id uuid primary key,
     external_ref text not null unique,
@@ -53,5 +51,3 @@ create table case_events (
 create index cases_status_idx on cases (status);
 create index case_steps_case_seq_idx on case_steps (case_id, seq);
 create index case_events_case_seq_idx on case_events (case_id, seq);
-
-commit;
