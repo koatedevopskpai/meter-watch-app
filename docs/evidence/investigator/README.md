@@ -4,7 +4,7 @@
 - Status: phase 1 slice 4 — gateway failures, timeout attribution, pricing preflight and the CI
   database job. Contract, case store, gateway client, loop, scoring and a 3-case replay baseline
   exist; persistence and the 30-case set are next.
-- Commit: pending merge (update after the PR)
+- Commit: `bdc0a7d` (slice 4)
 - Model: `recorded`, no live LLM or gateway call in this slice
 
 ## What exists
@@ -79,4 +79,4 @@ key is `(case_id, seq, attempt)`.
   grounding is a later refinement. The percentage rule is already item-scoped.
 - No expected-fail fixture in the replay baseline yet; the negative cases are unit tests.
 - CI runs the non-database suite, the database grant test against `postgres:16-alpine`, and the
-  3-case replay.
+  3-case replay; the `investigator` job passed in 21s.
