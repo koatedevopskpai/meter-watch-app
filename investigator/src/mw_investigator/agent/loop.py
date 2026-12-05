@@ -10,6 +10,7 @@ from ..contracts.case import EvalCase
 from ..contracts.oracle import OracleSnapshot
 from ..contracts.report import CaseResult
 from ..eval.scoring import score_case
+from ..gateway.client import GatewayError, ServiceKeyRejected, ToolNotAllowed
 from ..gateway.models import ToolResult
 from .budget import Budget, BudgetExceeded, Usage
 from .models import (
@@ -47,6 +48,13 @@ class CaseRun:
     failure_reason: str | None = None
 
 
+class _RunFailure(Exception):
+    def __init__(self, stop_reason: str, detail: str) -> None:
+        super().__init__(detail)
+        self.stop_reason = stop_reason
+        self.detail = detail
+
+
 async def run_case(
     case: EvalCase,
     model: ModelClient,
@@ -57,6 +65,9 @@ async def run_case(
     pricing: Pricing | None = None,
     model_name: str | None = None,
 ) -> CaseRun:
+    if pricing is not None and model_name and model_name != "recorded":
+        pricing.require(model_name)
+
     messages = [
         Message("system", SYSTEM_PROMPT),
         Message("user", case.question),
@@ -80,10 +91,12 @@ async def run_case(
             requests.append(request)
 
             try:
-                async with asyncio.timeout(budget.remaining_seconds):
+                async with asyncio.timeout(budget.remaining_seconds) as deadline:
                     turn = await model.next_turn(request)
             except TimeoutError as exc:
-                raise BudgetExceeded("wall_time") from exc
+                if deadline.expired():
+                    raise BudgetExceeded("wall_time") from exc
+                raise _RunFailure("model_timeout", "the model call timed out") from exc
 
             usage.steps += 1
             usage.prompt_tokens += turn.usage.prompt_tokens
@@ -103,7 +116,7 @@ async def run_case(
                 budget.check_before_tool_call(usage)
 
                 try:
-                    async with asyncio.timeout(budget.remaining_seconds):
+                    async with asyncio.timeout(budget.remaining_seconds) as deadline:
                         result = await tools.invoke(
                             turn.tool_call.name,
                             turn.tool_call.arguments,
@@ -111,7 +124,18 @@ async def run_case(
                             call_index=0,
                         )
                 except TimeoutError as exc:
-                    raise BudgetExceeded("wall_time") from exc
+                    if deadline.expired():
+                        raise BudgetExceeded("wall_time") from exc
+                    raise _RunFailure("tool_timeout", "the tool call timed out") from exc
+                except GatewayError as exc:
+                    reason = (
+                        "service_key_rejected"
+                        if isinstance(exc, ServiceKeyRejected)
+                        else "tool_not_allowed"
+                        if isinstance(exc, ToolNotAllowed)
+                        else "gateway_error"
+                    )
+                    raise _RunFailure(reason, f"{type(exc).__name__}: {exc}") from exc
 
                 usage.tool_calls += 1
                 tool_names.append(turn.tool_call.name)
@@ -168,6 +192,10 @@ async def run_case(
         stop_reason = "budget"
         stop_detail = exc.reason
         final_answer = ModelAnswer(text="", abstain=True, reason=f"budget: {exc.reason}")
+    except _RunFailure as exc:
+        stop_reason = exc.stop_reason
+        stop_detail = exc.detail
+        final_answer = ModelAnswer(text="", abstain=True, reason=exc.detail)
 
     duration_ms = int((clock() - started) * 1000)
     result = score_case(

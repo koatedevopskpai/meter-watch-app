@@ -113,14 +113,15 @@ class GatewayClient:
                 raise ServiceKeyRejected(
                     "The gateway rejected the service key.",
                     status=response.status_code,
-                    detail=_detail(response),
+                    detail=self._safe_detail(response),
                 )
 
             if response.status_code == httpx.codes.FORBIDDEN:
+                forbidden_detail = self._safe_detail(response)
                 raise ToolNotAllowed(
-                    _detail(response) or "The gateway denied the tool.",
+                    forbidden_detail or "The gateway denied the tool.",
                     status=response.status_code,
-                    detail=_detail(response),
+                    detail=forbidden_detail,
                 )
 
             if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
@@ -140,17 +141,23 @@ class GatewayClient:
                 raise GatewayUnavailable(
                     f"The gateway returned {response.status_code}.",
                     status=response.status_code,
-                    detail=_detail(response),
+                    detail=self._safe_detail(response),
                 )
 
             raise GatewayError(
                 f"The gateway returned {response.status_code}.",
                 status=response.status_code,
-                detail=_detail(response),
+                detail=self._safe_detail(response),
             )
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+    def _safe_detail(self, response: httpx.Response) -> str:
+        detail = _detail(response)
+        if self._service_key:
+            detail = detail.replace(self._service_key, "[redacted]")
+        return detail
 
     async def __aenter__(self) -> GatewayClient:
         return self

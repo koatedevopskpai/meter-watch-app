@@ -43,3 +43,8 @@ class Pricing:
             + completion_tokens / 1_000_000 * price.output_per_mtok
         )
         return round(cost, 6)
+
+    def require(self, model: str) -> None:
+        """Fail before a run starts when the model has no configured price."""
+        if model not in self._models:
+            raise PricingError(f"no price configured for model {model!r}")

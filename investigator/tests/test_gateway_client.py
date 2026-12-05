@@ -187,3 +187,21 @@ async def test_invalid_json_is_a_gateway_error() -> None:
     async with GatewayClient("http://test", transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(GatewayError):
             await client.invoke("find_abnormal_use", {})
+
+
+async def test_the_service_key_is_redacted_from_exception_details() -> None:
+    key = "service-key-32-characters-minimum-value"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"detail": f"denied for {key}"})
+
+    async with GatewayClient(
+        "http://test",
+        service_key=key,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        with pytest.raises(ToolNotAllowed) as raised:
+            await client.invoke("find_abnormal_use", {})
+
+    assert key not in str(raised.value)
+    assert key not in (raised.value.detail or "")

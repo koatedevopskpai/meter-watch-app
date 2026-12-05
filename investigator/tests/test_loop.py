@@ -3,13 +3,16 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import pytest
+
 from mw_investigator.agent.budget import Budget, BudgetLimits
 from mw_investigator.agent.loop import run_case
 from mw_investigator.agent.models import ModelAnswer, ModelTurn, ModelUsage, ToolCallRequest
-from mw_investigator.agent.pricing import ModelPrice, Pricing
+from mw_investigator.agent.pricing import ModelPrice, Pricing, PricingError
 from mw_investigator.agent.replay import ScriptedModelClient
 from mw_investigator.contracts.case import EvalCase
 from mw_investigator.contracts.oracle import OracleSnapshot
+from mw_investigator.gateway.client import GatewayUnavailable, ServiceKeyRejected
 from mw_investigator.gateway.models import ToolResult
 
 
@@ -34,6 +37,21 @@ class FakeTools:
             duration_ms=0,
             result=self.result,
         )
+
+
+class RaisingTools:
+    def __init__(self, exception: Exception) -> None:
+        self.exception = exception
+
+    async def invoke(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        turn: int,
+        call_index: int,
+    ) -> ToolResult:
+        raise self.exception
 
 
 def build_case(
@@ -136,7 +154,7 @@ async def test_the_tool_budget_returns_a_partial_run() -> None:
     assert run.steps == 2
     assert run.result.tool_calls == 1
     assert len(run.tool_results) == 1
-    assert any(check.name == "budget" and not check.passed for check in run.result.checks)
+    assert any(check.name == "failure" and not check.passed for check in run.result.checks)
 
 
 async def test_a_hung_model_call_hits_the_wall_clock_cap() -> None:
@@ -183,6 +201,94 @@ async def test_the_cost_cap_fires() -> None:
     assert run.stop_reason == "budget"
     assert run.failure_reason == "cost"
     assert run.steps == 1
+
+
+async def test_a_gateway_error_returns_a_partial_run() -> None:
+    case = build_case()
+    turns = [ModelTurn(tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={}))]
+
+    run = await run_case(
+        case,
+        ScriptedModelClient(turns),
+        RaisingTools(GatewayUnavailable("gateway down")),
+        Budget(BudgetLimits(max_steps=3)),
+        OracleSnapshot(),
+    )
+
+    assert run.stop_reason == "gateway_error"
+    assert "GatewayUnavailable" in (run.failure_reason or "")
+    assert any(check.name == "failure" and not check.passed for check in run.result.checks)
+
+
+async def test_a_rejected_service_key_is_fatal_and_partial() -> None:
+    case = build_case()
+    turns = [ModelTurn(tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={}))]
+
+    run = await run_case(
+        case,
+        ScriptedModelClient(turns),
+        RaisingTools(ServiceKeyRejected("bad key")),
+        Budget(BudgetLimits(max_steps=3)),
+        OracleSnapshot(),
+    )
+
+    assert run.stop_reason == "service_key_rejected"
+    assert run.messages
+
+
+async def test_a_provider_tool_timeout_is_not_a_budget_breach() -> None:
+    case = build_case()
+    turns = [ModelTurn(tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={}))]
+
+    run = await run_case(
+        case,
+        ScriptedModelClient(turns),
+        RaisingTools(TimeoutError("provider timeout")),
+        Budget(BudgetLimits(max_steps=3, max_wall_seconds=30)),
+        OracleSnapshot(),
+    )
+
+    assert run.stop_reason == "tool_timeout"
+    assert run.failure_reason == "the tool call timed out"
+
+
+async def test_a_provider_model_timeout_is_not_a_budget_breach() -> None:
+    class TimingOutModel:
+        async def next_turn(self, request: Any) -> ModelTurn:
+            raise TimeoutError("provider timeout")
+
+    run = await run_case(
+        build_case(),
+        TimingOutModel(),
+        FakeTools({}),
+        Budget(BudgetLimits(max_steps=3, max_wall_seconds=30)),
+        OracleSnapshot(),
+    )
+
+    assert run.stop_reason == "model_timeout"
+    assert run.failure_reason == "the model call timed out"
+
+
+async def test_an_unknown_model_fails_before_the_first_turn() -> None:
+    class CountingModel:
+        calls = 0
+
+        async def next_turn(self, request: Any) -> ModelTurn:
+            CountingModel.calls += 1
+            return ModelTurn(answer=ModelAnswer(text="done"))
+
+    with pytest.raises(PricingError):
+        await run_case(
+            build_case(),
+            CountingModel(),
+            FakeTools({}),
+            Budget(BudgetLimits(max_steps=3)),
+            OracleSnapshot(),
+            pricing=Pricing({}),
+            model_name="missing-model",
+        )
+
+    assert CountingModel.calls == 0
 
 
 async def test_an_empty_turn_is_an_invalid_response() -> None:

@@ -19,7 +19,7 @@ repo, never calls the MCP sidecar directly, and never gets a write credential in
 ## Commands
 
 ```powershell
-# Install the project and its dev tools (Python 3.13 via uv)
+# Install the project and its dev tools (Python 3.12 via uv)
 cd investigator
 uv sync
 
