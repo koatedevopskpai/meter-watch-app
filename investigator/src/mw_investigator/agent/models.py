@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from typing import Any, Literal, Protocol
+
+from ..gateway.client import READ_TOOLS
+
+Role = Literal["system", "user", "assistant", "tool"]
+READ_TOOL_NAMES: tuple[str, ...] = tuple(sorted(READ_TOOLS))
+
+
+@dataclass(frozen=True)
+class Message:
+    role: Role
+    content: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"role": self.role, "content": self.content}
+
+
+@dataclass(frozen=True)
+class ModelUsage:
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
+@dataclass(frozen=True)
+class ToolCallRequest:
+    name: str
+    arguments: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ModelAnswer:
+    text: str
+    abstain: bool = False
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class ModelTurn:
+    tool_call: ToolCallRequest | None = None
+    answer: ModelAnswer | None = None
+    usage: ModelUsage = field(default_factory=ModelUsage)
+
+
+@dataclass(frozen=True)
+class ModelRequest:
+    messages: list[Message]
+    tools: list[str]
+
+
+class ModelClient(Protocol):
+    async def next_turn(self, request: ModelRequest) -> ModelTurn: ...
+
+
+class ToolInvoker(Protocol):
+    async def invoke(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        turn: int,
+        call_index: int,
+    ) -> Any: ...
+
+
+def canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def request_hash(request: ModelRequest) -> str:
+    payload = {
+        "messages": [message.to_dict() for message in request.messages],
+        "tools": request.tools,
+    }
+    return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
+
+
+def arguments_hash(arguments: dict[str, Any]) -> str:
+    return hashlib.sha256(canonical_json(arguments).encode("utf-8")).hexdigest()

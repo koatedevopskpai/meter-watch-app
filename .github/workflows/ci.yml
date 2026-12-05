@@ -92,6 +92,9 @@ jobs:
       - name: Validate case contracts
         run: uv run mw-investigator validate cases/*.json
 
+      - name: Replay baseline
+        run: uv run mw-investigator eval --mode replay --out artifacts/investigator
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10

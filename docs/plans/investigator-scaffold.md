@@ -1,7 +1,7 @@
 # Investigator scaffold
 
-- Status: phase 1 in progress. Contract, case-store migration and gateway client implemented; loop,
-  replay and eval next.
+- Status: phase 1 in progress. Contract, case store, gateway client, single-agent loop, scoring and
+  a 3-case replay baseline are implemented; persistence and the 30-case set are next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
 - Surface: CLI + library in phase 1. The HTTP API and web UI arrive with approvals in phase 4.
@@ -12,10 +12,11 @@
 - [x] P1.1 Python scaffold and CLI
 - [x] P1.2 migration, grants and local bootstrap
 - [x] P1.3 gateway client
-- [ ] P1.4 single-agent loop
-- [ ] P1.5 scoring port
-- [ ] P1.6 30 cases and seed contract
-- [ ] P1.7 baseline report and CI replay
+- [x] P1.4a single-agent loop and budget
+- [ ] P1.4b case-store step/event writes
+- [x] P1.5 scoring port
+- [ ] P1.6 30 cases and seed contract (3 replay cases exist)
+- [ ] P1.7 30-case baseline (3-case replay runs in CI)
 
 ## 1. Decisions
 

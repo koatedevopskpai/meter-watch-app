@@ -1,0 +1,61 @@
+{
+  "caseId": "anomaly-water",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [
+      {
+        "serialNumber": "W-3002",
+        "propertyName": "Riverside Wharf",
+        "changePercent": 23.1
+      }
+    ],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "14294b119225da6d4c312e3627b713c449783e5660d25d6c56d3e5fb2c23bf0f",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "ad5ceb8dbe478f5d32625c5ddcf48d9f73d54fe7386c22c6f88b7dedc322bd86",
+      "response": {
+        "answer": {
+          "answer": "W-3002 at Riverside Wharf is 23.1% above its three-period average.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "result": {
+        "items": [
+          {
+            "serialNumber": "E-1001",
+            "propertyName": "Northgate Court",
+            "changePercent": 30.9
+          },
+          {
+            "serialNumber": "W-3002",
+            "propertyName": "Riverside Wharf",
+            "changePercent": 23.1
+          }
+        ],
+        "count": 2,
+        "truncated": false
+      }
+    }
+  ]
+}
