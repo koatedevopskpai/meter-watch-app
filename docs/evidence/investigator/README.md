@@ -3,7 +3,7 @@
 - Date: 2026-12-05
 - Status: phase 1 slice 1 — contract, case-store migration and the read-only gateway client. No
   loop, replay, scoring or live model call yet.
-- Commit: pending merge (update after the PR)
+- Commit: `11f2555` (slice 1)
 - Model: n/a, no LLM call in this slice
 
 ## What exists
@@ -37,5 +37,5 @@ The database test proves:
 
 - No live gateway call: the API stack was not started for this slice.
 - No loop, replay runner, scoring, budget module, 30-case set or baseline report.
-- CI runs the non-database suite only. The `db` test is local evidence until the DB service is added.
+- CI runs the non-database suite only; the `investigator` job passed in 14s. The `db` test is local evidence until the DB service is added.
 - No Azure/Terraform Investigator database; that is a phase 4 prerequisite if live deployment happens.
