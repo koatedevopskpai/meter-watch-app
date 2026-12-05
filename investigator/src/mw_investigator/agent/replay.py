@@ -37,6 +37,7 @@ class RecordedToolResult(BaseModel):
     call_index: int = Field(alias="callIndex")
     tool: str
     arguments_hash: str = Field(alias="argumentsHash")
+    is_error: bool = Field(default=False, alias="isError")
     result: Any = Field(default_factory=dict)
 
 
@@ -101,7 +102,7 @@ class ReplayToolInvoker:
 
         return ToolResult(
             tool=name,
-            is_error=False,
+            is_error=record.is_error,
             duration_ms=0,
             result=record.result,
         )

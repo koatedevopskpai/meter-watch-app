@@ -12,7 +12,7 @@
 - [x] P1.1 Python scaffold and CLI
 - [x] P1.2 migration, grants and local bootstrap
 - [x] P1.3 gateway client
-- [x] P1.4a single-agent loop and budget
+- [x] P1.4a single-agent loop, budget, timeouts and pricing
 - [ ] P1.4b case-store step/event writes
 - [x] P1.5 scoring port
 - [ ] P1.6 30 cases and seed contract (3 replay cases exist)
@@ -138,7 +138,8 @@ load case
   -> stop on answer, cap, timeout, 401 or error
 ```
 
-One agent. No planner, retrieval, approvals or writes.
+One agent. No planner, retrieval, approvals or writes. The model contract allows **one tool call per
+turn**; parallel tool calls are disabled, and a live provider must set `parallel_tool_calls=false`.
 
 ## 4. Case file
 
@@ -241,7 +242,7 @@ plan. Notes:
 - `case_events` is append-only: SELECT/INSERT only, no UPDATE/DELETE.
 - `case_steps` is an **insert-only projection**: one row per completed attempt. In-flight state lives
   in `case_events` (`step.started` without `step.finished`). A retry inserts a new row with the next
-  `attempt`; no UPDATE is needed.
+  `attempt`; no UPDATE is needed. The unique key is `(case_id, seq, attempt)`.
 - `cases` needs SELECT/INSERT/UPDATE (status and version). `case_steps` needs SELECT/INSERT.
   `case_events` needs SELECT/INSERT and USAGE on its sequence.
 - A role-boundary test asserts `UPDATE case_steps` and `DELETE case_events` fail with `42501`.

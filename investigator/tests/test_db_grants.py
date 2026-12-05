@@ -38,6 +38,14 @@ async def test_the_app_role_is_least_privilege() -> None:
             """,
             case_id,
         )
+        await connection.execute(
+            """
+            insert into case_steps (id, case_id, seq, kind, agent, status, attempt)
+            values ($1, $2, 1, 'tool', 'analyst', 'ok', 2)
+            """,
+            uuid.uuid4(),
+            case_id,
+        )
 
         assert await connection.execute(
             "update cases set status = 'running' where id = $1",

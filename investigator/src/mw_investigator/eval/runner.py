@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from ..agent.budget import Budget, BudgetExceeded, BudgetLimits
+from ..agent.budget import Budget, BudgetLimits
 from ..agent.loop import CaseRun, run_case
 from ..agent.replay import FixtureDrift, ReplayFixture, ReplayToolInvoker, ScriptedModelClient
 from ..contracts.case import EvalCase
@@ -32,7 +32,7 @@ async def run_replay(
 
     try:
         return await run_case(case, model, tools, budget, fixture.oracle, clock=clock)
-    except (BudgetExceeded, FixtureDrift) as exc:
+    except FixtureDrift as exc:
         return _failed_run(case, str(exc))
 
 

@@ -53,6 +53,12 @@ class ModelRequest:
 
 
 class ModelClient(Protocol):
+    """One model turn.
+
+    A turn carries at most one tool call. Parallel tool calls are disabled by contract; a live
+    provider must set ``parallel_tool_calls=false`` rather than silently dropping extra calls.
+    """
+
     async def next_turn(self, request: ModelRequest) -> ModelTurn: ...
 
 

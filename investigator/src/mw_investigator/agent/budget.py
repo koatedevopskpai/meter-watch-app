@@ -49,6 +49,10 @@ class Budget:
     def elapsed_seconds(self) -> float:
         return self._clock() - self._started
 
+    @property
+    def remaining_seconds(self) -> float:
+        return max(0.0, self.limits.max_wall_seconds - self.elapsed_seconds)
+
     def check_before_step(self, usage: Usage) -> None:
         if usage.steps >= self.limits.max_steps:
             raise BudgetExceeded("steps")

@@ -7,6 +7,7 @@ from mw_investigator.contracts.oracle import OracleAnomaly, OracleSnapshot
 from mw_investigator.eval.scoring import (
     AnswerNumber,
     Evidence,
+    answer_contains,
     expected_literals,
     extract_numbers,
     score_case,
@@ -182,3 +183,31 @@ def test_portfolio_counts_are_expected() -> None:
     oracle = OracleSnapshot(propertyCount=3, meterCount=7)
 
     assert expected_literals(case, oracle) == ["3", "7"]
+
+
+def test_numeric_literals_match_on_boundaries() -> None:
+    assert not answer_contains("15", "5")
+    assert not answer_contains("13", "3")
+    assert answer_contains("1,880 kWh", "1880")
+    assert answer_contains("+23.1%", "23.1")
+
+
+def test_a_percentage_from_two_separate_tool_results_is_not_grounded() -> None:
+    evidence = Evidence.from_tool_results([{"value": 100}, {"value": 120}], "q")
+
+    assert not evidence.is_grounded(AnswerNumber(raw="20%", value=20.0, is_percent=True))
+
+
+def test_a_percentage_from_two_items_is_not_grounded() -> None:
+    evidence = Evidence.from_tool_results(
+        [{"items": [{"value": 100}, {"value": 120}]}],
+        "q",
+    )
+
+    assert not evidence.is_grounded(AnswerNumber(raw="20%", value=20.0, is_percent=True))
+
+
+def test_a_percentage_from_one_item_is_grounded() -> None:
+    evidence = Evidence.from_tool_results([{"previous": 100, "latest": 120}], "q")
+
+    assert evidence.is_grounded(AnswerNumber(raw="20%", value=20.0, is_percent=True))

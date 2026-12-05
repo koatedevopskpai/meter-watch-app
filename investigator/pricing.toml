@@ -1,0 +1,4 @@
+# Placeholder rates, checked 2026-12-05. Verify against the provider pricing page before a live run.
+[models."gpt-4o-mini"]
+input_per_mtok = 0.15
+output_per_mtok = 0.60

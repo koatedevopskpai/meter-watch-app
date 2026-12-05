@@ -13,6 +13,7 @@ from ..gateway.client import READ_TOOLS
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _LIST_MARKER = re.compile(r"(?<!\w)\d+[.)]\s")
 _NUMBER = re.compile(r"(?<![A-Za-z0-9_.-])[-+]?\d[\d,]*(?:\.\d+)?%?")
+_NUMERIC_LITERAL = re.compile(r"^[+-]?\d[\d,]*(?:\.\d+)?$")
 
 DEGRADED_STOP_REASONS = frozenset({"tool_limit", "invalid_response", "budget"})
 
@@ -51,27 +52,60 @@ def _is_year(raw: str, value: float) -> bool:
 
 
 class Evidence:
-    """Numbers the model actually saw: tool results plus the question."""
+    """Numbers the model actually saw, grouped by the tool item that carried them.
 
-    def __init__(self, numbers: Iterable[float]) -> None:
-        self._numbers = list(numbers)
+    A derived percentage must use two numbers from the same group; otherwise every pair of numbers
+    from unrelated tool results could make a made-up percentage look grounded.
+    """
+
+    def __init__(self, groups: list[list[float]]) -> None:
+        self._groups = groups
+        self._all = [number for group in groups for number in group]
 
     @classmethod
     def from_tool_results(cls, results: Iterable[Any], question: str) -> Evidence:
-        numbers: list[float] = []
+        groups: list[list[float]] = []
         for result in results:
-            _collect(result, numbers)
-        numbers.extend(number.value for number in extract_numbers(question))
-        return cls(numbers)
+            groups.extend(_groups(result))
+        groups.extend([number.value] for number in extract_numbers(question))
+        return cls(groups)
 
     def is_grounded(self, number: AnswerNumber) -> bool:
-        if any(_close(value, number.value) for value in self._numbers):
+        if any(_close(value, number.value) for value in self._all):
             return True
-        return number.is_percent and any(
+        if not number.is_percent:
+            return False
+        return any(
             _derives(first, second, number.value)
-            for first in self._numbers
-            for second in self._numbers
+            for group in self._groups
+            for first in group
+            for second in group
         )
+
+
+def _groups(value: Any) -> list[list[float]]:
+    if isinstance(value, list):
+        return [group for item in value for group in _groups(item)]
+    if isinstance(value, dict):
+        groups: list[list[float]] = [[]]
+        for item in value.values():
+            if isinstance(item, (dict, list)):
+                groups.extend(_groups(item))
+            else:
+                groups[0].extend(_numbers(item))
+        return [group for group in groups if group]
+    numbers = _numbers(value)
+    return [numbers] if numbers else []
+
+
+def _numbers(value: Any) -> list[float]:
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, (int, float)):
+        return [float(value)]
+    if isinstance(value, str):
+        return [number.value for number in extract_numbers(value)]
+    return []
 
 
 def _close(first: float, second: float) -> bool:
@@ -85,24 +119,6 @@ def _derives(first: float, second: float, percent: float) -> bool:
         abs((first / second - 1.0) * 100.0 - percent) <= 0.15
         or abs((second / first - 1.0) * 100.0 - percent) <= 0.15
     )
-
-
-def _collect(value: Any, numbers: list[float]) -> None:
-    if isinstance(value, bool):
-        return
-    if isinstance(value, (int, float)):
-        numbers.append(float(value))
-        return
-    if isinstance(value, str):
-        numbers.extend(number.value for number in extract_numbers(value))
-        return
-    if isinstance(value, dict):
-        for item in value.values():
-            _collect(item, numbers)
-        return
-    if isinstance(value, (list, tuple)):
-        for item in value:
-            _collect(item, numbers)
 
 
 def expected_literals(case: EvalCase, oracle: OracleSnapshot) -> list[str]:
@@ -146,7 +162,19 @@ def _format_number(value: float) -> str:
 
 
 def answer_contains(answer: str, literal: str) -> bool:
+    target = _literal_number(literal)
+    if target is not None:
+        return any(abs(number.value - target) <= 0.001 for number in extract_numbers(answer))
     return literal.replace(",", "").casefold() in answer.replace(",", "").casefold()
+
+
+def _literal_number(literal: str) -> float | None:
+    if not _NUMERIC_LITERAL.fullmatch(literal.strip()):
+        return None
+    try:
+        return float(literal.replace(",", ""))
+    except ValueError:
+        return None
 
 
 def score_case(
@@ -158,6 +186,7 @@ def score_case(
     tool_names: list[str],
     tool_results: Iterable[Any],
     oracle: OracleSnapshot,
+    stop_detail: str | None = None,
     duration_ms: int = 0,
     steps: int = 0,
     prompt_tokens: int = 0,
@@ -240,6 +269,9 @@ def score_case(
             detail=f"degraded stop reason: {stop_reason}" if degraded else stop_reason,
         )
     )
+
+    if stop_detail is not None:
+        checks.append(CheckResult(name="budget", passed=False, detail=stop_detail))
 
     return CaseResult(
         caseId=case.id,

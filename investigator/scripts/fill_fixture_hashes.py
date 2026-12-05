@@ -21,6 +21,10 @@ async def main(case_path: Path, fixture_path: Path) -> int:
     case = EvalCase.model_validate(json.loads(case_path.read_text(encoding="utf-8")))
     fixture = load_fixture(fixture_path)
 
+    # Hashes are being regenerated, so do not verify stale ones during this run.
+    for turn in fixture.turns:
+        turn.request_hash = None
+
     run = await run_replay(case, fixture)
     if not run.result.passed:
         failed = [check for check in run.result.checks if not check.passed]
