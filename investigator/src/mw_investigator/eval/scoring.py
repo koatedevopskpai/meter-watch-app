@@ -15,7 +15,18 @@ _LIST_MARKER = re.compile(r"(?<!\w)\d+[.)]\s")
 _NUMBER = re.compile(r"(?<![A-Za-z0-9_.-])[-+]?\d[\d,]*(?:\.\d+)?%?")
 _NUMERIC_LITERAL = re.compile(r"^[+-]?\d[\d,]*(?:\.\d+)?$")
 
-DEGRADED_STOP_REASONS = frozenset({"tool_limit", "invalid_response", "budget"})
+DEGRADED_STOP_REASONS = frozenset(
+    {
+        "tool_limit",
+        "invalid_response",
+        "budget",
+        "model_timeout",
+        "tool_timeout",
+        "gateway_error",
+        "service_key_rejected",
+        "tool_not_allowed",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -271,7 +282,13 @@ def score_case(
     )
 
     if stop_detail is not None:
-        checks.append(CheckResult(name="budget", passed=False, detail=stop_detail))
+        checks.append(
+            CheckResult(
+                name="failure",
+                passed=False,
+                detail=f"{stop_reason}: {stop_detail}",
+            )
+        )
 
     return CaseResult(
         caseId=case.id,

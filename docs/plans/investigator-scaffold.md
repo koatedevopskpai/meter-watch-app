@@ -12,7 +12,7 @@
 - [x] P1.1 Python scaffold and CLI
 - [x] P1.2 migration, grants and local bootstrap
 - [x] P1.3 gateway client
-- [x] P1.4a single-agent loop, budget, timeouts and pricing
+- [x] P1.4a single-agent loop, budget, timeouts, gateway failures and pricing
 - [ ] P1.4b case-store step/event writes
 - [x] P1.5 scoring port
 - [ ] P1.6 30 cases and seed contract (3 replay cases exist)

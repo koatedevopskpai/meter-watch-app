@@ -69,6 +69,22 @@ jobs:
   investigator:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: investigator
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d investigator"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      INVESTIGATOR_TEST_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:5432/investigator
+      INVESTIGATOR_TEST_APP_URL: postgresql://investigator_app:localdev@127.0.0.1:5432/investigator
     defaults:
       run:
         working-directory: investigator
@@ -83,11 +99,17 @@ jobs:
       - name: Sync
         run: uv sync --frozen --python 3.12
 
+      - name: Bootstrap test database
+        run: uv run python scripts/bootstrap_ci_db.py
+
       - name: Lint
         run: uv run ruff check .
 
       - name: Test (no database)
         run: uv run pytest -m "not db"
+
+      - name: Test (database grants)
+        run: uv run pytest -m db
 
       - name: Validate case contracts
         run: uv run mw-investigator validate cases/*.json

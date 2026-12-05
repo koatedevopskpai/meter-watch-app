@@ -22,3 +22,6 @@ def test_an_unknown_model_fails_loudly() -> None:
 
     with pytest.raises(PricingError):
         pricing.cost_usd("not-a-configured-model", 1, 1)
+
+    with pytest.raises(PricingError):
+        pricing.require("not-a-configured-model")

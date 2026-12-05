@@ -163,6 +163,8 @@ Phases 0–4 before multi-agent. Phase 1 is a CLI, not a web service.
 - The sidecar is not reachable cross-app; deployed live runs use the gateway.
 - The model contract allows one tool call per turn. Parallel tool calls are disabled; a live provider
   must set `parallel_tool_calls=false` rather than silently dropping extra calls.
+- Plain non-percent numbers ground against any number in the tool results, not a named field; the
+  percentage rule is item-scoped. Field-aware grounding is a later refinement.
 - The rate limiter is per replica; N replicas multiply the service cap.
 - `GET /tools` and the REST oracle reads stay on the public IP bucket. The service key is sent only
   on `invoke`, so those calls can share an address under internal ingress. Acceptable at 30 cases;
