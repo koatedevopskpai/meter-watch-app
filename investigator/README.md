@@ -76,10 +76,11 @@ so the live denominator is 27 should-pass + 8 applicable controls. Live controls
 a control passing does not fail the run. The first committed run (`gpt-4o-mini`, 36 cases) is
 [docs/evidence/investigator/live/run-1](../docs/evidence/investigator/live/run-1/README.md), with a
 re-score under the new contract in
-[rescored/](../docs/evidence/investigator/live/run-1/rescored/rescored.md). The first clean
-three-run baseline (17–20/27) and the duplicate-guard after baseline (21–22/27) are in
-[docs/evidence/investigator/live/baseline](../docs/evidence/investigator/live/baseline/README.md)
-and [baseline-after](../docs/evidence/investigator/live/baseline-after/README.md).
+[rescored/](../docs/evidence/investigator/live/run-1/rescored/rescored.md). The three live
+baselines (before 17–20/27, after guard 21–22/27, post-scorer 21–22/27) are in
+[baseline](../docs/evidence/investigator/live/baseline/README.md),
+[baseline-after](../docs/evidence/investigator/live/baseline-after/README.md) and
+[baseline-post-scorer](../docs/evidence/investigator/live/baseline-post-scorer/README.md).
 
 ## Local case store
 
