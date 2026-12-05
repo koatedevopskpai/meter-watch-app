@@ -42,3 +42,10 @@ Thumbs.db
 # Eval harness output
 eval-report/
 artifacts/
+
+# Python (Investigator)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/

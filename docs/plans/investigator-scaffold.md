@@ -1,9 +1,21 @@
 # Investigator scaffold
 
-- Status: draft for approval; **no code written**
+- Status: phase 1 in progress. Contract, case-store migration and gateway client implemented; loop,
+  replay and eval next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
 - Surface: CLI + library in phase 1. The HTTP API and web UI arrive with approvals in phase 4.
+
+## 0. Progress
+
+- [x] P0.3 case/report JSON Schemas
+- [x] P1.1 Python scaffold and CLI
+- [x] P1.2 migration, grants and local bootstrap
+- [x] P1.3 gateway client
+- [ ] P1.4 single-agent loop
+- [ ] P1.5 scoring port
+- [ ] P1.6 30 cases and seed contract
+- [ ] P1.7 baseline report and CI replay
 
 ## 1. Decisions
 

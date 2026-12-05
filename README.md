@@ -520,6 +520,8 @@ meter-watch-app/
   web/                         React + TypeScript + Vite console, nginx template
   mcp/MeterWatch.Mcp/          .NET 8 MCP server (stdio + internal JSON-RPC HTTP)
   mcp/MeterWatch.Mcp.Tests/    Protocol, schema and stdio transport tests
+  evals/                       .NET eval harness (fixtures, replay, live runner)
+  investigator/                Python Investigator scaffold (contract, case store, gateway client)
   tests/e2e/                   Playwright console, write, a11y and responsive checks
   infra/terraform/environments/demo/
                                VNet, private PostgreSQL, Container Apps, ACR, Key Vault

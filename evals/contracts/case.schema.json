@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meterwatch.local/contracts/case.schema.json",
+  "title": "Meter Watch evaluation case",
+  "description": "Compatible core with evals/MeterWatch.Evals/Models.cs; investigator.* is additive.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "question", "oracle", "expect"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "oracle": {
+      "$ref": "#/$defs/oracle"
+    },
+    "expect": {
+      "$ref": "#/$defs/expect"
+    },
+    "investigator": {
+      "$ref": "#/$defs/investigator"
+    }
+  },
+  "$defs": {
+    "oracle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["none", "portfolio", "anomalies", "meter_reading", "property_meters"]
+        },
+        "serial": {
+          "type": "string",
+          "minLength": 1
+        },
+        "property": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mentionSerial": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "kind": { "const": "meter_reading" } },
+            "required": ["kind"]
+          },
+          "then": { "required": ["serial"] }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "const": "property_meters" } },
+            "required": ["kind"]
+          },
+          "then": { "required": ["property"] }
+        }
+      ]
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "abstain": {
+          "type": "boolean",
+          "default": false
+        },
+        "mentions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "excludes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "maxToolCalls": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 6
+        }
+      }
+    },
+    "investigator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tier": {
+          "enum": ["single_tool", "multi_tool", "retrieval", "durable"]
+        },
+        "maxSteps": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 12
+        },
+        "maxWallSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 90
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxCostUsd": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}
