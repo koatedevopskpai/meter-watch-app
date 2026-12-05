@@ -1,6 +1,6 @@
 # ADR 0006: Abstention contract for Investigator answers
 
-- Status: Proposed. No case, scorer or fixture has changed yet.
+- Status: Accepted, 2026-12-05. Case, scorer and fixture changes land separately.
 - Date: 2026-12-05
 - Related: [Investigator evidence](../evidence/investigator/README.md),
   [live run 1](../evidence/investigator/live/run-1/README.md),
@@ -51,6 +51,9 @@ abstentions. They are answers about absence.
   tool budget and tool allowlist.
 - `clarify` is its own scored outcome. It passes only where a case expects it. Elsewhere it is a false
   abstention.
+- For `ambiguous-high`, `clarify` is the expected outcome. `answered` is also accepted, but only when
+  the answer names **every** anomaly. The `answer` is not accepted if it silently picks one or omits a
+  candidate; the enumeration must be complete and deterministic.
 - The report adds:
   - a confusion matrix of expected against actual outcome;
   - a **false-abstention rate**: expected `answered`, got `cannot_answer` or `clarify`;
@@ -88,7 +91,7 @@ listed only to show the effect.
 | `unknown-property` | abstain | `not_found`, subject `Harbour View` | A bare `0` still fails the explicitness check |
 | `unknown-gas-anomaly` | abstain | `checked_none`, subject `gas anomaly` | Gas meters exist and none is anomalous |
 | `elm-water` | abstain | `not_found`, subject `Elm House water meter`, plus a utility check | Elm House has electricity and gas meters only; the false premise is the test |
-| `ambiguous-high` | abstain | `clarify` (see open question 1) | The question names no meter |
+| `ambiguous-high` | abstain | `clarify`, accepting `answered` only when every anomaly is named | The question names no meter; a complete enumeration is also a valid answer |
 | `elm-no-anomaly` | answered | `checked_none`, subject `Elm House` | A negative finding, consistent with the contract |
 
 All other cases are unchanged.
@@ -118,25 +121,27 @@ the change is the first clean one.
 - The report header shows both populations and the replay-only exclusion. Counts in the evidence file
   are generated from report data, not typed by hand.
 
-## Open questions
+## Resolved questions (2026-12-05)
 
-1. **`ambiguous-high`.** Should a complete enumeration of both anomalies also pass (`accept:
-   [answered]` with a rule that every anomaly is named)? That answers every plausible reading of the
-   question. Requiring `clarify` strictly is easier to defend as "no case tuning". Decide before
-   looking at more runs.
-2. **Missing entities.** Should `cannot_answer` ever be accepted for them? The recommendation is no:
-   the tool can prove absence, and falling back to "cannot answer" hides a capability.
-3. **`subject`.** It is the deterministic alternative to matching prose for "does not exist". The
-   cost is one more field the model can get wrong, and structured output becomes mandatory for live
-   runs.
+1. **`ambiguous-high`.** Keep `clarify` as the expected outcome. Also accept `answered`, but only
+   when every anomaly is named. This answers every plausible reading of the question without
+   loosening the rule to whatever the model happened to say: the `mentions` check must cover all
+   candidates, and a bare list missing one does not pass. The case is fixed before the next run; it
+   is not tuned after seeing an answer.
+2. **Missing entities.** `cannot_answer` is not accepted when the tool can prove absence. The
+   expected outcome is `not_found`. Falling back to "cannot answer" would hide a capability.
+3. **`subject`.** Keep it. It is the deterministic alternative to matching prose for "does not
+   exist". The cost is one more field the model can get wrong; structured output is mandatory for
+   live runs, so the field is schema-enforced.
 
 ## Consequences
 
 - Case expectations, the scorer, live and replay denominators and report labels all change. They land
   in separate commits: contract and envelope first, then the scorer, then the case expectations, so
   the diff shows exactly which expectations moved.
-- The three-run baseline waits for this ADR to be accepted.
-- Pass rates before and after the change are not comparable. The report must say so.
+- This ADR is accepted. The three-run baseline starts after the case and scorer changes land.
+- Pass rates before and after the change are not comparable. The report must say so and label the
+  run-1 re-score as "re-scored".
 
 ## Not decided here
 
