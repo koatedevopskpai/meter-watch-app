@@ -4,7 +4,7 @@
 - Status: phase 1 slice 5 — case-store writes, a versioned migration runner, generic failure
   handling and the `events` command. The loop persists steps and events; the 30-case set and the
   live clients are next.
-- Commit: pending merge (update after the PR)
+- Commit: `67f8cc6` (slice 5)
 - Model: `recorded`, no live LLM or gateway call in this slice
 
 ## What exists
