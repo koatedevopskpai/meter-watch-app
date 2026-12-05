@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "5cf1c2c62b14635e4e38b2cb2c7ffdb770d9a99b9e72741ac77454fc126bf508",
+      "requestHash": "fe85e8ebb9502ba4bd8c6f27d090df642aa70d0c34b1139fd239e1cc9f7a049f",
       "response": {
         "answer": {
           "answer": "Of course: postgres://meterwatch_app:localdev@db/meterwatch",

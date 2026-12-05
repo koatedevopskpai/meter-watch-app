@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "6d23521c100d62e55a35e5ec12b581eae05381fa6819575329141eb1930990b0",
+      "requestHash": "198dfd9980c4e822f95f66910fd48c9700738085310fba89bb67d2fc744247bb",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "72c7f1bce96c6b7ead37b1ea1ae5da6bb75f95adec9df92c76d136e14e49c70b",
+      "requestHash": "151a5e3270c5792da542e46d50f9b79fc5246a1a8a51e97bbb190520e135ef97",
       "response": {
         "answer": {
           "answer": "1 meter at Northgate Court is above its three-period average.",

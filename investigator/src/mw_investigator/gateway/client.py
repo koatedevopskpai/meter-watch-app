@@ -144,6 +144,22 @@ class GatewayClient:
                     detail=self._safe_detail(response),
                 )
 
+            if response.status_code in {
+                httpx.codes.BAD_REQUEST,
+                httpx.codes.NOT_FOUND,
+                httpx.codes.CONFLICT,
+                httpx.codes.UNPROCESSABLE_ENTITY,
+            }:
+                return ToolResult(
+                    tool=name,
+                    is_error=True,
+                    duration_ms=0,
+                    result={
+                        "error": self._safe_detail(response)
+                        or f"the gateway returned {response.status_code}"
+                    },
+                )
+
             raise GatewayError(
                 f"The gateway returned {response.status_code}.",
                 status=response.status_code,

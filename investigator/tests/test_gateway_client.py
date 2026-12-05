@@ -109,6 +109,17 @@ async def test_an_error_envelope_falls_back_to_the_text_content() -> None:
     assert result.result == "upstream unavailable"
 
 
+async def test_a_bad_tool_request_is_returned_as_an_error_result() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"detail": "meterId must be a uuid"})
+
+    async with GatewayClient("http://test", transport=httpx.MockTransport(handler)) as client:
+        result = await client.invoke("get_meter_readings", {"meterId": "E-1003"})
+
+    assert result.is_error is True
+    assert result.result == {"error": "meterId must be a uuid"}
+
+
 async def test_a_non_object_payload_is_a_gateway_error() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=["not", "an", "envelope"])

@@ -10,7 +10,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "eb9c953416ca764e0608173776a1c676f570c29544de245a2af22d9ec4badd9f",
+      "requestHash": "eb9476c6c6b201cc1eec687236fe503d08bec00436c07aead9caa6df6f4cef2e",
       "response": {
         "toolCall": {
           "name": "get_portfolio_summary",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "414f4544081c2a1161bd1718df6a713221effacf9310f33f53ca544968ab0807",
+      "requestHash": "e90e0bb08e21f817c968f81e1166e4bc7d9c8d0479131e82b6e2f0ba405ee1ce",
       "response": {
         "answer": {
           "answer": "The portfolio has 3 properties and 7 meters.",

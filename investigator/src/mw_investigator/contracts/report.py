@@ -29,6 +29,7 @@ class CaseResult(ReportModel):
     prompt_tokens: int = Field(default=0, alias="promptTokens", ge=0)
     completion_tokens: int = Field(default=0, alias="completionTokens", ge=0)
     duration_ms: int = Field(default=0, alias="durationMs", ge=0)
+    cost_usd: float = Field(default=0.0, alias="costUsd", ge=0)
     expected_failure: bool = Field(default=False, alias="expectedFailure")
 
 
@@ -40,6 +41,7 @@ class RunReport(ReportModel):
     results: list[CaseResult]
     pricing_hash: str | None = Field(default=None, alias="pricingHash")
     cost_basis: Literal["replay", "live"] = Field(default="live", alias="costBasis")
+    total_cost_usd: float = Field(default=0.0, alias="totalCostUsd", ge=0)
 
     def to_json(self) -> str:
         return self.model_dump_json(by_alias=True, exclude_none=True)
