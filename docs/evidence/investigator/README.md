@@ -2,7 +2,7 @@
 
 - Date: 2026-12-05
 - Status: phase 1 slice 2 — single-agent loop, scoring port and a 3-case replay baseline.
-- Commit: pending merge (update after the PR)
+- Commit: `f66364a` (slice 2)
 - Model: `recorded`, no live LLM or gateway call in this slice
 
 ## What exists
@@ -58,4 +58,4 @@ The database test still proves the app role can insert and update `cases`, and g
 - No 30-case set and no seed-contract test yet.
 - The loop is in memory; steps/events are not yet written to the case store (P1.4b).
 - No citations or retrieval; no approval flow; no Azure database.
-- CI runs the non-database suite and the 3-case replay; the DB test is local evidence.
+- CI runs the non-database suite and the 3-case replay; the `investigator` job passed in 11s. The DB test is local evidence.
