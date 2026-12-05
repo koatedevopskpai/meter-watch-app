@@ -27,6 +27,7 @@
 - [x] P1.12 first clean three-run live baseline at temperature 0
 - [x] P1.13 duplicate-call guard, budget nudge and visible skipped checks
 - [x] P1.14 before/after three-run baseline for the guard/nudge
+- [x] P1.15 number-word and non-reading utility scorer fixes; post-scorer baseline
 
 ## 1. Decisions
 
@@ -386,6 +387,7 @@ No model key. `test_seed_contract.py` checks case serials/names against `fixture
 | P1.12 | Three live runs at temperature 0 | Range and per-case stability recorded; first clean baseline |
 | P1.13 | Duplicate-call guard, one-call-left nudge and visible skipped checks | Repeated calls are bounded; before/after baseline pair reported |
 | P1.14 | Repeat the three-run baseline after the guard | Side-by-side range: 17–20 vs 21–22; two scorer precision issues recorded |
+| P1.15 | Number-word and non-reading utility scorer fixes | Post-scorer range 21–22; targeted cases pass; remaining failures are answer selection |
 
 ### Case coverage (P1.6)
 

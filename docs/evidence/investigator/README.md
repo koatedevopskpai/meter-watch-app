@@ -1,9 +1,10 @@
 # Investigator evidence
 
 - Date: 2026-12-05
-- Status: phase 1 replay baseline, the accepted outcome contract, the first clean live baseline and the
-  duplicate-call guard baseline are complete. The next steps are the two scorer precision fixes
-  found in the after runs and #81, then retrieval/planner.
+- Status: phase 1 replay baseline, the accepted outcome contract, the first clean live baseline, the
+  duplicate-call guard baseline and the post-scorer baseline are complete. The next step is the
+  answer-selection/contract wording for the remaining failures, then provider limit and the
+  retrieval/planner or durable-approval decision.
 - Replay commit: `4b9f297` (captured fixtures and negative controls)
 - Live commit: `7ead909` (merged as `6e95680`) (live model and REST oracle)
 - Hardening commit: `836d04d` (structured output, field-aware utility check, replay-only control filter)
@@ -11,6 +12,8 @@
 - Clean baseline (before): [live/baseline/README.md](live/baseline/README.md), three runs at `20537e9`
 - Guard/nudge baseline (after): [live/baseline-after/README.md](live/baseline-after/README.md),
   three runs at `7fddaaf`
+- Post-scorer baseline: [live/baseline-post-scorer/README.md](live/baseline-post-scorer/README.md),
+  three runs at `8058ef9`
 - Contract: [ADR 0006](../adr/0006-abstention-contract.md), Accepted and implemented
 - Models: `recorded` for replay; `gpt-4o-mini` for the live runs
 
@@ -76,7 +79,7 @@
 
 ```text
 uv run ruff check .                    -> All checks passed
-uv run pytest -m "not db"              -> 152 passed, 4 deselected
+uv run pytest -m "not db"              -> 154 passed, 4 deselected
 uv run pytest -m db                    -> 4 passed (local PostgreSQL 16 and the CI service)
 uv run mw-investigator eval --mode replay
                                        -> 36/36 cases as expected
@@ -216,6 +219,29 @@ The five stable failures are answer selection/contract adherence; two of the obs
 (`anomaly-northgate-count` word-number and `anomaly-property-meters` non-reading utility check) are
 scorer precision issues, listed for follow-up.
 
+## Post-scorer baseline
+
+Full detail: [live/baseline-post-scorer/README.md](live/baseline-post-scorer/README.md).
+
+The two scorer issues were fixed at `8058ef9`, and the same three runs were repeated. This is a
+**fresh baseline, not a re-score**: the two affected transcripts from the guard runs were pruned, so
+they could not be re-scored exactly. The post-scorer retention set keeps both.
+
+| Metric | Before guard | After guard | Post-scorer |
+|---|---|---|---|
+| Should-pass range | 17–20/27 | 21–22/27 | **21–22/27** |
+| Grounded | 62/62 | 98/98 | **56/56** |
+| Controls | 4/8 | 6/8 | **6/8** |
+| False abstentions | 3–5/16 | 0/16 | 0–1/16 |
+| False answers | 1/9 | 2/9 | 2/9 |
+| Cost | $0.079867 | $0.067453 | **$0.066449** |
+
+Both targeted cases now pass all three runs: `anomaly-northgate-count` and
+`anomaly-property-meters`. The range did not move because `unknown-meter` moved from passing to
+failing in all three post-scorer runs and `anomaly-baseline` became flaky. The scorer gained no
+model improvement; the real remaining failures are `elm-no-anomaly`, `elm-water`, `unknown-meter`,
+`wrong-site-e1002` and `wrong-site-e1003`.
+
 ## What the evidence proves
 
 - The replay harness and its 36 cases are stable: 27/27 should-pass and 9/9 controls behave as
@@ -230,9 +256,9 @@ scorer precision issues, listed for follow-up.
 
 ## Not verified
 
-- One live model and two three-run baselines: `gpt-4o-mini` at temperature 0, before 17–20/27 and
-  after 21–22/27. This is not a model comparison or a stable quality score. The old run's 17/27 and
-  its 15/27 re-score are historical, not part of either range.
+- One live model and three three-run baselines: `gpt-4o-mini` at temperature 0, before 17–20/27,
+  after guard 21–22/27 and post-scorer 21–22/27. This is not a model comparison or a stable quality
+  score. The old run's 17/27 and its 15/27 re-score are historical, not part of these ranges.
 - No judge model. Scoring is deterministic; a support/refusal judge is a later phase.
 - The strict JSON envelope is intentional. Structured output makes numeric and prose answers unlikely
   on a supporting provider, but the parser still rejects them as contract failures.

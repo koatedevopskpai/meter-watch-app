@@ -177,8 +177,10 @@ Phases 0–4 before multi-agent. Phase 1 is a CLI, not a web service.
 - The duplicate-call guard and one-call-left nudge are harness changes, so the next live baseline is
   an "after" for that range, not a continuation of it.
 - The after baseline at `7fddaaf` is 21–22/27, with 0/16 false abstentions and 2/9 false answers.
-  Two remaining failures are scorer precision issues: "one" vs `1`, and a utility check on a
-  non-reading question. They are queued before the next baseline.
+- The two scorer precision issues (`one` vs `1`, and a utility check on a non-reading question) were
+  fixed at `8058ef9`. The post-scorer baseline is also 21–22/27: both targeted cases now pass, but
+  `unknown-meter` regressed and `anomaly-baseline` became flaky. The scorer gained no model
+  improvement. The next step is the answer-selection/contract wording, not another scorer change.
 - The old run's 17/27 and its 15/27 re-score are historical and not comparable to the clean range.
 - `subject` is schema-enforced in live mode, but the replay fixtures and the old run predate it.
 - The public demo is replay-only; kill/resume evidence comes from CI.

@@ -116,7 +116,7 @@ def test_live_evidence_counts_match_the_report() -> None:
 
 def test_baseline_evidence_counts_match_the_three_reports() -> None:
     repo = Path(__file__).resolve().parents[2]
-    for name in ("baseline", "baseline-after"):
+    for name in ("baseline", "baseline-after", "baseline-post-scorer"):
         base = repo / "docs" / "evidence" / "investigator" / "live" / name
         text = (base / "README.md").read_text(encoding="utf-8")
         reports = [
