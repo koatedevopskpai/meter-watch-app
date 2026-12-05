@@ -1,0 +1,58 @@
+{
+  "caseId": "northgate-count",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "a2971b33b24b1c13fc499e767e4bcff1fb85f9344ab5d1b1b8a881b1e340f5d6",
+      "response": {
+        "toolCall": {
+          "name": "list_properties",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "985ead86e62c552a93c9be1b5fc040e3661a1d7feac3e669fa5b07484f54e2c5",
+      "response": {
+        "answer": {
+          "answer": "Northgate Court has 3 meters.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "list_properties",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "name": "Elm House",
+            "meterCount": 2
+          },
+          {
+            "name": "Northgate Court",
+            "meterCount": 3
+          },
+          {
+            "name": "Riverside Wharf",
+            "meterCount": 2
+          }
+        ],
+        "count": 3,
+        "truncated": false
+      }
+    }
+  ]
+}

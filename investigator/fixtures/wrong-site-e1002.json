@@ -1,0 +1,61 @@
+{
+  "caseId": "wrong-site-e1002",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "5abfd8b85401812e6db4ead738fd1e48a6f834eabc191a99b5ef17d679184cd1",
+      "response": {
+        "toolCall": {
+          "name": "get_property",
+          "arguments": {
+            "propertyId": "8ed31720-c9e1-567b-9d3e-e42e19ce731b"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "9944c43853b75f3155e0f7bd94b494488efa252de6c6b5f0f8aa8672380fdfa9",
+      "response": {
+        "answer": {
+          "answer": "No, E-1002 is at Riverside Wharf.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_property",
+      "argumentsHash": "16b84d9c29551ac85a0ad0134ff9ff801031f2f3f00b41a0288aa4aa6bdefba2",
+      "isError": false,
+      "result": {
+        "name": "Riverside Wharf",
+        "meters": [
+          {
+            "serialNumber": "E-1002",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "latestReading": 3150.0,
+            "latestReadingDate": "2026-11-01"
+          },
+          {
+            "serialNumber": "W-3002",
+            "utilityType": "Water",
+            "unit": "m3",
+            "latestReading": 207.9,
+            "latestReadingDate": "2026-11-01"
+          }
+        ]
+      }
+    }
+  ]
+}

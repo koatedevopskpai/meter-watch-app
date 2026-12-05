@@ -1,0 +1,19 @@
+{
+  "id": "riverside-meters",
+  "question": "How many meters does Riverside Wharf have, and what are their serials?",
+  "oracle": {
+    "kind": "property_meters",
+    "property": "Riverside Wharf"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "2"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

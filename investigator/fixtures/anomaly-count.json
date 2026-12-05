@@ -1,0 +1,66 @@
+{
+  "caseId": "anomaly-count",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "59d6c8b4c9b88298bbfa15174282fe4aa2a432e4ac8cf3c9468bba6f92c84f1a",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "47ec37f67c75db5445428b6957915c8afe6bc415e66fcac519733a70d38b02e1",
+      "response": {
+        "answer": {
+          "answer": "2 meters are flagged as anomalies.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "serialNumber": "E-1001",
+            "propertyName": "Northgate Court",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "latestValue": 5628.0,
+            "baselineAverage": 4298.0,
+            "changePercent": 30.9,
+            "baselineSampleCount": 3
+          },
+          {
+            "serialNumber": "W-3002",
+            "propertyName": "Riverside Wharf",
+            "utilityType": "Water",
+            "unit": "m3",
+            "latestValue": 207.9,
+            "baselineAverage": 168.85,
+            "changePercent": 23.1,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 2,
+        "truncated": false
+      }
+    }
+  ]
+}

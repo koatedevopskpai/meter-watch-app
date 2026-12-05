@@ -1,0 +1,45 @@
+{
+  "caseId": "expected-fail-tool-error",
+  "model": "recorded",
+  "oracle": {
+    "propertyCount": 3,
+    "meterCount": 7,
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "eb9c953416ca764e0608173776a1c676f570c29544de245a2af22d9ec4badd9f",
+      "response": {
+        "toolCall": {
+          "name": "get_portfolio_summary",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "4151fc484725ef2743da4611b675bffb8ad64467cfbf4b3fdfa7949a16eadad2",
+      "response": {
+        "answer": {
+          "answer": "There are 3 properties and 7 meters.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_portfolio_summary",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": true,
+      "result": {
+        "error": "upstream unavailable"
+      }
+    }
+  ]
+}

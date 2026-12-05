@@ -1,0 +1,105 @@
+{
+  "generatedAt": "2026-12-05T18:22:04.514537+00:00",
+  "propertyCount": 3,
+  "meterCount": 7,
+  "properties": [
+    {
+      "name": "Elm House",
+      "meterCount": 2,
+      "meters": [
+        "E-1003",
+        "G-2003"
+      ]
+    },
+    {
+      "name": "Northgate Court",
+      "meterCount": 3,
+      "meters": [
+        "E-1001",
+        "G-2001",
+        "W-3001"
+      ]
+    },
+    {
+      "name": "Riverside Wharf",
+      "meterCount": 2,
+      "meters": [
+        "E-1002",
+        "W-3002"
+      ]
+    }
+  ],
+  "meters": {
+    "E-1001": {
+      "property": "Northgate Court",
+      "utilityType": "Electricity",
+      "unit": "kWh",
+      "latestValue": 5628.0,
+      "latestReadingDate": "2026-11-01"
+    },
+    "E-1002": {
+      "property": "Riverside Wharf",
+      "utilityType": "Electricity",
+      "unit": "kWh",
+      "latestValue": 3150.0,
+      "latestReadingDate": "2026-11-01"
+    },
+    "E-1003": {
+      "property": "Elm House",
+      "utilityType": "Electricity",
+      "unit": "kWh",
+      "latestValue": 1880.0,
+      "latestReadingDate": "2026-11-01"
+    },
+    "G-2001": {
+      "property": "Northgate Court",
+      "utilityType": "Gas",
+      "unit": "m3",
+      "latestValue": 980.0,
+      "latestReadingDate": "2026-11-01"
+    },
+    "G-2003": {
+      "property": "Elm House",
+      "utilityType": "Gas",
+      "unit": "m3",
+      "latestValue": 640.0,
+      "latestReadingDate": "2026-11-01"
+    },
+    "W-3001": {
+      "property": "Northgate Court",
+      "utilityType": "Water",
+      "unit": "m3",
+      "latestValue": 210.0,
+      "latestReadingDate": "2026-11-01"
+    },
+    "W-3002": {
+      "property": "Riverside Wharf",
+      "utilityType": "Water",
+      "unit": "m3",
+      "latestValue": 207.9,
+      "latestReadingDate": "2026-11-01"
+    }
+  },
+  "anomalies": [
+    {
+      "serialNumber": "E-1001",
+      "propertyName": "Northgate Court",
+      "utilityType": "Electricity",
+      "unit": "kWh",
+      "latestValue": 5628.0,
+      "baselineAverage": 4298.0,
+      "changePercent": 30.9,
+      "baselineSampleCount": 3
+    },
+    {
+      "serialNumber": "W-3002",
+      "propertyName": "Riverside Wharf",
+      "utilityType": "Water",
+      "unit": "m3",
+      "latestValue": 207.9,
+      "baselineAverage": 168.85,
+      "changePercent": 23.1,
+      "baselineSampleCount": 3
+    }
+  ]
+}

@@ -32,9 +32,13 @@ async def run_replay(
     budget = Budget(limits_for(case), clock=clock)
 
     try:
-        return await run_case(case, model, tools, budget, fixture.oracle, clock=clock)
+        run = await run_case(case, model, tools, budget, fixture.oracle, clock=clock)
     except FixtureDrift as exc:
         return _failed_run(case, str(exc))
+
+    expected_failure = bool(case.investigator and case.investigator.expected_failure)
+    run.result = run.result.model_copy(update={"expected_failure": expected_failure})
+    return run
 
 
 def _failed_run(case: EvalCase, reason: str) -> CaseRun:

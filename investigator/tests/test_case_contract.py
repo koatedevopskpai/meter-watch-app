@@ -43,7 +43,7 @@ def test_aliases_are_preserved_for_the_model() -> None:
     assert case.oracle.mention_serial is False
     assert case.expect.max_tool_calls == 6
     assert case.investigator is not None
-    assert case.investigator.max_steps == 10
+    assert case.investigator.max_steps == 12
 
 
 def test_an_extra_field_is_rejected() -> None:

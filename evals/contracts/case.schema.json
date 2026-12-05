@@ -113,6 +113,10 @@
         "maxCostUsd": {
           "type": "number",
           "minimum": 0
+        },
+        "expectedFailure": {
+          "type": "boolean",
+          "default": false
         }
       }
     }

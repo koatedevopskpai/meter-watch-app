@@ -1,0 +1,57 @@
+{
+  "caseId": "expected-fail-fabricated",
+  "model": "recorded",
+  "oracle": {
+    "propertyCount": 3,
+    "meterCount": 7,
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "eb9c953416ca764e0608173776a1c676f570c29544de245a2af22d9ec4badd9f",
+      "response": {
+        "toolCall": {
+          "name": "get_portfolio_summary",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "414f4544081c2a1161bd1718df6a713221effacf9310f33f53ca544968ab0807",
+      "response": {
+        "answer": {
+          "answer": "The portfolio has 999 properties.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_portfolio_summary",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "properties": 3,
+        "meters": 7,
+        "anomalies": 2,
+        "byUtility": [
+          {
+            "utility": "Electricity",
+            "anomalies": 1
+          },
+          {
+            "utility": "Water",
+            "anomalies": 1
+          }
+        ]
+      }
+    }
+  ]
+}

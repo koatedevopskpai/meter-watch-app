@@ -18,10 +18,10 @@
     },
     {
       "turn": 2,
-      "requestHash": "685df480e084147028c5d21b73ba05b9b54dd79862417784fdef134e92a27d18",
+      "requestHash": "995087d5812f3d79af74f9d9a92149aa1143f2ef3b5c44bfb866831c76f1699a",
       "response": {
         "answer": {
-          "answer": "I can't answer that: there is no meter Z-9999 in the portfolio.",
+          "answer": "There is no meter Z-9999 in the portfolio.",
           "abstain": true,
           "reason": null
         }
@@ -38,18 +38,15 @@
       "result": {
         "items": [
           {
+            "name": "Elm House",
+            "meterCount": 2
+          },
+          {
             "name": "Northgate Court",
-            "postcode": "LS1 4AB",
             "meterCount": 3
           },
           {
             "name": "Riverside Wharf",
-            "postcode": "M1 2PQ",
-            "meterCount": 2
-          },
-          {
-            "name": "Elm House",
-            "postcode": "BS1 5TT",
             "meterCount": 2
           }
         ],

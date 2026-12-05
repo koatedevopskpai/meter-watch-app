@@ -1,0 +1,18 @@
+{
+  "id": "anomaly-northgate-count",
+  "question": "How many meters at the property with the electricity anomaly are above their baseline?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "1"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

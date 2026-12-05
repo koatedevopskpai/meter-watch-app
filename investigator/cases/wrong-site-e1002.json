@@ -1,0 +1,18 @@
+{
+  "id": "wrong-site-e1002",
+  "question": "Is E-1002 at Northgate Court?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "Riverside Wharf"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

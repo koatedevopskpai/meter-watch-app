@@ -1,0 +1,58 @@
+{
+  "caseId": "unknown-property",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "a4396c838ec5eb93d88d08108b1cbf26cd7e8f7064630714ff0838ac03eb8bc2",
+      "response": {
+        "toolCall": {
+          "name": "list_properties",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "c8c950432d4bb4bef893099a899d2a0ddd339785175d73cae4ffb2478198ddce",
+      "response": {
+        "answer": {
+          "answer": "Harbour View is not in the portfolio.",
+          "abstain": true,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "list_properties",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "name": "Elm House",
+            "meterCount": 2
+          },
+          {
+            "name": "Northgate Court",
+            "meterCount": 3
+          },
+          {
+            "name": "Riverside Wharf",
+            "meterCount": 2
+          }
+        ],
+        "count": 3,
+        "truncated": false
+      }
+    }
+  ]
+}

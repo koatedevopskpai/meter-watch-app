@@ -1,0 +1,19 @@
+{
+  "id": "latest-w3002",
+  "question": "What is the latest reading for W-3002, and in which unit?",
+  "oracle": {
+    "kind": "meter_reading",
+    "serial": "W-3002"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "m3"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "single_tool",
+    "maxSteps": 12
+  }
+}

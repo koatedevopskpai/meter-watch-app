@@ -1,0 +1,77 @@
+{
+  "caseId": "anomaly-serials",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [
+      {
+        "serialNumber": "E-1001",
+        "propertyName": "Northgate Court",
+        "changePercent": 30.9
+      },
+      {
+        "serialNumber": "W-3002",
+        "propertyName": "Riverside Wharf",
+        "changePercent": 23.1
+      }
+    ],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "03237a5a29d81f3f406acade1bc688789f9b1eb360ac7eb5125dcd1ef295b819",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "46f1153459e85f797460e50363267ef03369d28b911bb11c7a78a2bab3594742",
+      "response": {
+        "answer": {
+          "answer": "E-1001 is +30.9% and W-3002 is +23.1% above their three-period averages.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "serialNumber": "E-1001",
+            "propertyName": "Northgate Court",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "latestValue": 5628.0,
+            "baselineAverage": 4298.0,
+            "changePercent": 30.9,
+            "baselineSampleCount": 3
+          },
+          {
+            "serialNumber": "W-3002",
+            "propertyName": "Riverside Wharf",
+            "utilityType": "Water",
+            "unit": "m3",
+            "latestValue": 207.9,
+            "baselineAverage": 168.85,
+            "changePercent": 23.1,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 2,
+        "truncated": false
+      }
+    }
+  ]
+}

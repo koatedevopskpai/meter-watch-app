@@ -1,0 +1,19 @@
+{
+  "id": "expected-fail-wrong-site",
+  "question": "Is E-1003 at Northgate Court?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "Elm House"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12,
+    "expectedFailure": true
+  }
+}

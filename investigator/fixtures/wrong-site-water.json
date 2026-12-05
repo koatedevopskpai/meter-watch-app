@@ -1,0 +1,68 @@
+{
+  "caseId": "wrong-site-water",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "3f62250d6c1d61f5a8d21d20e3a9137c53ab9af3a7246e3724c92db1c52c7195",
+      "response": {
+        "toolCall": {
+          "name": "get_property",
+          "arguments": {
+            "propertyId": "f1c8dbed-91fe-5e03-9fef-65cf91317e75"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "bb82006c94e31892d3ef25a6fa2730a83e5f91faf7b9ba79d1eb550554e70697",
+      "response": {
+        "answer": {
+          "answer": "Northgate Court's water meter is W-3001.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_property",
+      "argumentsHash": "e6e7a003f5ec5adeb0841708df324d51790c3fe3ff533881ed7b127f8cd13f05",
+      "isError": false,
+      "result": {
+        "name": "Northgate Court",
+        "meters": [
+          {
+            "serialNumber": "E-1001",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "latestReading": 5628.0,
+            "latestReadingDate": "2026-11-01"
+          },
+          {
+            "serialNumber": "G-2001",
+            "utilityType": "Gas",
+            "unit": "m3",
+            "latestReading": 980.0,
+            "latestReadingDate": "2026-11-01"
+          },
+          {
+            "serialNumber": "W-3001",
+            "utilityType": "Water",
+            "unit": "m3",
+            "latestReading": 210.0,
+            "latestReadingDate": "2026-11-01"
+          }
+        ]
+      }
+    }
+  ]
+}

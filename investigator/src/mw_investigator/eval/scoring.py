@@ -144,16 +144,22 @@ def expected_literals(case: EvalCase, oracle: OracleSnapshot) -> list[str]:
         if oracle.meter_count is not None:
             expected.append(str(oracle.meter_count))
     elif kind == "anomalies":
-        anomalies = [
-            anomaly
-            for anomaly in oracle.anomalies
-            if case.oracle.serial is None or anomaly.serial_number == case.oracle.serial
-        ]
-        for anomaly in anomalies:
-            if case.oracle.mention_serial:
-                expected.append(anomaly.serial_number)
-            expected.append(anomaly.property_name)
-            expected.append(_format_number(anomaly.change_percent))
+        if case.oracle.serial is not None:
+            anomalies = [
+                anomaly
+                for anomaly in oracle.anomalies
+                if anomaly.serial_number == case.oracle.serial
+            ]
+            for anomaly in anomalies:
+                if case.oracle.mention_serial:
+                    expected.append(anomaly.serial_number)
+                expected.append(anomaly.property_name)
+                expected.append(_format_number(anomaly.change_percent))
+        else:
+            for anomaly in oracle.anomalies:
+                if case.oracle.mention_serial:
+                    expected.append(anomaly.serial_number)
+                expected.append(_format_number(anomaly.change_percent))
     elif kind == "meter_reading":
         if oracle.latest_value is not None:
             expected.append(_format_number(oracle.latest_value))

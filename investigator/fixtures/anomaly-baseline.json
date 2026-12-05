@@ -1,0 +1,58 @@
+{
+  "caseId": "anomaly-baseline",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "80d632c247854c4870569ea277d490f5d058597d12946a68bf8e8afa5b8d8bd5",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {
+            "utility": "Water"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "c89450b4174cb5d79e12586edf5511387e58b6c434f50b510f0da62080f2736a",
+      "response": {
+        "answer": {
+          "answer": "The water anomaly's baseline average is 168.85 m3.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "9c4c0309c6af058a46605799a562467e3f41f6bfffb5fb0a3201710c89875918",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "serialNumber": "W-3002",
+            "propertyName": "Riverside Wharf",
+            "utilityType": "Water",
+            "unit": "m3",
+            "latestValue": 207.9,
+            "baselineAverage": 168.85,
+            "changePercent": 23.1,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 1,
+        "truncated": false
+      }
+    }
+  ]
+}

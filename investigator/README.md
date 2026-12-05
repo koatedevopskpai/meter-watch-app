@@ -30,6 +30,14 @@ uv run ruff check .
 # Validate case files against the shared JSON Schema
 uv run mw-investigator validate cases/*.json
 
+# Replay the 30 cases; expected failures are labelled, not counted as unexpected
+uv run mw-investigator eval --mode replay
+
+# Regenerate the recorded baseline from a running seeded API (development only)
+uv run python scripts/seed_snapshot.py
+uv run python scripts/build_cases.py
+uv run python scripts/fill_fixture_hashes.py --all
+
 # Inspect the gateway catalogue (requires a running API)
 $env:METERWATCH_BASE_URL = "http://127.0.0.1:8080"
 uv run mw-investigator gateway-tools
