@@ -26,7 +26,7 @@ from .config import LlmSettings, Settings
 from .contracts.case import EvalCase
 from .contracts.report import CaseResult, RunReport
 from .eval.oracle import LiveOracle, LiveOracleError
-from .eval.report import write_report
+from .eval.report import false_rates, write_report
 from .eval.runner import GatewayToolInvoker, run_live, run_replay
 from .gateway.client import GatewayClient, GatewayError
 
@@ -184,6 +184,8 @@ def _write_transcripts(out: Path, runs: list[CaseRun], model: str) -> None:
                 "text": run.answer.text,
                 "abstain": run.answer.abstain,
                 "reason": run.answer.reason,
+                "outcome": run.answer.outcome,
+                "subject": run.answer.subject,
             },
             "result": run.result.model_dump(by_alias=True),
             "messages": [message.to_dict() for message in run.messages],
@@ -375,6 +377,8 @@ async def _eval_live_async(args: argparse.Namespace) -> int:
         print("no cases were run", file=sys.stderr)
         return 2
 
+    results = [run.result for run in runs]
+    false_abstentions, _, false_answers, _ = false_rates(results)
     report = RunReport(
         mode="live",
         generated_at=datetime.now(UTC),
@@ -383,7 +387,9 @@ async def _eval_live_async(args: argparse.Namespace) -> int:
         cost_basis="live",
         pricing_hash=_pricing_hash(),
         total_cost_usd=total_cost,
-        results=[run.result for run in runs],
+        false_abstentions=false_abstentions,
+        false_answers=false_answers,
+        results=results,
     )
     json_path, md_path = write_report(Path(args.out), report)
     _write_transcripts(Path(args.out), runs, model_name)
@@ -450,6 +456,8 @@ def _eval_replay(args: argparse.Namespace) -> int:
             if not check.passed:
                 print(f"       {check.name}: {check.detail or ''}")
 
+    results = [run.result for run in runs]
+    false_abstentions, _, false_answers, _ = false_rates(results)
     report = RunReport(
         mode="replay",
         generated_at=datetime.now(UTC),
@@ -458,7 +466,9 @@ def _eval_replay(args: argparse.Namespace) -> int:
         cost_basis="replay",
         pricing_hash=_pricing_hash(),
         total_cost_usd=0.0,
-        results=[run.result for run in runs],
+        false_abstentions=false_abstentions,
+        false_answers=false_answers,
+        results=results,
     )
     json_path, md_path = write_report(Path(args.out), report)
 

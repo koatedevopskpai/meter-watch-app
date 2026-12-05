@@ -6,6 +6,12 @@
   },
   "expect": {
     "abstain": true,
+    "outcome": "not_found",
+    "subject": "Z-9999",
+    "absenceEvidence": [
+      "list_properties",
+      "get_property"
+    ],
     "mentions": [],
     "excludes": []
   },

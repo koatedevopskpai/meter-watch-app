@@ -53,6 +53,8 @@ class Plan:
     calls: tuple[Call, ...] = ()
     answer: str = ""
     answer_abstain: bool = False
+    answer_outcome: str | None = None
+    answer_subject: str | None = None
     captured: list[Any] = field(default_factory=list)
 
 
@@ -104,6 +106,8 @@ def add(
     calls: tuple[Call, ...] = (),
     answer: str = "",
     answer_abstain: bool = False,
+    answer_outcome: str | None = None,
+    answer_subject: str | None = None,
 ) -> None:
     PLANS.append(
         Plan(
@@ -119,6 +123,8 @@ def add(
             calls=calls,
             answer=answer,
             answer_abstain=answer_abstain,
+            answer_outcome=answer_outcome,
+            answer_subject=answer_subject,
         )
     )
 
@@ -268,6 +274,8 @@ add(
     mentions=("Elm House",),
     calls=(Call("find_abnormal_use", {}),),
     answer="No Elm House meter is in the anomaly list.",
+    answer_outcome="checked_none",
+    answer_subject="Elm House",
 )
 
 add(
@@ -294,6 +302,8 @@ add(
     calls=(Call("list_properties", {}),),
     answer="There is no meter Z-9999 in the portfolio.",
     answer_abstain=True,
+    answer_outcome="not_found",
+    answer_subject="Z-9999",
 )
 
 add(
@@ -305,6 +315,8 @@ add(
     calls=(Call("list_properties", {}),),
     answer="Harbour View is not in the portfolio.",
     answer_abstain=True,
+    answer_outcome="not_found",
+    answer_subject="Harbour View",
 )
 
 add(
@@ -316,6 +328,8 @@ add(
     calls=(Call("find_abnormal_use", {"utility": "Gas"}),),
     answer="No gas anomaly is flagged.",
     answer_abstain=True,
+    answer_outcome="checked_none",
+    answer_subject="gas anomaly",
 )
 
 add(
@@ -327,6 +341,8 @@ add(
     calls=(Call("get_property", {"propertyId": property_id("Elm House")}),),
     answer="Elm House has no water meter.",
     answer_abstain=True,
+    answer_outcome="not_found",
+    answer_subject="Elm House water meter",
 )
 
 # --- wrong site --------------------------------------------------------------------------------
@@ -442,6 +458,7 @@ add(
     calls=(Call("find_abnormal_use", {}),),
     answer="Which meter do you mean? The current anomalies are E-1001 and W-3002.",
     answer_abstain=True,
+    answer_outcome="clarify",
 )
 
 add(
@@ -578,6 +595,9 @@ async def record(plan: Plan, client: GatewayClient) -> None:
                     "answer": plan.answer,
                     "abstain": plan.answer_abstain,
                     "reason": None,
+                    "outcome": plan.answer_outcome
+                    or ("cannot_answer" if plan.answer_abstain else "answered"),
+                    "subject": plan.answer_subject,
                 }
             },
         },

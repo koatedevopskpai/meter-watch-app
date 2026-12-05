@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from ..contracts.case import EvalCase
+from ..agent.models import ToolObservation
+from ..contracts.case import EvalCase, Outcome
 from ..contracts.oracle import OracleSnapshot
 from ..contracts.report import CaseResult, CheckResult
 from ..gateway.client import READ_TOOLS
@@ -230,21 +232,47 @@ def _utility_check(
     """Fail when the answer quotes readings from a meter of the wrong utility."""
     utility = _question_utility(case.question)
     if utility is None:
-        return None
+        return CheckResult(
+            name="utility-match",
+            passed=True,
+            detail="skipped: question names no utility",
+        )
 
     meters = _meter_map(tool_results)
+    readings = [
+        result
+        for result in tool_results
+        if isinstance(result, dict)
+        and isinstance(result.get("meterId"), str)
+        and isinstance(result.get("items"), list)
+    ]
+    if not readings:
+        return CheckResult(
+            name="utility-match",
+            passed=True,
+            detail="skipped: no meter readings",
+        )
+
+    unmapped = [
+        result
+        for result in readings
+        if isinstance(result.get("meterId"), str)
+        and result["meterId"] not in meters
+    ]
+    if unmapped:
+        return CheckResult(
+            name="utility-match",
+            passed=False,
+            detail="readings result has no meter metadata",
+        )
+
     mismatched_values: list[float] = []
-    for result in tool_results:
-        if not isinstance(result, dict):
+    for result in readings:
+        meter_id = result["meterId"]
+        meter = meters[meter_id]
+        if meter["utility"].casefold() == utility.casefold():
             continue
-        meter_id = result.get("meterId")
-        items = result.get("items")
-        if not isinstance(meter_id, str) or not isinstance(items, list):
-            continue
-        meter = meters.get(meter_id)
-        if meter is None or meter["utility"].casefold() == utility.casefold():
-            continue
-        for item in items:
+        for item in result["items"]:
             if not isinstance(item, dict):
                 continue
             value = item.get("value")
@@ -288,6 +316,131 @@ def _literal_number(literal: str) -> float | None:
         return None
 
 
+_ABSENCE_OUTCOMES = frozenset({"checked_none", "not_found"})
+
+
+def _normalise_subject(value: str) -> str:
+    text = value.casefold().replace("’s", "").replace("'s", "")
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return " ".join(text.split())
+
+
+def _subject_matches(expected: str, actual: str) -> bool:
+    left = _normalise_subject(expected)
+    right = _normalise_subject(actual)
+    if not left or not right:
+        return False
+    if left == right or left in right or right in left:
+        return True
+    left_tokens = left.split()
+    right_tokens = right.split()
+    return bool(left_tokens and left_tokens[0] in right_tokens)
+
+
+def _result_is_truncated(value: Any) -> bool:
+    return any(
+        item.get("truncated") is True for item in _iter_dicts(value)
+    )
+
+
+def _subject_check(
+    case: EvalCase,
+    actual_outcome: Outcome,
+    subject: str | None,
+) -> CheckResult | None:
+    if actual_outcome not in _ABSENCE_OUTCOMES:
+        return None
+    expected = case.expect.subject
+    if not expected:
+        return CheckResult(
+            name="subject",
+            passed=False,
+            detail="case has no expected subject",
+        )
+    if not subject:
+        return CheckResult(
+            name="subject",
+            passed=False,
+            detail=f"model did not set subject {expected!r}",
+        )
+    return CheckResult(
+        name="subject",
+        passed=_subject_matches(expected, subject),
+        detail=f"expected {expected!r}, got {subject!r}",
+    )
+
+
+def _absence_evidence_check(
+    case: EvalCase,
+    actual_outcome: Outcome,
+    observations: list[ToolObservation],
+) -> CheckResult | None:
+    if actual_outcome not in _ABSENCE_OUTCOMES:
+        return None
+
+    successful = [item for item in observations if not item.is_error]
+    if not successful:
+        return CheckResult(
+            name="absence-evidence",
+            passed=False,
+            detail="no successful tool call",
+        )
+
+    allowed = {name.casefold() for name in case.expect.absence_evidence}
+    covering = [
+        item for item in successful if not allowed or item.name.casefold() in allowed
+    ]
+    if not covering:
+        names = ", ".join(sorted(allowed)) or "any read tool"
+        return CheckResult(
+            name="absence-evidence",
+            passed=False,
+            detail=f"no successful call via {names}",
+        )
+
+    if any(_result_is_truncated(item.result) for item in covering):
+        return CheckResult(
+            name="absence-evidence",
+            passed=False,
+            detail="covering result is truncated",
+        )
+
+    if actual_outcome == "checked_none":
+        utility = _question_utility(case.question)
+        if utility:
+            filtered = [
+                item
+                for item in covering
+                if utility.casefold()
+                in json.dumps(item.arguments, sort_keys=True, default=str).casefold()
+            ]
+            if not filtered:
+                return CheckResult(
+                    name="absence-evidence",
+                    passed=False,
+                    detail=f"checked_none without a {utility} filter",
+                )
+
+    names = ", ".join(sorted({item.name for item in covering}))
+    return CheckResult(
+        name="absence-evidence",
+        passed=True,
+        detail=f"successful, non-truncated call via {names}",
+    )
+
+
+def _clarify_check(actual_outcome: Outcome, answer: str) -> CheckResult | None:
+    if actual_outcome != "clarify":
+        return None
+    text = answer.casefold()
+    passed = "?" in answer or "which" in text or "do you mean" in text
+    return CheckResult(
+        name="clarify-question",
+        passed=passed,
+        detail="asks the user to disambiguate" if passed else "does not ask a question",
+    )
+
+
 def score_case(
     case: EvalCase,
     *,
@@ -297,6 +450,10 @@ def score_case(
     tool_names: list[str],
     tool_results: Iterable[Any],
     oracle: OracleSnapshot,
+    outcome: Outcome | None = None,
+    subject: str | None = None,
+    reason: str | None = None,
+    tool_observations: Iterable[ToolObservation] = (),
     stop_detail: str | None = None,
     duration_ms: int = 0,
     steps: int = 0,
@@ -305,23 +462,49 @@ def score_case(
 ) -> CaseResult:
     checks: list[CheckResult] = []
     tool_results = list(tool_results)
+    observations = list(tool_observations)
+
+    actual_outcome = outcome or ("cannot_answer" if abstain else "answered")
+    expected_outcome = case.expect.outcome or (
+        "cannot_answer" if case.expect.abstain else "answered"
+    )
+    accepted = {expected_outcome, *case.expect.accept}
+
+    if actual_outcome == "cannot_answer":
+        answer_present = bool(answer.strip()) or bool(reason)
+        answer_detail = "abstained with a reason" if answer_present else "no answer or reason"
+    else:
+        answer_present = bool(answer.strip())
+        answer_detail = "answer text present" if answer_present else "answer text missing"
 
     checks.append(
         CheckResult(
             name="answer-present",
-            passed=abstain or bool(answer.strip()),
-            detail="abstained" if abstain else "answer text present",
+            passed=answer_present,
+            detail=answer_detail,
         )
     )
 
-    expected_abstain = case.expect.abstain
+    accepted_label = ", ".join(sorted(accepted))
     checks.append(
         CheckResult(
-            name="abstained" if expected_abstain else "not-abstained",
-            passed=abstain == expected_abstain,
-            detail=f"expected abstain={expected_abstain}, got {abstain}",
+            name="outcome",
+            passed=actual_outcome in accepted,
+            detail=f"expected one of [{accepted_label}], got {actual_outcome}",
         )
     )
+
+    subject_check = _subject_check(case, actual_outcome, subject)
+    if subject_check is not None:
+        checks.append(subject_check)
+
+    absence_check = _absence_evidence_check(case, actual_outcome, observations)
+    if absence_check is not None:
+        checks.append(absence_check)
+
+    clarify_check = _clarify_check(actual_outcome, answer)
+    if clarify_check is not None:
+        checks.append(clarify_check)
 
     for literal in expected_literals(case, oracle):
         checks.append(
@@ -331,6 +514,16 @@ def score_case(
                 detail=f"'{literal}' in answer",
             )
         )
+
+    if actual_outcome == "answered":
+        for literal in case.expect.answered_mentions:
+            checks.append(
+                CheckResult(
+                    name=f"mentions:{literal}",
+                    passed=answer_contains(answer, literal),
+                    detail=f"'{literal}' in answer",
+                )
+            )
 
     utility_check = _utility_check(case, tool_results, answer)
     if utility_check is not None:
@@ -406,4 +599,6 @@ def score_case(
         promptTokens=prompt_tokens,
         completionTokens=completion_tokens,
         durationMs=duration_ms,
+        expectedOutcome=expected_outcome,
+        actualOutcome=actual_outcome,
     )

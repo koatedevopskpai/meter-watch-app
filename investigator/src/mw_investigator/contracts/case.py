@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 OracleKind = Literal["none", "portfolio", "anomalies", "meter_reading", "property_meters"]
 Tier = Literal["single_tool", "multi_tool", "retrieval", "durable"]
+Outcome = Literal["answered", "checked_none", "not_found", "cannot_answer", "clarify"]
 
 
 class ContractModel(BaseModel):
@@ -29,9 +30,20 @@ class Oracle(ContractModel):
 
 class Expect(ContractModel):
     abstain: bool = False
+    outcome: Outcome | None = None
+    accept: list[Outcome] = Field(default_factory=list)
+    subject: str | None = None
+    absence_evidence: list[str] = Field(default_factory=list, alias="absenceEvidence")
+    answered_mentions: list[str] = Field(default_factory=list, alias="answeredMentions")
     mentions: list[str] = Field(default_factory=list)
     excludes: list[str] = Field(default_factory=list)
     max_tool_calls: int = Field(default=6, alias="maxToolCalls", ge=0)
+
+    @model_validator(mode="after")
+    def _derive_outcome(self) -> Expect:
+        if self.outcome is None:
+            self.outcome = "cannot_answer" if self.abstain else "answered"
+        return self
 
 
 class InvestigatorOptions(ContractModel):

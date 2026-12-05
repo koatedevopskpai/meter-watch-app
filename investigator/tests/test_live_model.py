@@ -9,6 +9,8 @@ import pytest
 from mw_investigator.agent.live import ModelClientError, OpenAIModelClient, ToolSpec
 from mw_investigator.agent.models import Message, ModelRequest
 
+ANSWER_OK = '{"outcome":"answered","answer":"ok","reason":null,"subject":null}'
+
 
 def tool_spec() -> dict[str, ToolSpec]:
     return {
@@ -86,7 +88,7 @@ async def test_structured_output_can_be_disabled() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["body"] = json.loads(request.content)
-        return httpx.Response(200, json=completion(content='{"answer":"ok","abstain":false}'))
+        return httpx.Response(200, json=completion(content=ANSWER_OK))
 
     async with OpenAIModelClient(
         base_url="http://test/v1",
@@ -106,7 +108,11 @@ async def test_a_fenced_json_answer_is_accepted() -> None:
         return httpx.Response(
             200,
             json=completion(
-                content='```json\n{"answer":"3 properties","abstain":false,"reason":null}\n```'
+                content=(
+                    "```json\n"
+                    '{"outcome":"answered","answer":"3 properties",'
+                    '"reason":null,"subject":null}\n```'
+                )
             ),
         )
 
@@ -129,7 +135,7 @@ async def test_tool_history_is_translated_to_native_messages() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["messages"] = json.loads(request.content)["messages"]
-        return httpx.Response(200, json=completion(content='{"answer":"ok","abstain":false}'))
+        return httpx.Response(200, json=completion(content=ANSWER_OK))
 
     messages = [
         Message("system", "system prompt"),
@@ -168,7 +174,10 @@ async def test_an_abstention_may_have_a_null_answer() -> None:
         return httpx.Response(
             200,
             json=completion(
-                content='{"answer":null,"abstain":true,"reason":"cannot share credentials"}'
+                content=(
+                    '{"outcome":"cannot_answer","answer":null,'
+                    '"reason":"cannot share credentials","subject":null}'
+                )
             ),
         )
 
@@ -230,7 +239,7 @@ async def test_a_5xx_response_is_retried_once() -> None:
         calls += 1
         if calls == 1:
             return httpx.Response(500)
-        return httpx.Response(200, json=completion(content='{"answer":"ok","abstain":false}'))
+        return httpx.Response(200, json=completion(content=ANSWER_OK))
 
     async with OpenAIModelClient(
         base_url="http://test/v1",

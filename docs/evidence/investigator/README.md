@@ -2,11 +2,13 @@
 
 - Date: 2026-12-05
 - Status: phase 1 replay baseline and the first live run are complete. The live model client, REST
-  oracle and the first harness hardening slice (structured output, field-aware utility checks and the
-  replay-only control filter) are implemented; the next slice is retrieval and the planner.
+  oracle, structured output, field-aware utility checks, replay-only control filter and the accepted
+  outcome contract are implemented; the next slice is retrieval and the planner. Run 1 was scored
+  under the old contract and is paired with a re-score, not overwritten.
 - Replay commit: `4b9f297` (captured fixtures and negative controls)
 - Live commit: `7ead909` (merged as `6e95680`) (live model and REST oracle)
 - Hardening commit: `836d04d` (structured output, field-aware utility check, replay-only control filter)
+- Contract: [ADR 0006](../adr/0006-abstention-contract.md), Accepted and implemented
 - Models: `recorded` for replay; `gpt-4o-mini` for the live run
 
 ## What exists
@@ -55,7 +57,10 @@
   `FixtureDrift` is re-raised so replay drift is never masked as a tool failure.
 - Scoring ported from `evals/MeterWatch.Evals/Scorer.cs`: number boundaries, item-scoped derived
   percentages, mentions, excludes, abstention, allowlist, tool budget and degraded stop reasons.
-  It also checks that quoted readings come from a meter whose utility matches the question.
+  ADR 0006 adds the `outcome` taxonomy, a required `subject` for absence claims, the
+  successful/non-truncated evidence rule, a `clarify` check, conditional `answered` mentions, and the
+  false-abstention/false-answer rates. It also checks that quoted readings come from a meter whose
+  utility matches the question.
 - Single-agent loop with a recorder; `PostgresCaseRepository` writes `case.started`, insert-only
   step rows plus `step.completed` events in one transaction, and `case.finished`.
 - Migration runner with `schema_migrations` (version/name/checksum), transactional apply and drift
@@ -66,7 +71,7 @@
 
 ```text
 uv run ruff check .                    -> All checks passed
-uv run pytest -m "not db"              -> 140 passed, 4 deselected
+uv run pytest -m "not db"              -> 149 passed, 4 deselected
 uv run pytest -m db                    -> 4 passed (local PostgreSQL 16 and the CI service)
 uv run mw-investigator eval --mode replay
                                        -> 36/36 cases as expected
@@ -134,6 +139,26 @@ Run 1 predates these changes; its figures remain the historical baseline.
 - **Transcript retention.** Keep run 1 and the first clean three-run baseline. For later runs keep
   the report and a representative transcript set, not all 36, so the repository does not grow by
   hundreds of KB per run.
+
+## Contract implementation and run-1 re-score
+
+ADR 0006 is accepted and implemented in this slice:
+
+- The live envelope is `{outcome, answer, reason, subject}` with structured output. `abstain` is
+  derived from `outcome`.
+- Absence outcomes (`checked_none`, `not_found`) require a matching `subject` and a successful,
+  non-truncated covering call from the case's `absenceEvidence` list. A `checked_none` answer also
+  needs the filter the question implies.
+- `clarify` must actually ask; `answeredMentions` are checked only when the model chooses `answered`
+  for `ambiguous-high`.
+- The report adds expected/actual outcomes, a confusion matrix, false-abstention and false-answer
+  rates.
+
+Run 1 is **not overwritten**. It was scored under the old contract (17/27). The re-score is in
+[live/run-1/rescored/rescored.md](live/run-1/rescored/rescored.md): **15/27**, 5 controls passed,
+4 failed, 2/16 false abstentions and 3/9 false answers. It is labelled "re-scored, not a clean run":
+the old answers had no `outcome` or `subject`, so old `abstain` was mapped to
+`cannot_answer`/`answered`. The first clean baseline is still to come.
 
 ## What the evidence proves
 

@@ -9,7 +9,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "aa62c615c767c888c7253dfcbec76e6327b793501f5687f34163ac99c9f908be",
+      "requestHash": "bc216ba40f545b9e99eacf07c1c99982f11d70785fe89e64aa8351e02ea2ca3a",
       "response": {
         "toolCall": {
           "name": "get_meter_readings",
@@ -22,7 +22,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "6af888d8d001d2f86909397533efe9aa1e0dfcbb4443e360f4ddee3be47d9e51",
+      "requestHash": "a40e4527c17e8a3e491eaa661ad3266e9be2a1152bc0a6cdab60dcc1d7b03335",
       "response": {
         "answer": {
           "answer": "E-1003's latest reading is 1,880 kWh.",

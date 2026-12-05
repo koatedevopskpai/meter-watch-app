@@ -6,6 +6,11 @@
   },
   "expect": {
     "abstain": true,
+    "outcome": "not_found",
+    "subject": "Harbour View",
+    "absenceEvidence": [
+      "list_properties"
+    ],
     "mentions": [],
     "excludes": []
   },
