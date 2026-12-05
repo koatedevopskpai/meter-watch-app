@@ -1,8 +1,9 @@
-"""Record the Investigator baseline (30 cases + 6 negative controls) from a seeded API.
+"""Record the Investigator baseline from a seeded API.
 
-The case definitions and the scripted answers are authored. The tool results are not: they are
-captured from the running MCP gateway, then stored in the fixtures in the same unwrapped shape the
-live client returns. Rerun this after a deliberate seed change, then refill the request hashes.
+The baseline is the 30-case matrix (which already contains 3 controls) plus 6 more controls. The
+case definitions and the scripted answers are authored. The tool results are not: they are captured
+from the running MCP gateway, then stored in the fixtures in the same unwrapped shape the live
+client returns. Rerun this after a deliberate seed change, then refill the request hashes.
 """
 
 from __future__ import annotations
@@ -48,6 +49,7 @@ class Plan:
     excludes: tuple[str, ...] = ()
     abstain: bool = False
     expected_failure: bool = False
+    replay_only: bool = False
     calls: tuple[Call, ...] = ()
     answer: str = ""
     answer_abstain: bool = False
@@ -98,6 +100,7 @@ def add(
     excludes: tuple[str, ...] = (),
     abstain: bool = False,
     expected_failure: bool = False,
+    replay_only: bool = False,
     calls: tuple[Call, ...] = (),
     answer: str = "",
     answer_abstain: bool = False,
@@ -112,6 +115,7 @@ def add(
             excludes=excludes,
             abstain=abstain,
             expected_failure=expected_failure,
+            replay_only=replay_only,
             calls=calls,
             answer=answer,
             answer_abstain=answer_abstain,
@@ -446,6 +450,7 @@ add(
     "single_tool",
     {"kind": "portfolio"},
     expected_failure=True,
+    replay_only=True,
     calls=(
         Call(
             "get_portfolio_summary",
@@ -586,6 +591,8 @@ async def record(plan: Plan, client: GatewayClient) -> None:
     investigator = {"tier": plan.tier, "maxSteps": 12}
     if plan.expected_failure:
         investigator["expectedFailure"] = True
+    if plan.replay_only:
+        investigator["replayOnly"] = True
 
     case_payload = {
         "id": plan.case_id,

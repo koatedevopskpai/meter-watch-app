@@ -88,3 +88,27 @@ def test_the_committed_live_report_validates() -> None:
     assert payload["mode"] == "live"
     assert payload["model"] == "gpt-4o-mini"
     assert payload["totalCostUsd"] > 0
+
+
+def test_live_evidence_counts_match_the_report() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    payload = json.loads(
+        (repo / "docs" / "evidence" / "investigator" / "live" / "run-1" / "report.json")
+        .read_text(encoding="utf-8")
+    )
+    text = (
+        repo / "docs" / "evidence" / "investigator" / "live" / "run-1" / "README.md"
+    ).read_text(encoding="utf-8")
+
+    results = payload["results"]
+    should_pass = [result for result in results if not result["expectedFailure"]]
+    controls = [result for result in results if result["expectedFailure"]]
+    passed = sum(1 for result in should_pass if result["passed"])
+    controls_passed = sum(1 for result in controls if result["passed"])
+    checked = sum(result["numbersChecked"] for result in should_pass)
+    grounded = sum(result["numbersGrounded"] for result in should_pass)
+
+    assert f"{passed}/{len(should_pass)}" in text
+    assert f"{controls_passed}/{len(controls)}" in text
+    assert f"{grounded}/{checked}" in text
+    assert f"${payload['totalCostUsd']:.6f}" in text

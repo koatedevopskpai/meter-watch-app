@@ -153,6 +153,17 @@ def _load_case(path: Path) -> EvalCase:
     return EvalCase.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
+def live_cases(cases: list[EvalCase], explicitly_selected: bool) -> list[EvalCase]:
+    """Drop replay-only controls from an all-case live run."""
+    if explicitly_selected:
+        return cases
+    return [
+        case
+        for case in cases
+        if not (case.investigator and case.investigator.replay_only)
+    ]
+
+
 def _live_outcome(result: CaseResult) -> str:
     if result.expected_failure:
         return "CONTROL PASS" if result.passed else "CONTROL FAIL"
@@ -273,6 +284,11 @@ async def _eval_live_async(args: argparse.Namespace) -> int:
             print(f"{path}: {exc}", file=sys.stderr)
             return 2
 
+    cases = live_cases(cases, explicitly_selected=bool(args.case))
+    if not cases:
+        print("no live-applicable cases selected", file=sys.stderr)
+        return 2
+
     async with GatewayClient(
         gateway_settings.normalized_base_url,
         service_key=gateway_settings.investigator_service_key,
@@ -315,6 +331,7 @@ async def _eval_live_async(args: argparse.Namespace) -> int:
             temperature=llm_settings.temperature,
             timeout=llm_settings.timeout_seconds,
             max_retries=llm_settings.max_retries,
+            structured_output=llm_settings.structured_output,
         ) as model:
             oracles = {}
             for case in cases:

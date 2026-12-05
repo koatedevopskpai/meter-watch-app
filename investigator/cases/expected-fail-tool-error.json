@@ -12,6 +12,7 @@
   "investigator": {
     "tier": "single_tool",
     "maxSteps": 12,
-    "expectedFailure": true
+    "expectedFailure": true,
+    "replayOnly": true
   }
 }

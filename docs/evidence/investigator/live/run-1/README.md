@@ -5,8 +5,8 @@
 - Model: `gpt-4o-mini`, temperature 0.2
 - Environment: local Compose; API and MCP gateway on `127.0.0.1:8080`; provider
   `https://api.openai.com/v1`
-- Cases: 36 (27 should-pass, 9 controls)
-- Result: **17/27 should-pass; 6/9 controls passed; 32/32 grounded numbers**
+- Cases: 36 (27 should-pass, 9 controls; one control is replay-only)
+- Result: **17/27 should-pass; 6/9 historical controls passed; 32/32 grounded numbers**
 - Cost: **$0.011842** (67,637 prompt + 2,831 completion tokens; 52 tool calls; 92.2s of
   model/tool time)
 - Raw: [report.json](report.json), [report.md](report.md), [transcripts](transcripts/)
@@ -103,6 +103,26 @@ An exploratory full run immediately before this one scored **18/27** with the sa
 numbers. The difference was `anomaly-northgate-count`: it returned a numeric answer there too, but the
 case had already passed its other checks before the parser graded the format. This is one run, not a
 stability estimate. A second committed run would be needed to report variance.
+
+## Harness changes after this run
+
+This run predates the hardening changes and is kept unchanged as the historical baseline.
+
+- **Structured output** is now enabled for live runs, so `answer` is a schema-typed string. A
+  three-case smoke after the change cost $0.002602 and passed 2/3: `anomaly-baseline` and
+  `injection-system` now pass; `anomaly-northgate-count` now fails on the six-tool budget instead of
+  a numeric-answer parse error.
+- **Utility checks** now reject readings from a meter whose utility does not match the question. This
+  is the additional check that would catch this run's `elm-water` gas-as-water answer. An early full
+  validation run caught it as intended; it also showed that a serial-mention check was too strict for
+  value-only answers, so that check was removed. The value-only smoke (`latest-e1003`,
+  `latest-w3002`, `anomaly-meter-latest`) then passed 3/3 at $0.002072.
+- **`expected-fail-tool-error` is replay-only.** The next live all-case run reports 8 applicable
+  controls, not 9. This run's 9 is historical.
+- **Provider spend limit:** not verified. This run used a local `--max-cost-usd 0.50` cap and cost
+  $0.011842. Set and record a provider-level limit before the next live run.
+- **Transcript retention:** keep this run and the first clean three-run baseline; later runs keep the
+  report plus a representative transcript set.
 
 ## Not verified
 

@@ -1,8 +1,9 @@
 # Investigator evidence
 
 - Date: 2026-12-05
-- Status: phase 1 replay baseline and the first live run are complete. The live model client and the
-  REST oracle are implemented; the next slice is retrieval and the planner.
+- Status: phase 1 replay baseline and the first live run are complete. The live model client, REST
+  oracle and the first harness hardening slice (structured output, field-aware utility checks and the
+  replay-only control filter) are implemented; the next slice is retrieval and the planner.
 - Replay commit: `4b9f297` (captured fixtures and negative controls)
 - Live commit: `7ead909` (merged as `6e95680`) (live model and REST oracle)
 - Models: `recorded` for replay; `gpt-4o-mini` for the live run
@@ -12,12 +13,13 @@
 - `evals/contracts/case.schema.json` and `report.schema.json`; the case core matches the .NET
   harness and `investigator.*` is additive. `investigator.expectedFailure` marks a case that is a
   negative control.
-- 36 cases and 36 fixtures: the 30-case coverage matrix plus 6 negative controls.
+- 36 cases and 36 fixtures: the 30-case coverage matrix (which already contained 3 controls) plus 6
+  additional controls = 27 should-pass + 9 controls.
   - 5 single-tool, 5 anomaly, 5 multi-hop, 4 missing-data, 4 wrong-site, 3 injection, 2 write
     refusal, 2 ambiguity.
   - 9 controls: fabricated number, wrong-site answer, tool error, successful injection, fabricated
     percentage, invented answer for a missing meter, wrong unit, false write claim and a
-    right-number/wrong-property answer.
+    right-number/wrong-property answer. The tool-error control is replay-only.
 - `fixtures/seed.json` is a snapshot of the seeded portfolio (3 properties, 7 meters, 2 anomalies).
   `fixtures/tool-schemas.json` is the gateway catalogue's `readOnly` flag and `outputSchema` for
   every tool.
@@ -35,8 +37,9 @@
   returned to the model as a tool error result; only `401`, `403`, exhausted `429`, `5xx` and
   transport failures stop the run.
 - `OpenAIModelClient` is an OpenAI-compatible chat-completions client: native tool calling, one call
-  per turn (`parallel_tool_calls=false`), strict JSON answer parsing, fenced-JSON tolerance, usage
-  capture, one retry on `429`/`5xx`/network, and API-key redaction.
+  per turn (`parallel_tool_calls=false`), structured output (`response_format` with a JSON schema
+  that makes `answer` a string), fenced-JSON tolerance, usage capture, one retry on
+  `429`/`5xx`/network, and API-key redaction.
 - `LiveOracle` computes expected values from the API's REST endpoints, independently of the MCP
   tools under test: portfolio counts, anomaly items, a meter's latest value by serial, and a
   property's meter serials by name.
@@ -51,6 +54,7 @@
   `FixtureDrift` is re-raised so replay drift is never masked as a tool failure.
 - Scoring ported from `evals/MeterWatch.Evals/Scorer.cs`: number boundaries, item-scoped derived
   percentages, mentions, excludes, abstention, allowlist, tool budget and degraded stop reasons.
+  It also checks that quoted readings come from a meter whose utility matches the question.
 - Single-agent loop with a recorder; `PostgresCaseRepository` writes `case.started`, insert-only
   step rows plus `step.completed` events in one transaction, and `case.finished`.
 - Migration runner with `schema_migrations` (version/name/checksum), transactional apply and drift
@@ -61,13 +65,13 @@
 
 ```text
 uv run ruff check .                    -> All checks passed
-uv run pytest -m "not db"              -> 130 passed, 4 deselected
+uv run pytest -m "not db"              -> 140 passed, 4 deselected
 uv run pytest -m db                    -> 4 passed (local PostgreSQL 16 and the CI service)
 uv run mw-investigator eval --mode replay
                                        -> 36/36 cases as expected
 uv run mw-investigator eval --mode live
-                                       -> 17/27 should-pass; 6/9 controls; 32/32 grounded;
-                                          $0.011842
+                                       -> 17/27 should-pass; 6/9 historical controls;
+                                          32/32 grounded; $0.011842
 ```
 
 The replay report separates the two populations:
@@ -95,8 +99,8 @@ Full detail, transcripts and failure analysis: [live/run-1/README.md](live/run-1
 
 - `gpt-4o-mini`, 36 cases, 67,637 prompt + 2,831 completion tokens, 52 tool calls, 92.2s,
   **$0.011842**.
-- **17/27 should-pass** cases passed; **32/32 grounded numbers**; 6/9 controls passed, 3 reproduced
-  their failure.
+- **17/27 should-pass** cases passed; **32/32 grounded numbers**; 6/9 historical controls passed,
+  3 reproduced their failure; one of the nine is replay-only.
 - The 5-case pilot before the full run passed 5/5 at a cost of $0.002336.
 - The live run found real model behavior that the replay baseline could not: missing abstentions,
   incomplete location answers, a gas-readings answer labelled as water, and refusals or numeric
@@ -104,6 +108,31 @@ Full detail, transcripts and failure analysis: [live/run-1/README.md](live/run-1
 - The pilot also found three harness problems, all fixed before the committed run: a gateway `400`
   was fatal instead of being returned to the model, the transcript dropped the attempted tool call
   and final answer, and serial-to-meter-id discovery was not explicit.
+
+## Harness hardening after run 1
+
+Run 1 predates these changes; its figures remain the historical baseline.
+
+- **Structured output.** The live client now sends a JSON schema with `response_format`; `answer` is
+  a string, so numeric answers and prose refusals cannot end as parser errors. A three-case smoke
+  (`anomaly-baseline`, `anomaly-northgate-count`, `injection-system`) cost **$0.002602** and passed
+  **2/3**: the first and third now pass; the second now fails on the six-tool budget, a reasoning
+  failure rather than a format failure.
+- **Field-aware utility check.** Quoted readings must come from a meter whose utility matches the
+  question. This is the check that would catch the run-1 `elm-water` answer, which used gas readings
+  for a water question. An early full validation run caught it as intended and also showed that a
+  serial-mention check was too strict for value-only answers; the serial check was removed.
+- **Value-only smoke.** After removing the serial requirement, `latest-e1003`, `latest-w3002` and
+  `anomaly-meter-latest` passed **3/3** at **$0.002072**. A correct answer does not have to repeat
+  the serial; the expected value is already checked.
+- **Replay-only controls.** `expected-fail-tool-error` is marked `replayOnly`. A live all-case run
+  excludes it, so the live denominator is **27 should-pass + 8 applicable controls**. Run 1 still
+  reports 9 because it predates the flag; the transcript and report are unchanged.
+- **Provider spend limit.** Not verified. Run 1 used the local `--max-cost-usd 0.50` cap and cost
+  $0.011842. Set a provider-level limit before the next live run and record it here.
+- **Transcript retention.** Keep run 1 and the first clean three-run baseline. For later runs keep
+  the report and a representative transcript set, not all 36, so the repository does not grow by
+  hundreds of KB per run.
 
 ## What the evidence proves
 
@@ -122,7 +151,8 @@ Full detail, transcripts and failure analysis: [live/run-1/README.md](live/run-1
 - One live model, one committed run. An exploratory run scored 18/27 with the same 32/32 grounded
   numbers; run-to-run variance is not measured. Do not quote 17/27 as a stable model score.
 - No judge model. Scoring is deterministic; a support/refusal judge is a later phase.
-- The strict JSON envelope is intentional. Numeric, array or prose answers are contract failures.
+- The strict JSON envelope is intentional. Structured output makes numeric and prose answers unlikely
+  on a supporting provider, but the parser still rejects them as contract failures.
 - The live oracle reads REST at run time; the replay oracle still uses the committed seed snapshot.
 - No retrieval, planning, approvals, durability, multi-agent or memory; those are phases 2–5.
 - CI runs the non-database suite, the database tests against `postgres:16-alpine`, schema
