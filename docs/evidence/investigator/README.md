@@ -1,14 +1,16 @@
 # Investigator evidence
 
 - Date: 2026-12-05
-- Status: phase 1 replay baseline, the accepted outcome contract and the first clean three-run live
-  baseline are complete. Run 1 is paired with a re-score. The next slice is retrieval and the
-  planner.
+- Status: phase 1 replay baseline, the accepted outcome contract, the first clean live baseline and the
+  duplicate-call guard baseline are complete. The next steps are the two scorer precision fixes
+  found in the after runs and #81, then retrieval/planner.
 - Replay commit: `4b9f297` (captured fixtures and negative controls)
 - Live commit: `7ead909` (merged as `6e95680`) (live model and REST oracle)
 - Hardening commit: `836d04d` (structured output, field-aware utility check, replay-only control filter)
 - Contract commit: `20537e9` (outcome envelope, absence evidence, run-1 re-score)
-- Clean baseline: [live/baseline/README.md](live/baseline/README.md), three runs at `20537e9`
+- Clean baseline (before): [live/baseline/README.md](live/baseline/README.md), three runs at `20537e9`
+- Guard/nudge baseline (after): [live/baseline-after/README.md](live/baseline-after/README.md),
+  three runs at `7fddaaf`
 - Contract: [ADR 0006](../adr/0006-abstention-contract.md), Accepted and implemented
 - Models: `recorded` for replay; `gpt-4o-mini` for the live runs
 
@@ -192,6 +194,28 @@ Full detail and per-run reports: [live/baseline/README.md](live/baseline/README.
 This is the first clean range under ADR 0006. It is one model and one commit, not a quality ranking.
 It is not directly comparable to the old 17/27 or its 15/27 re-score.
 
+## Guard/nudge after baseline
+
+Full detail: [live/baseline-after/README.md](live/baseline-after/README.md).
+
+The duplicate-call guard and one-call-left nudge were added at `7fddaaf`, and the same three runs
+were repeated.
+
+| Metric | Before (`20537e9`) | After (`7fddaaf`) |
+|---|---|---|
+| Should-pass range | 17–20/27 | **21–22/27** |
+| Grounded | 62/62 | **98/98** |
+| Controls | 4/8 | **6/8** |
+| False abstentions | 3–5/16 | **0/16** |
+| False answers | 1/9 | 2/9 |
+| Cost | $0.079867 | **$0.067453** |
+
+The after runs are 21, 22 and 22. Twenty-one should-pass cases pass every run, five fail every run
+and one is flaky. The guard removed the spurious-abstention spike and the tool-budget failures.
+The five stable failures are answer selection/contract adherence; two of the observed failures
+(`anomaly-northgate-count` word-number and `anomaly-property-meters` non-reading utility check) are
+scorer precision issues, listed for follow-up.
+
 ## What the evidence proves
 
 - The replay harness and its 36 cases are stable: 27/27 should-pass and 9/9 controls behave as
@@ -206,9 +230,9 @@ It is not directly comparable to the old 17/27 or its 15/27 re-score.
 
 ## Not verified
 
-- One live model and three clean runs: `gpt-4o-mini` at temperature 0, range 17–20/27. This is not a
-  model comparison or a stable quality score. The old run's 17/27 and its 15/27 re-score are
-  historical, not part of this range.
+- One live model and two three-run baselines: `gpt-4o-mini` at temperature 0, before 17–20/27 and
+  after 21–22/27. This is not a model comparison or a stable quality score. The old run's 17/27 and
+  its 15/27 re-score are historical, not part of either range.
 - No judge model. Scoring is deterministic; a support/refusal judge is a later phase.
 - The strict JSON envelope is intentional. Structured output makes numeric and prose answers unlikely
   on a supporting provider, but the parser still rejects them as contract failures.

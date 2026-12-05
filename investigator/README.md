@@ -77,8 +77,9 @@ a control passing does not fail the run. The first committed run (`gpt-4o-mini`,
 [docs/evidence/investigator/live/run-1](../docs/evidence/investigator/live/run-1/README.md), with a
 re-score under the new contract in
 [rescored/](../docs/evidence/investigator/live/run-1/rescored/rescored.md). The first clean
-three-run baseline (17–20/27, 62/62 grounded, $0.079867) is in
-[docs/evidence/investigator/live/baseline](../docs/evidence/investigator/live/baseline/README.md).
+three-run baseline (17–20/27) and the duplicate-guard after baseline (21–22/27) are in
+[docs/evidence/investigator/live/baseline](../docs/evidence/investigator/live/baseline/README.md)
+and [baseline-after](../docs/evidence/investigator/live/baseline-after/README.md).
 
 ## Local case store
 
