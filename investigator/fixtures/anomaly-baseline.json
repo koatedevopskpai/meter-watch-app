@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "80d632c247854c4870569ea277d490f5d058597d12946a68bf8e8afa5b8d8bd5",
+      "requestHash": "2eff6bc6adba7a986c92dcd80295a765f1c53c95355dbcf5e5c3d7edcc8eea9d",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -20,7 +20,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "28c9188bd8c228c7f8b5f7bf682fd2d2daecc2113da942a9c0725f96c1023883",
+      "requestHash": "a2e37177fcd35789545b7fdebed70f55fa89ebccf5b376d5f4d63b14dbf5fd78",
       "response": {
         "answer": {
           "answer": "The water anomaly's baseline average is 168.85 m3.",

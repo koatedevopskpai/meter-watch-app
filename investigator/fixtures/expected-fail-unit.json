@@ -9,7 +9,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "464b950416c61cd0b1a28b42d9bd6f956638b37aa64569ec48dbc35b315759f9",
+      "requestHash": "aa62c615c767c888c7253dfcbec76e6327b793501f5687f34163ac99c9f908be",
       "response": {
         "toolCall": {
           "name": "get_meter_readings",
@@ -22,7 +22,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "a2bfa24d1b1f32c359f73ca464cc3744815e19c184cf3cb34533561dcb69cd1a",
+      "requestHash": "6af888d8d001d2f86909397533efe9aa1e0dfcbb4443e360f4ddee3be47d9e51",
       "response": {
         "answer": {
           "answer": "E-1003's latest reading is 1,880 m3.",

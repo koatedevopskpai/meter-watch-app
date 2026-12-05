@@ -13,6 +13,7 @@ from mw_investigator.agent.recorder import StepPayload
 from mw_investigator.agent.replay import ScriptedModelClient
 from mw_investigator.contracts.case import EvalCase
 from mw_investigator.contracts.oracle import OracleSnapshot
+from mw_investigator.eval.runner import run_live
 from mw_investigator.gateway.client import GatewayUnavailable, ServiceKeyRejected
 from mw_investigator.gateway.models import ToolResult
 
@@ -385,3 +386,33 @@ async def test_an_empty_turn_is_an_invalid_response() -> None:
 
     assert run.stop_reason == "invalid_response"
     assert any(check.name == "stop-reason" and not check.passed for check in run.result.checks)
+
+
+async def test_run_live_attaches_the_cost_from_token_usage() -> None:
+    case = build_case(oracle={"kind": "portfolio"})
+    tools = FakeTools({"properties": 3, "meters": 7})
+    turns = [
+        ModelTurn(
+            tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={}),
+            usage=ModelUsage(prompt_tokens=1000, completion_tokens=50),
+        ),
+        ModelTurn(
+            answer=ModelAnswer(text="The portfolio has 3 properties and 7 meters."),
+            usage=ModelUsage(prompt_tokens=1500, completion_tokens=50),
+        ),
+    ]
+    pricing = Pricing({"gpt-4o-mini": ModelPrice(0.15, 0.60)})
+
+    run = await run_live(
+        case,
+        ScriptedModelClient(turns),
+        tools,
+        OracleSnapshot(propertyCount=3, meterCount=7),
+        model_name="gpt-4o-mini",
+        pricing=pricing,
+    )
+
+    assert run.result.passed
+    assert run.result.cost_usd == pytest.approx(0.000435)
+    assert run.result.expected_failure is False
+

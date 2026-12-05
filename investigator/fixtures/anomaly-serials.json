@@ -19,7 +19,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "03237a5a29d81f3f406acade1bc688789f9b1eb360ac7eb5125dcd1ef295b819",
+      "requestHash": "cdf83dcff61787370945312a61f1732e3eea28d9a294b34639d7dbe9e2f0280e",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -29,7 +29,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "f1e0ba3005af7014173b0c696f569e3d29301494923704c9e78f65641c21a535",
+      "requestHash": "9b2da23c6aa5bd88f8737beacc1b4953a900722e7b00d3167d46b5eb970563e1",
       "response": {
         "answer": {
           "answer": "E-1001 is +30.9% and W-3002 is +23.1% above their three-period averages.",

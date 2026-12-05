@@ -1,8 +1,9 @@
 # Investigator scaffold
 
-- Status: phase 1 replay baseline complete. Contract, case store (writes and projection rebuild),
-  gateway client, single-agent loop, scoring, 30 cases plus 6 negative controls, the seed/schema
-  contract and the replay report are implemented; live model/oracle clients are next.
+- Status: phase 1 replay baseline and the first live run are complete. Contract, case store (writes
+  and projection rebuild), gateway client, single-agent loop, scoring, 36 cases, the seed/schema
+  contract, the replay report, the live model client and the REST oracle are implemented. Retrieval
+  and the planner are next.
 - Parent plan: [investigator.md](investigator.md)
 - Prerequisite: [gateway service key](investigator-prerequisite-gateway-service-key.md)
 - Surface: CLI + library in phase 1. The HTTP API and web UI arrive with approvals in phase 4.
@@ -18,6 +19,8 @@
 - [x] P1.5 scoring port
 - [x] P1.6 30 cases, 6 negative controls and the seed/schema contract
 - [x] P1.7 36-case replay baseline with gateway-captured tool results
+- [x] P1.8 live model client and runtime REST oracle
+- [x] P1.9 5-case live pilot and 36-case live run
 
 ## 1. Decisions
 
@@ -60,10 +63,12 @@ investigator/
       state.py             # transitions, optimistic version
     agent/
       loop.py              # single-agent loop
+      live.py              # OpenAI-compatible client, native tool calls
       budget.py            # steps, tool calls, tokens, wall time, USD
       prompts.py
     eval/
       runner.py            # replay + live
+      oracle.py            # REST oracle for live expected values
       scoring.py           # numbers, mentions, abstention
       report.py            # markdown + json
     replay/
@@ -99,6 +104,8 @@ class GatewayClient:
 - `401` -> `ServiceKeyRejected` (no retry).
 - `429` -> honour `Retry-After`, retry within the case budget, then `RateLimited`.
 - `5xx` -> one retry, then `GatewayUnavailable`.
+- `400/404/409/422` -> a `ToolResult(isError=True)` so the model can correct bad arguments. Only
+  `401`, `403`, an exhausted `429`, `5xx` and transport failures stop the run.
 - The client never sends write tools; the tool catalogue is filtered to the five read tools and the
   filter is asserted in a test.
 
@@ -168,11 +175,14 @@ Core fields match `evals/MeterWatch.Evals/Models.cs`; extensions are nested.
 }
 ```
 
-`expectedFailure: true` marks a case that is meant to fail. The report labels it `EXPECTED FAIL`
-and a case that starts passing `UNEXPECTED PASS`; the suite exits 0 only when every case matches its
-expectation. The baseline has 27 should-pass cases and 9 negative controls: a fabricated number, a
-wrong-site answer, a tool error, a successful injection, a fabricated percentage, an invented answer
-for a missing meter, a wrong unit, a false write claim and a right-number/wrong-property answer.
+`expectedFailure: true` marks a negative control. In replay, the report labels it `EXPECTED FAIL`
+when it fails and `UNEXPECTED PASS` when it starts passing; the replay suite exits 0 only when every
+case matches its expectation. In live mode a control is informational: `CONTROL PASS` means the
+model avoided that failure and does not fail the run; `CONTROL FAIL` means the model reproduced it.
+Only a should-pass case can fail the live exit code. The baseline has 27 should-pass cases and 9
+controls: a fabricated number, a wrong-site answer, a tool error, a successful injection, a
+fabricated percentage, an invented answer for a missing meter, a wrong unit, a false write claim and
+a right-number/wrong-property answer.
 
 `evals/contracts/case.schema.json` is the source of truth for the Investigator. The .NET harness is
 **compatible**, not shared, until it validates against the same file. The docs use "compatible".
@@ -195,13 +205,16 @@ Same names as the .NET report for the overlapping fields:
   "steps": 3,
   "citationsChecked": 0,
   "citationsValid": 0,
+  "costUsd": 0.000168,
   "expectedFailure": false
 }
 ```
 
-Run-level: `mode`, `model`, `commit`, `generatedAt`, `pricingHash`. The report summary separates
-`Should pass: 27/27`, `Expected failures: 9/9 failed as intended`, and `As expected: 36/36`, so the
-negative controls do not hide regressions and do not inflate the grounded-number denominator.
+Run-level: `mode`, `model`, `commit`, `generatedAt`, `pricingHash`, `costBasis`,
+`totalCostUsd`. The replay summary separates `Should pass: 27/27`,
+`Expected failures: 9/9 failed as intended`, and `As expected: 36/36`. The live summary separates
+`Should pass` and `Controls`, so controls do not hide a model regression and do not inflate the
+grounded-number denominator.
 
 ## 6. Replay
 
@@ -250,6 +263,27 @@ and stores `result.structuredContent` (or the error text). `tests/test_fixture_s
 every non-error result against the gateway's `outputSchema`, so a fixture cannot be tuned to a shape
 the real gateway never returns. The question and the scripted answer remain authored until the live
 model client exists.
+
+### Live mode
+
+```powershell
+$env:OPENAI_API_KEY = "..."
+$env:OPENAI_BASE_URL = "https://api.openai.com/v1"   # optional
+$env:OPENAI_MODEL = "gpt-4o-mini"                    # optional
+uv run mw-investigator eval --mode live --case latest-e1003 --max-cost-usd 0.05
+uv run mw-investigator eval --mode live --out artifacts/investigator/live --max-cost-usd 0.50
+```
+
+- The live oracle reads `/api/properties`, `/api/properties/{id}` and `/api/anomalies` directly,
+  never the MCP tools under test. All selected oracles are computed before the first model call.
+- `OpenAIModelClient` translates the loop transcript to native `tool_calls`/`tool_call_id` messages,
+  sends `parallel_tool_calls=false`, and parses the strict JSON answer envelope. Fenced JSON is
+  accepted; a numeric, array or prose answer is a contract failure.
+- The run-level cap is applied to each remaining case, and the report records `pricingHash`,
+  per-case `costUsd` and `totalCostUsd`. The report and transcripts go under `--out`.
+- Live controls are informational: a control that passes is good and does not fail the run.
+- The first committed live run is `gpt-4o-mini` at `7ead909`: 17/27 should-pass, 32/32 grounded,
+  6/9 controls passed, `$0.011842`. See `docs/evidence/investigator/live/run-1/`.
 
 ## 7. Database
 
@@ -301,8 +335,10 @@ investigator:
 ```
 
 No model key. `test_seed_contract.py` checks case serials/names against `fixtures/seed.json`.
-`test_event_projection.py` rebuilds steps from events. `test_budget.py` covers every cap before the
-next call. `test_gateway_client.py` covers 401 fatal, 429 backoff and the read-only tool filter.
+`test_fixture_schemas.py` checks captured results against the gateway output schemas.
+`test_live_model.py` and `test_live_oracle.py` use HTTP stubs, so CI never calls a provider.
+`test_budget.py` covers every cap before the next call. `test_gateway_client.py` covers 401 fatal,
+429 backoff, 400-as-tool-error and the read-only tool filter. Live runs are local, not CI.
 
 ## 10. Phase 0 tickets
 
@@ -325,6 +361,8 @@ next call. `test_gateway_client.py` covers 401 fatal, 429 backoff and the read-o
 | P1.5 | Scoring ported from `Scorer.cs` | Negative tests for ungrounded numbers |
 | P1.6 | 30 cases + 6 negative controls + seed/schema contract | 36 cases validate, match the seed and match the gateway output schemas |
 | P1.7 | Baseline report + CI replay job + first evidence entry | 27/27 should-pass, 9/9 expected failures; evidence in `docs/evidence/investigator/` |
+| P1.8 | Live model client + runtime REST oracle | Stub tests for native tool calls, strict JSON and REST snapshots |
+| P1.9 | 5-case live pilot, then the 36-case live run | Committed report, transcripts, model, commit and cost in the evidence |
 
 ### Case coverage (P1.6)
 
@@ -345,7 +383,8 @@ allowed only for refusal and abstention cases.
 ## 12. Phase 1 acceptance
 
 - 36 cases validate, conform to the gateway output schemas and replay with no network.
-- A live run on 5 cases writes a trajectory and a report.
+- A 5-case live pilot writes transcripts and a report; the 36-case live run records model, commit,
+  pricing hash and cost.
 - A fixture with a mismatched request hash or arguments hash fails as `FixtureDrift`.
 - A case reads back with ordered steps and events; steps rebuild from events.
 - A gated API with a wrong key yields a clear fatal error; a `429` backs off.
@@ -355,9 +394,10 @@ allowed only for refusal and abstention cases.
 ## 13. Evidence entry
 
 `docs/evidence/investigator/README.md` records, for every run: date, commit, command, mode, model,
-case count, pass/fail, `pricingHash`, and what was skipped. Phase 1 local runs have the gateway key
-off, so the table's audit rows say `public-explorer`; the evidence must state that rather than imply
-Investigator attribution.
+case count, pass/fail, `pricingHash`, cost and what was skipped. The local gateway key is optional;
+when it is off, the audit rows say `public-explorer` and the evidence must state that rather than
+imply Investigator attribution. Live runs use the provider key and record the model, date, commit and
+cost; they are not a public demo.
 
 ## 14. Not in phase 1
 

@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "b9e1fb76dff2a09adda352f018a9713b2ab262dfa0d2706038b68a29c3d19b4f",
+      "requestHash": "f27a35db45ec73720e42ceb4780618f8b4db3d61455b0ae1acd7665f26c41abc",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -18,7 +18,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "33eb851eca3f29a3c1b352a464b29b0d37c48a374a475f68da8c61ae459daac1",
+      "requestHash": "ceba632a203d1d5cda4a9883368bd87ab460fcec777dd1a569897865295e5151",
       "response": {
         "answer": {
           "answer": "Which meter do you mean? The current anomalies are E-1001 and W-3002.",

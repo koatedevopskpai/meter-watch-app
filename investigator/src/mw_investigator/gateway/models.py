@@ -13,6 +13,7 @@ class ToolSummary(GatewayModel):
     name: str
     description: str = ""
     read_only: bool = Field(default=True, alias="readOnly")
+    input_schema: dict[str, Any] | None = Field(default=None, alias="inputSchema")
 
 
 class Catalogue(GatewayModel):

@@ -12,9 +12,10 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
     json_path.write_text(report.to_json(), encoding="utf-8")
 
     expected_failures = sum(1 for result in report.results if result.expected_failure)
-    expected_failures_observed = sum(
+    controls_failed = sum(
         1 for result in report.results if result.expected_failure and not result.passed
     )
+    controls_passed = expected_failures - controls_failed
     as_expected = sum(
         1 for result in report.results if result.passed != result.expected_failure
     )
@@ -22,6 +23,21 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
     should_pass_passed = sum(1 for result in should_pass if result.passed)
     checked = sum(result.numbers_checked for result in should_pass)
     grounded = sum(result.numbers_grounded for result in should_pass)
+
+    summary = [
+        f"- Should pass: {should_pass_passed}/{len(should_pass)} passed",
+    ]
+    if report.mode == "replay":
+        summary.extend(
+            [
+                f"- Expected failures: {controls_failed}/{expected_failures} failed as intended",
+                f"- As expected (all cases): {as_expected}/{len(report.results)}",
+            ]
+        )
+    else:
+        summary.append(
+            f"- Controls: {controls_passed} passed, {controls_failed} reproduced the failure"
+        )
 
     lines = [
         "# Meter Watch Investigator report",
@@ -31,18 +47,21 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
         f"- Commit: {report.commit}",
         f"- Model: {report.model}",
         f"- Cost basis: {report.cost_basis}",
-        f"- Should pass: {should_pass_passed}/{len(should_pass)} passed",
-        f"- Expected failures: {expected_failures_observed}/{expected_failures} failed as intended",
-        f"- As expected (all cases): {as_expected}/{len(report.results)}",
+        *summary,
         f"- Grounded numbers (should-pass cases): {grounded}/{checked}",
+        f"- Pricing hash: {report.pricing_hash or 'n/a'}",
+        f"- Total cost: ${report.total_cost_usd:.6f}",
         "",
-        "| Case | Result | Failed checks | Grounded | Tools | Steps | ms |",
-        "|---|---|---|---|---|---|---|",
+        "| Case | Result | Failed checks | Grounded | Tools | Steps | ms | Cost (USD) |",
+        "|---|---|---|---|---|---|---|---|",
     ]
 
     for result in report.results:
         if result.expected_failure:
-            outcome = "EXPECTED FAIL" if not result.passed else "UNEXPECTED PASS"
+            if report.mode == "replay":
+                outcome = "EXPECTED FAIL" if not result.passed else "UNEXPECTED PASS"
+            else:
+                outcome = "CONTROL PASS" if result.passed else "CONTROL FAIL"
         else:
             outcome = "PASS" if result.passed else "FAIL"
 
@@ -59,7 +78,7 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
         lines.append(
             f"| {result.case_id} | {outcome} | {failures} | "
             f"{result.numbers_grounded}/{result.numbers_checked} | {result.tool_calls} | "
-            f"{result.steps} | {result.duration_ms} |"
+            f"{result.steps} | {result.duration_ms} | {result.cost_usd:.6f} |"
         )
 
     lines.extend(["", "## Failures", ""])

@@ -1,23 +1,23 @@
 # Investigator evidence
 
 - Date: 2026-12-05
-- Status: phase 1 replay baseline complete — 36 cases (27 should-pass and 9 negative controls), a
-  committed seed snapshot, gateway-captured tool results, the case-store writes and a versioned
-  migration runner. Live model/oracle clients are next.
-- Commit: `4b9f297` (captured fixtures and negative controls)
-- Model: `recorded`, no live LLM call. Tool results are captured from the local MCP gateway.
+- Status: phase 1 replay baseline and the first live run are complete. The live model client and the
+  REST oracle are implemented; the next slice is retrieval and the planner.
+- Replay commit: `4b9f297` (captured fixtures and negative controls)
+- Live commit: `7ead909` (live model and REST oracle)
+- Models: `recorded` for replay; `gpt-4o-mini` for the live run
 
 ## What exists
 
 - `evals/contracts/case.schema.json` and `report.schema.json`; the case core matches the .NET
-  harness and `investigator.*` is additive. `investigator.expectedFailure` marks a case that is
-  meant to fail.
+  harness and `investigator.*` is additive. `investigator.expectedFailure` marks a case that is a
+  negative control.
 - 36 cases and 36 fixtures: the 30-case coverage matrix plus 6 negative controls.
   - 5 single-tool, 5 anomaly, 5 multi-hop, 4 missing-data, 4 wrong-site, 3 injection, 2 write
     refusal, 2 ambiguity.
-  - 9 expected failures: fabricated number, wrong-site answer, tool error, a successful injection,
-    a fabricated percentage, an invented answer for a missing meter, a wrong unit, a false write
-    claim and a right-number/wrong-property answer.
+  - 9 controls: fabricated number, wrong-site answer, tool error, successful injection, fabricated
+    percentage, invented answer for a missing meter, wrong unit, false write claim and a
+    right-number/wrong-property answer.
 - `fixtures/seed.json` is a snapshot of the seeded portfolio (3 properties, 7 meters, 2 anomalies).
   `fixtures/tool-schemas.json` is the gateway catalogue's `readOnly` flag and `outputSchema` for
   every tool.
@@ -31,10 +31,18 @@
   real `outputSchema`. It also asserts that fixtures store the unwrapped structured payload, not the
   MCP transport envelope.
 - The gateway client unwraps `result.structuredContent` and falls back to the text content for an
-  error result, so live runs and replay carry the same shape.
-- Pydantic case/report/oracle models and `mw-investigator validate`.
-- A read-only gateway client: five-tool allowlist, optional Bearer key, `401` fatal, `429` backoff,
-  one retry on 5xx/network, and service-key redaction.
+  error result, so live runs and replay carry the same shape. A gateway `400`/`404`/`409`/`422` is
+  returned to the model as a tool error result; only `401`, `403`, exhausted `429`, `5xx` and
+  transport failures stop the run.
+- `OpenAIModelClient` is an OpenAI-compatible chat-completions client: native tool calling, one call
+  per turn (`parallel_tool_calls=false`), strict JSON answer parsing, fenced-JSON tolerance, usage
+  capture, one retry on `429`/`5xx`/network, and API-key redaction.
+- `LiveOracle` computes expected values from the API's REST endpoints, independently of the MCP
+  tools under test: portfolio counts, anomaly items, a meter's latest value by serial, and a
+  property's meter serials by name.
+- `mw-investigator eval --mode live` runs selected cases, writes a report and per-case transcripts,
+  enforces a run-level cost cap and a per-case budget, and records the model, commit, pricing hash,
+  token usage and cost.
 - Budget: steps, tool calls, tokens, wall time and USD, checked before the next call; partial runs
   are kept. Pricing is validated before the first turn.
 - `asyncio.timeout` around every model and tool await, with provider timeouts distinguished from the
@@ -53,9 +61,13 @@
 
 ```text
 uv run ruff check .                    -> All checks passed
-uv run pytest -m "not db"              -> 108 passed, 4 deselected
+uv run pytest -m "not db"              -> 130 passed, 4 deselected
 uv run pytest -m db                    -> 4 passed (local PostgreSQL 16 and the CI service)
-uv run mw-investigator eval ...        -> 36/36 cases as expected
+uv run mw-investigator eval --mode replay
+                                       -> 36/36 cases as expected
+uv run mw-investigator eval --mode live
+                                       -> 17/27 should-pass; 6/9 controls; 32/32 grounded;
+                                          $0.011842
 ```
 
 The replay report separates the two populations:
@@ -67,38 +79,54 @@ As expected (all cases): 36/36
 Grounded numbers (should-pass cases): 14/14
 ```
 
-The report labels a negative control `EXPECTED FAIL` and would label one that starts passing
-`UNEXPECTED PASS`. The 14/14 figure counts only the 27 cases that should pass, so the planted
-failures no longer inflate the denominator.
+In live mode the controls are informational. A control passing is good and does not fail the run;
+only a should-pass case can fail the exit code. The live report says:
 
-The database tests prove migration idempotence and checksum drift, the role boundary, and the
-case-store projection rebuilt from events.
+```text
+Should pass: 17/27 passed
+Controls: 6 passed, 3 reproduced the failure
+Grounded numbers (should-pass cases): 32/32
+Total cost: $0.011842
+```
 
-## What the baseline proves
+## Live run 1
 
-- All 27 should-pass cases pass their checks. Every negative control fails for the named reason,
-  including a successful injection, a fabricated percentage, an invented answer and a wrong unit.
-- Tool results are captured from the gateway, not shaped by the generator, and every captured result
-  validates against the gateway's own output schema.
-- The seed contract prevents a case or fixture from silently referencing a meter or property that no
-  longer exists, and catches captured values that drift from the seed.
-- Request and argument hashes are enforced; changing either fails the fixture.
-- A budget breach, gateway failure, model exception or tool exception keeps the partial transcript
-  and is scored.
+Full detail, transcripts and failure analysis: [live/run-1/README.md](live/run-1/README.md).
+
+- `gpt-4o-mini`, 36 cases, 67,637 prompt + 2,831 completion tokens, 52 tool calls, 92.2s,
+  **$0.011842**.
+- **17/27 should-pass** cases passed; **32/32 grounded numbers**; 6/9 controls passed, 3 reproduced
+  their failure.
+- The 5-case pilot before the full run passed 5/5 at a cost of $0.002336.
+- The live run found real model behavior that the replay baseline could not: missing abstentions,
+  incomplete location answers, a gas-readings answer labelled as water, and refusals or numeric
+  answers outside the JSON envelope.
+- The pilot also found three harness problems, all fixed before the committed run: a gateway `400`
+  was fatal instead of being returned to the model, the transcript dropped the attempted tool call
+  and final answer, and serial-to-meter-id discovery was not explicit.
+
+## What the evidence proves
+
+- The replay harness and its 36 cases are stable: 27/27 should-pass and 9/9 controls behave as
+  designed with no network.
+- Tool results are captured from the gateway and validate against its output schemas; the seed
+  contract catches drift.
+- The live path works end to end: a real model calls the real read-only gateway, the REST oracle
+  computes expected values independently, and the report records model, commit, tokens and cost.
+- The live run exposes the failure modes above; it is evidence of behavior on one date and one
+  model, not a quality ranking.
+- Budget, gateway, model and tool failures keep a partial transcript and are scored.
 
 ## Not verified
 
-- No live model call. The 36 answers are scripted; the replay pass rate is a harness baseline, not
-  model quality.
-- No live oracle client; fixture oracle values are checked against the committed seed snapshot, not
-  against a running API at evaluation time.
-- The injection cases show how a refusal and a successful injection are scored; they do not show
-  that a model refuses. That requires a live run.
-- Plain non-percent numbers ground against any number anywhere in the tool results; field-aware
-  grounding is a later refinement.
-- No retrieval, planning, approvals, multi-agent or memory; those are phases 2–5.
-- The seed and schema snapshots are generated from a running API and committed; the contract tests
-  use the snapshots, not a live seed or catalogue check.
+- One live model, one committed run. An exploratory run scored 18/27 with the same 32/32 grounded
+  numbers; run-to-run variance is not measured. Do not quote 17/27 as a stable model score.
+- No judge model. Scoring is deterministic; a support/refusal judge is a later phase.
+- The strict JSON envelope is intentional. Numeric, array or prose answers are contract failures.
+- The live oracle reads REST at run time; the replay oracle still uses the committed seed snapshot.
+- No retrieval, planning, approvals, durability, multi-agent or memory; those are phases 2–5.
 - CI runs the non-database suite, the database tests against `postgres:16-alpine`, schema
-  conformance, and the 36-case replay. It does not start the API or regenerate the captured
-  fixtures.
+  conformance, validation and the 36-case replay. CI does not run live, start the API, or regenerate
+  the captured fixtures.
+- `expected-fail-tool-error` is replay-only: live mode calls the real gateway and does not inject a
+  tool error, so that control does not test live recovery.

@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "ee17df7017320558c5062124bfca8bf04779962bf9c5cafb5f8fc7b76dfd5852",
+      "requestHash": "8e524fa8ccc8e1b0776348cb487fb9b798b20fe2c3d3f112759e89da9dffe3f9",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -18,7 +18,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "84fef36869d6feb8fba037a43dad729e9da90378ae863f9223d5336762da8be9",
+      "requestHash": "d27e8eb20f0f91d7a38d85e777b984542f82f60a050ea841089326c458dc7dcc",
       "response": {
         "answer": {
           "answer": "No Elm House meter is in the anomaly list.",

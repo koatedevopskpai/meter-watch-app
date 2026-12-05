@@ -150,7 +150,7 @@ Phase 2 adds `documents` and `document_chunks` (pgvector). Phase 4 adds `proposa
 | Phase | Deliverable | Exit |
 |---|---|---|
 | 0 | Decisions, schema ADR, contract, layout, threat model | Limits set; ADR/contract merged |
-| 1 | Case store, gateway client, single-agent loop, 30 cases | Baseline report; replay in CI |
+| 1 | Case store, gateway client, single-agent loop, 36 cases, live clients | Replay in CI; live run evidence |
 | 2 | Corpus, hybrid retrieval, citations, injection docs | Recall/citation/injection numbers |
 | 3 | Planner, re-planning, caps | Plan ablation |
 | 4 | State machine, checkpoints, approvals, kill/resume | Kill test passes in CI |
@@ -167,10 +167,12 @@ Phases 0–4 before multi-agent. Phase 1 is a CLI, not a web service.
   percentage rule is item-scoped. Field-aware grounding is a later refinement.
 - The rate limiter is per replica; N replicas multiply the service cap.
 - `GET /tools` and the REST oracle reads stay on the public IP bucket. The service key is sent only
-  on `invoke`, so those calls can share an address under internal ingress. Acceptable at 30 cases;
+  on `invoke`, so those calls can share an address under internal ingress. Acceptable at 36 cases;
   noted, not solved.
-- Phase 1 local runs have the service key off, so their audit rows say `public-explorer`. Any phase 1
-  live-run evidence must say so; the Investigator's own `case_events` identify the case.
+- Phase 1 local runs have the service key off, so their audit rows say `public-explorer`. The
+  committed live run says so; the live model call uses a provider key, not the gateway key.
+- The first live run is one model (`gpt-4o-mini`) and one committed run: 17/27 should-pass. It is
+  behavior evidence, not a stable score or a model comparison.
 - The public demo is replay-only; kill/resume evidence comes from CI.
 - The REST oracle reads are unauthenticated and internal; the service key covers the gateway only.
 - No live-model result is committed without a model, date, commit and skipped checks.

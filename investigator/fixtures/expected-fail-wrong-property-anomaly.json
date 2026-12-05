@@ -14,7 +14,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "328b0200adfcb212a553da2c96378427e19ea859b1fa06fbbcc1e9b6eb008c32",
+      "requestHash": "4c441387e228cc2b49dc918c624e07759014872a8711e3632b99f14ccc077909",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
@@ -26,7 +26,7 @@
     },
     {
       "turn": 2,
-      "requestHash": "adf9be41a6e223aa60752a7e8ed545cd80b40d2c5d7390c5df0ffbd65537c11c",
+      "requestHash": "3720c156d7eb6a0d43e045648b309d260259724d0493a543b4a2afdbe4b15558",
       "response": {
         "answer": {
           "answer": "W-3002 at Elm House is 30.9% above its three-period average.",
