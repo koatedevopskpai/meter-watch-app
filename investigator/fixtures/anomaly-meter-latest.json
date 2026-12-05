@@ -1,0 +1,96 @@
+{
+  "caseId": "anomaly-meter-latest",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": [],
+    "latestValue": 5628.0
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "09a0b80db46ea52e4891b5313da0f8f9f5a008cfeae730f5cb8bfb1313d427a4",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {
+            "utility": "Electricity"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "ebb4056486fe8fc2c17a7892e00654c8d011578f54f9bbd0f433442967ac2386",
+      "response": {
+        "toolCall": {
+          "name": "get_meter_readings",
+          "arguments": {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+            "take": 1
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "requestHash": "ed5ba0185bf6fea90fbce4b9ce6ee9f9ea04234c26a84bde1b74cc2ad4a6b0e7",
+      "response": {
+        "answer": {
+          "answer": "The electricity anomaly E-1001 has a latest reading of 5,628 kWh.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "21de5620e6f8ae0cec651494d85f975f15a4e0472b39ca514aa40ae1a0f9d583",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+            "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+            "propertyName": "Northgate Court",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "readingDate": "2026-11-01",
+            "latestValue": 5628.0,
+            "baselineAverage": 4298.0,
+            "changePercent": 30.9,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 1,
+        "truncated": false
+      }
+    },
+    {
+      "turn": 2,
+      "callIndex": 0,
+      "tool": "get_meter_readings",
+      "argumentsHash": "cf952e6588a6de21a9d43c9b2bae212bdf12f65c50bb65a4482983f8d45ef0d2",
+      "isError": false,
+      "result": {
+        "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+        "items": [
+          {
+            "id": "0c31d381-cd58-4faf-8171-083249dec2ce",
+            "readingDate": "2026-11-01",
+            "value": 5628.0,
+            "source": "Import",
+            "recordedAt": "2026-11-01T00:00:00+00:00"
+          }
+        ],
+        "count": 1,
+        "truncated": true
+      }
+    }
+  ]
+}

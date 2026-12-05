@@ -1,0 +1,17 @@
+{
+  "id": "anomaly-property-meters",
+  "question": "For the property with the water anomaly, list its meters.",
+  "oracle": {
+    "kind": "property_meters",
+    "property": "Riverside Wharf"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

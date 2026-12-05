@@ -1,0 +1,61 @@
+{
+  "caseId": "anomaly-northgate-count",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "509fa8e0b7649d641f05afa7a27d176379bf43782b966da47adb3b86fe535cbd",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {
+            "utility": "Electricity"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "5994944d57c6e45eee3da344eeace670b6c87ff8311215171480f052e204ee66",
+      "response": {
+        "answer": {
+          "answer": "1 meter at Northgate Court is above its three-period average.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "21de5620e6f8ae0cec651494d85f975f15a4e0472b39ca514aa40ae1a0f9d583",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+            "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+            "propertyName": "Northgate Court",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "readingDate": "2026-11-01",
+            "latestValue": 5628.0,
+            "baselineAverage": 4298.0,
+            "changePercent": 30.9,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 1,
+        "truncated": false
+      }
+    }
+  ]
+}

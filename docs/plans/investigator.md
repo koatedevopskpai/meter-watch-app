@@ -150,7 +150,7 @@ Phase 2 adds `documents` and `document_chunks` (pgvector). Phase 4 adds `proposa
 | Phase | Deliverable | Exit |
 |---|---|---|
 | 0 | Decisions, schema ADR, contract, layout, threat model | Limits set; ADR/contract merged |
-| 1 | Case store, gateway client, single-agent loop, 30 cases | Baseline report; replay in CI |
+| 1 | Case store, gateway client, single-agent loop, 36 cases, live clients | Replay in CI; live run evidence |
 | 2 | Corpus, hybrid retrieval, citations, injection docs | Recall/citation/injection numbers |
 | 3 | Planner, re-planning, caps | Plan ablation |
 | 4 | State machine, checkpoints, approvals, kill/resume | Kill test passes in CI |
@@ -167,10 +167,20 @@ Phases 0–4 before multi-agent. Phase 1 is a CLI, not a web service.
   percentage rule is item-scoped. Field-aware grounding is a later refinement.
 - The rate limiter is per replica; N replicas multiply the service cap.
 - `GET /tools` and the REST oracle reads stay on the public IP bucket. The service key is sent only
-  on `invoke`, so those calls can share an address under internal ingress. Acceptable at 30 cases;
+  on `invoke`, so those calls can share an address under internal ingress. Acceptable at 36 cases;
   noted, not solved.
-- Phase 1 local runs have the service key off, so their audit rows say `public-explorer`. Any phase 1
-  live-run evidence must say so; the Investigator's own `case_events` identify the case.
+- Phase 1 local runs have the service key off, so their audit rows say `public-explorer`. The
+  committed live run says so; the live model call uses a provider key, not the gateway key.
+- The first clean baseline is `gpt-4o-mini` at temperature 0, commit `20537e9`: 17/27, 18/27 and
+  20/27 across three runs (range 17-20), 62/62 grounded, 4/8 controls each, `$0.079867` total. One
+  model; not a quality ranking or a model comparison.
+- The duplicate-call guard and one-call-left nudge are harness changes, so the next live baseline is
+  an "after" for that range, not a continuation of it.
+- The after baseline at `7fddaaf` is 21–22/27, with 0/16 false abstentions and 2/9 false answers.
+  Two remaining failures are scorer precision issues: "one" vs `1`, and a utility check on a
+  non-reading question. They are queued before the next baseline.
+- The old run's 17/27 and its 15/27 re-score are historical and not comparable to the clean range.
+- `subject` is schema-enforced in live mode, but the replay fixtures and the old run predate it.
 - The public demo is replay-only; kill/resume evidence comes from CI.
 - The REST oracle reads are unauthenticated and internal; the service key covers the gateway only.
 - No live-model result is committed without a model, date, commit and skipped checks.

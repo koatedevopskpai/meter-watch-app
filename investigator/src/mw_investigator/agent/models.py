@@ -5,6 +5,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
+from ..contracts.case import Outcome
 from ..gateway.client import READ_TOOLS
 
 Role = Literal["system", "user", "assistant", "tool"]
@@ -37,6 +38,30 @@ class ModelAnswer:
     text: str
     abstain: bool = False
     reason: str | None = None
+    outcome: Outcome | None = None
+    subject: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.outcome is None:
+            object.__setattr__(
+                self,
+                "outcome",
+                "cannot_answer" if self.abstain else "answered",
+            )
+        else:
+            object.__setattr__(
+                self,
+                "abstain",
+                self.outcome in {"cannot_answer", "clarify"},
+            )
+
+
+@dataclass(frozen=True)
+class ToolObservation:
+    name: str
+    arguments: dict[str, Any]
+    is_error: bool
+    result: Any
 
 
 @dataclass(frozen=True)

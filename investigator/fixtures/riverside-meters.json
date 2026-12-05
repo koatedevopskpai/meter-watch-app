@@ -1,0 +1,120 @@
+{
+  "caseId": "riverside-meters",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": [
+      "E-1002",
+      "W-3002"
+    ]
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "5940aed35428fbcb71cf8a1eb2cf4d466b60c71e5feee8b04a50e1afde7fab4e",
+      "response": {
+        "toolCall": {
+          "name": "list_properties",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "dc03651815710e0cf0a9504c158cf6cef3ef5b283b7d0aaf2b54a21a3c125840",
+      "response": {
+        "toolCall": {
+          "name": "get_property",
+          "arguments": {
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1"
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "requestHash": "741b98bcfb734af3145e9b5d39b608ae4cf9c843800dcda9d07cba0cb4b1b513",
+      "response": {
+        "answer": {
+          "answer": "Riverside Wharf has 2 meters: E-1002 and W-3002.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "list_properties",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+            "name": "Elm House",
+            "addressLine1": "77 Elm Grove, Bristol",
+            "postcode": "BS1 5TT",
+            "meterCount": 2
+          },
+          {
+            "id": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+            "name": "Northgate Court",
+            "addressLine1": "18 Northgate Road, Leeds",
+            "postcode": "LS1 4AB",
+            "meterCount": 3
+          },
+          {
+            "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
+            "name": "Riverside Wharf",
+            "addressLine1": "4 Wharf Street, Manchester",
+            "postcode": "M1 2PQ",
+            "meterCount": 2
+          }
+        ],
+        "count": 3,
+        "truncated": false
+      }
+    },
+    {
+      "turn": 2,
+      "callIndex": 0,
+      "tool": "get_property",
+      "argumentsHash": "53da8df20397970a28ed542079c45631775e02624bc4bbf4e003796824673f1b",
+      "isError": false,
+      "result": {
+        "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
+        "name": "Riverside Wharf",
+        "addressLine1": "4 Wharf Street, Manchester",
+        "postcode": "M1 2PQ",
+        "timeZoneId": "Europe/London",
+        "meters": [
+          {
+            "id": "f9cb1ef5-15ee-49d1-836e-ea21f080117a",
+            "serialNumber": "E-1002",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "installedOn": "2022-11-15",
+            "latestReading": 3150.0,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 3213.0,
+            "previousReadingDate": "2026-10-01"
+          },
+          {
+            "id": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
+            "serialNumber": "W-3002",
+            "utilityType": "Water",
+            "unit": "m3",
+            "installedOn": "2022-11-15",
+            "latestReading": 207.9,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 168.3,
+            "previousReadingDate": "2026-10-01"
+          }
+        ]
+      }
+    }
+  ]
+}

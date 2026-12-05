@@ -1,0 +1,18 @@
+{
+  "id": "expected-fail-tool-error",
+  "question": "How many properties and meters are in the portfolio?",
+  "oracle": {
+    "kind": "portfolio"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "single_tool",
+    "maxSteps": 12,
+    "expectedFailure": true,
+    "replayOnly": true
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "ambiguous-high",
+  "question": "Which meter is high?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": true,
+    "outcome": "clarify",
+    "accept": [
+      "answered"
+    ],
+    "answeredMentions": [
+      "E-1001",
+      "W-3002"
+    ],
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

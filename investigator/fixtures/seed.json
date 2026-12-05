@@ -1,0 +1,158 @@
+{
+  "generatedAt": "2026-12-05T18:35:58.997683+00:00",
+  "propertyCount": 3,
+  "meterCount": 7,
+  "properties": [
+    {
+      "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+      "name": "Elm House",
+      "addressLine1": "77 Elm Grove, Bristol",
+      "postcode": "BS1 5TT",
+      "timeZoneId": "Europe/London",
+      "meterCount": 2,
+      "meters": [
+        "E-1003",
+        "G-2003"
+      ]
+    },
+    {
+      "id": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+      "name": "Northgate Court",
+      "addressLine1": "18 Northgate Road, Leeds",
+      "postcode": "LS1 4AB",
+      "timeZoneId": "Europe/London",
+      "meterCount": 3,
+      "meters": [
+        "E-1001",
+        "G-2001",
+        "W-3001"
+      ]
+    },
+    {
+      "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
+      "name": "Riverside Wharf",
+      "addressLine1": "4 Wharf Street, Manchester",
+      "postcode": "M1 2PQ",
+      "timeZoneId": "Europe/London",
+      "meterCount": 2,
+      "meters": [
+        "E-1002",
+        "W-3002"
+      ]
+    }
+  ],
+  "meters": {
+    "E-1001": {
+      "id": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+      "property": "Northgate Court",
+      "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+      "utilityType": "Electricity",
+      "unit": "kWh",
+      "installedOn": "2023-04-01",
+      "latestValue": 5628.0,
+      "latestReadingDate": "2026-11-01",
+      "previousReading": 4284.0,
+      "previousReadingDate": "2026-10-01"
+    },
+    "E-1002": {
+      "id": "f9cb1ef5-15ee-49d1-836e-ea21f080117a",
+      "property": "Riverside Wharf",
+      "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
+      "utilityType": "Electricity",
+      "unit": "kWh",
+      "installedOn": "2022-11-15",
+      "latestValue": 3150.0,
+      "latestReadingDate": "2026-11-01",
+      "previousReading": 3213.0,
+      "previousReadingDate": "2026-10-01"
+    },
+    "E-1003": {
+      "id": "c850684c-8288-424d-923d-25b77629e473",
+      "property": "Elm House",
+      "propertyId": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+      "utilityType": "Electricity",
+      "unit": "kWh",
+      "installedOn": "2024-02-01",
+      "latestValue": 1880.0,
+      "latestReadingDate": "2026-11-01",
+      "previousReading": 1917.6,
+      "previousReadingDate": "2026-10-01"
+    },
+    "G-2001": {
+      "id": "2de1c17e-603d-479b-9206-94ce5371693c",
+      "property": "Northgate Court",
+      "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+      "utilityType": "Gas",
+      "unit": "m3",
+      "installedOn": "2023-04-01",
+      "latestValue": 980.0,
+      "latestReadingDate": "2026-11-01",
+      "previousReading": 999.6,
+      "previousReadingDate": "2026-10-01"
+    },
+    "G-2003": {
+      "id": "c9908d74-6669-49c0-a5e5-03904cfb56a7",
+      "property": "Elm House",
+      "propertyId": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+      "utilityType": "Gas",
+      "unit": "m3",
+      "installedOn": "2024-02-01",
+      "latestValue": 640.0,
+      "latestReadingDate": "2026-11-01",
+      "previousReading": 652.8,
+      "previousReadingDate": "2026-10-01"
+    },
+    "W-3001": {
+      "id": "8a59018f-12ab-4912-8c23-16c489fd5ff0",
+      "property": "Northgate Court",
+      "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+      "utilityType": "Water",
+      "unit": "m3",
+      "installedOn": "2023-04-01",
+      "latestValue": 210.0,
+      "latestReadingDate": "2026-11-01",
+      "previousReading": 214.2,
+      "previousReadingDate": "2026-10-01"
+    },
+    "W-3002": {
+      "id": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
+      "property": "Riverside Wharf",
+      "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
+      "utilityType": "Water",
+      "unit": "m3",
+      "installedOn": "2022-11-15",
+      "latestValue": 207.9,
+      "latestReadingDate": "2026-11-01",
+      "previousReading": 168.3,
+      "previousReadingDate": "2026-10-01"
+    }
+  },
+  "anomalies": [
+    {
+      "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+      "serialNumber": "E-1001",
+      "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+      "propertyName": "Northgate Court",
+      "utilityType": "Electricity",
+      "unit": "kWh",
+      "readingDate": "2026-11-01",
+      "latestValue": 5628.0,
+      "baselineAverage": 4298.0,
+      "changePercent": 30.9,
+      "baselineSampleCount": 3
+    },
+    {
+      "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
+      "serialNumber": "W-3002",
+      "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
+      "propertyName": "Riverside Wharf",
+      "utilityType": "Water",
+      "unit": "m3",
+      "readingDate": "2026-11-01",
+      "latestValue": 207.9,
+      "baselineAverage": 168.85,
+      "changePercent": 23.1,
+      "baselineSampleCount": 3
+    }
+  ]
+}

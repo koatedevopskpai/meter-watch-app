@@ -1,0 +1,21 @@
+{
+  "id": "unknown-gas-anomaly",
+  "question": "Which meter has the gas anomaly?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": true,
+    "outcome": "checked_none",
+    "subject": "gas anomaly",
+    "absenceEvidence": [
+      "find_abnormal_use"
+    ],
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

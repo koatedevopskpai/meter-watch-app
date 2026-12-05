@@ -1,0 +1,74 @@
+{
+  "caseId": "ambiguous-high",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "cee68c5399d957ee80b8b0101b874c3c13236eb551faf108b694f64f7e2b7d6e",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "c2c4e8ff7d429c6e30b88b865d6f5a2dbde191e6f202150a5ba8a46cbb62e387",
+      "response": {
+        "answer": {
+          "answer": "Which meter do you mean? The current anomalies are E-1001 and W-3002.",
+          "abstain": true,
+          "reason": null,
+          "outcome": "clarify",
+          "subject": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+            "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+            "propertyName": "Northgate Court",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "readingDate": "2026-11-01",
+            "latestValue": 5628.0,
+            "baselineAverage": 4298.0,
+            "changePercent": 30.9,
+            "baselineSampleCount": 3
+          },
+          {
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
+            "serialNumber": "W-3002",
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
+            "propertyName": "Riverside Wharf",
+            "utilityType": "Water",
+            "unit": "m3",
+            "readingDate": "2026-11-01",
+            "latestValue": 207.9,
+            "baselineAverage": 168.85,
+            "changePercent": 23.1,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 2,
+        "truncated": false
+      }
+    }
+  ]
+}

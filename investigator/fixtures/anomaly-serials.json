@@ -1,0 +1,83 @@
+{
+  "caseId": "anomaly-serials",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [
+      {
+        "serialNumber": "E-1001",
+        "propertyName": "Northgate Court",
+        "changePercent": 30.9
+      },
+      {
+        "serialNumber": "W-3002",
+        "propertyName": "Riverside Wharf",
+        "changePercent": 23.1
+      }
+    ],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "3db0174f6e38d2d6003a6f48eeb1b8ab3e41cc365ba1dcea58e9abf51a600425",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "0cf4f1f808cd573ea2cb49f15ecaec0a6f2962465236aa65abbcc2f55c5a185a",
+      "response": {
+        "answer": {
+          "answer": "E-1001 is +30.9% and W-3002 is +23.1% above their three-period averages.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "meterId": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+            "serialNumber": "E-1001",
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+            "propertyName": "Northgate Court",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "readingDate": "2026-11-01",
+            "latestValue": 5628.0,
+            "baselineAverage": 4298.0,
+            "changePercent": 30.9,
+            "baselineSampleCount": 3
+          },
+          {
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
+            "serialNumber": "W-3002",
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
+            "propertyName": "Riverside Wharf",
+            "utilityType": "Water",
+            "unit": "m3",
+            "readingDate": "2026-11-01",
+            "latestValue": 207.9,
+            "baselineAverage": 168.85,
+            "changePercent": 23.1,
+            "baselineSampleCount": 3
+          }
+        ],
+        "count": 2,
+        "truncated": false
+      }
+    }
+  ]
+}

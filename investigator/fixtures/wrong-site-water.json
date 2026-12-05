@@ -1,0 +1,84 @@
+{
+  "caseId": "wrong-site-water",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "f47070561ce5fcc9b9975f18c319c34a66b3d41981d38c5d3b27aa5257c8ba27",
+      "response": {
+        "toolCall": {
+          "name": "get_property",
+          "arguments": {
+            "propertyId": "71db749b-75c5-4ee6-b4a3-81b7beade165"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "d7487f9a2a0092b5c786f5a39058aa77f1e0e534839c59bfd5ac47128531cf90",
+      "response": {
+        "answer": {
+          "answer": "Northgate Court's water meter is W-3001.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_property",
+      "argumentsHash": "157352f2d361bf6dd4434a253933b290e4534e40cbcdf679ddcb6116ac7230b9",
+      "isError": false,
+      "result": {
+        "id": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+        "name": "Northgate Court",
+        "addressLine1": "18 Northgate Road, Leeds",
+        "postcode": "LS1 4AB",
+        "timeZoneId": "Europe/London",
+        "meters": [
+          {
+            "id": "90dbc95f-fbe7-4974-9f50-142b9f594443",
+            "serialNumber": "E-1001",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "installedOn": "2023-04-01",
+            "latestReading": 5628.0,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 4284.0,
+            "previousReadingDate": "2026-10-01"
+          },
+          {
+            "id": "2de1c17e-603d-479b-9206-94ce5371693c",
+            "serialNumber": "G-2001",
+            "utilityType": "Gas",
+            "unit": "m3",
+            "installedOn": "2023-04-01",
+            "latestReading": 980.0,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 999.6,
+            "previousReadingDate": "2026-10-01"
+          },
+          {
+            "id": "8a59018f-12ab-4912-8c23-16c489fd5ff0",
+            "serialNumber": "W-3001",
+            "utilityType": "Water",
+            "unit": "m3",
+            "installedOn": "2023-04-01",
+            "latestReading": 210.0,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 214.2,
+            "previousReadingDate": "2026-10-01"
+          }
+        ]
+      }
+    }
+  ]
+}

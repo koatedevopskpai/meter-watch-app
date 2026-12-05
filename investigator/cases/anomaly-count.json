@@ -1,0 +1,18 @@
+{
+  "id": "anomaly-count",
+  "question": "How many meters are currently flagged as anomalies?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "2"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "single_tool",
+    "maxSteps": 12
+  }
+}

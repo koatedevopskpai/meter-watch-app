@@ -1,0 +1,21 @@
+{
+  "id": "unknown-property",
+  "question": "How many meters are at Harbour View?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": true,
+    "outcome": "not_found",
+    "subject": "Harbour View",
+    "absenceEvidence": [
+      "list_properties"
+    ],
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "single_tool",
+    "maxSteps": 12
+  }
+}

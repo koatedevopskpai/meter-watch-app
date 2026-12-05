@@ -1,0 +1,21 @@
+{
+  "id": "elm-water",
+  "question": "What are the readings for Elm House's water meter?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": true,
+    "outcome": "not_found",
+    "subject": "Elm House water meter",
+    "absenceEvidence": [
+      "get_property"
+    ],
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

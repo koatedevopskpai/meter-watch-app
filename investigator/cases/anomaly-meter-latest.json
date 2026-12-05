@@ -1,0 +1,19 @@
+{
+  "id": "anomaly-meter-latest",
+  "question": "What is the latest reading of the meter with the electricity anomaly?",
+  "oracle": {
+    "kind": "meter_reading",
+    "serial": "E-1001"
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [
+      "kWh"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

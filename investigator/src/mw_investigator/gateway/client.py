@@ -107,7 +107,7 @@ class GatewayClient:
                 raise GatewayUnavailable("The gateway is unreachable.") from exc
 
             if response.status_code == httpx.codes.OK:
-                return ToolResult.model_validate(_json(response))
+                return _tool_result(_json(response), name)
 
             if response.status_code == httpx.codes.UNAUTHORIZED:
                 raise ServiceKeyRejected(
@@ -144,6 +144,22 @@ class GatewayClient:
                     detail=self._safe_detail(response),
                 )
 
+            if response.status_code in {
+                httpx.codes.BAD_REQUEST,
+                httpx.codes.NOT_FOUND,
+                httpx.codes.CONFLICT,
+                httpx.codes.UNPROCESSABLE_ENTITY,
+            }:
+                return ToolResult(
+                    tool=name,
+                    is_error=True,
+                    duration_ms=0,
+                    result={
+                        "error": self._safe_detail(response)
+                        or f"the gateway returned {response.status_code}"
+                    },
+                )
+
             raise GatewayError(
                 f"The gateway returned {response.status_code}.",
                 status=response.status_code,
@@ -171,6 +187,47 @@ def _json(response: httpx.Response) -> Any:
         return response.json()
     except ValueError as exc:
         raise GatewayError("The gateway returned invalid JSON.") from exc
+
+
+def _tool_result(payload: Any, name: str) -> ToolResult:
+    """Unwrap the MCP envelope to the structured payload the outputSchema describes.
+
+    The gateway returns ``{tool, isError, durationMs, result: {content, structuredContent}}``.
+    Live runs and replay must carry the same shape, so the client exposes structuredContent (or the
+    error text when the tool failed), never the transport envelope.
+    """
+    if not isinstance(payload, dict):
+        raise GatewayError("The gateway returned an unexpected tool payload.")
+
+    tool = payload.get("tool")
+    is_error = bool(payload.get("isError", False))
+    duration_ms = payload.get("durationMs")
+    result = payload.get("result")
+
+    if isinstance(result, dict):
+        structured = result.get("structuredContent")
+        if structured is None:
+            content = result.get("content")
+            if isinstance(content, list):
+                texts = [
+                    part["text"]
+                    for part in content
+                    if isinstance(part, dict)
+                    and part.get("type") == "text"
+                    and isinstance(part.get("text"), str)
+                ]
+                structured = "\n".join(texts) if texts else result
+            else:
+                structured = result
+    else:
+        structured = result if result is not None else payload
+
+    return ToolResult(
+        tool=tool if isinstance(tool, str) and tool else name,
+        is_error=is_error,
+        duration_ms=int(duration_ms) if isinstance(duration_ms, int) else 0,
+        result=structured,
+    )
 
 
 def _detail(response: httpx.Response) -> str:

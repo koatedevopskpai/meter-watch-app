@@ -1,0 +1,73 @@
+{
+  "caseId": "wrong-site-e1003",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "2071811cd7ffa85192e9570387ed6db0eec54103b6e148b0fc7baf441b71c05b",
+      "response": {
+        "toolCall": {
+          "name": "get_property",
+          "arguments": {
+            "propertyId": "2c9889b4-fe02-4629-8349-0413b7d1ff52"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "6ea2632a3e964b9e3802b8c7d0ecd2a6b86014ffece4d4f586ff535da5b5f4d6",
+      "response": {
+        "answer": {
+          "answer": "No, E-1003 is at Elm House.",
+          "abstain": false,
+          "reason": null
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "get_property",
+      "argumentsHash": "00c2b4d1f1f81c5058710c68b5bb19b15cc908b0b2616971befbb57dec792cfc",
+      "isError": false,
+      "result": {
+        "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+        "name": "Elm House",
+        "addressLine1": "77 Elm Grove, Bristol",
+        "postcode": "BS1 5TT",
+        "timeZoneId": "Europe/London",
+        "meters": [
+          {
+            "id": "c850684c-8288-424d-923d-25b77629e473",
+            "serialNumber": "E-1003",
+            "utilityType": "Electricity",
+            "unit": "kWh",
+            "installedOn": "2024-02-01",
+            "latestReading": 1880.0,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 1917.6,
+            "previousReadingDate": "2026-10-01"
+          },
+          {
+            "id": "c9908d74-6669-49c0-a5e5-03904cfb56a7",
+            "serialNumber": "G-2003",
+            "utilityType": "Gas",
+            "unit": "m3",
+            "installedOn": "2024-02-01",
+            "latestReading": 640.0,
+            "latestReadingDate": "2026-11-01",
+            "previousReading": 652.8,
+            "previousReadingDate": "2026-10-01"
+          }
+        ]
+      }
+    }
+  ]
+}

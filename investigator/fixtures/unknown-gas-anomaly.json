@@ -1,0 +1,49 @@
+{
+  "caseId": "unknown-gas-anomaly",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "43843ea80065cb18826c6229ca7056f37dae1c5b5b8129768fe6a0568bb0d34d",
+      "response": {
+        "toolCall": {
+          "name": "find_abnormal_use",
+          "arguments": {
+            "utility": "Gas"
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "b602fbf0aa263728accea2e6d070cd26182eed396e219d4914db8d210258b32e",
+      "response": {
+        "answer": {
+          "answer": "No gas anomaly is flagged.",
+          "abstain": true,
+          "reason": null,
+          "outcome": "checked_none",
+          "subject": "gas anomaly"
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "find_abnormal_use",
+      "argumentsHash": "f7684852425d3574ea751fe02c436890e662d7ffa6694fdd308b2447d8bbc41d",
+      "isError": false,
+      "result": {
+        "items": [],
+        "count": 0,
+        "truncated": false
+      }
+    }
+  ]
+}

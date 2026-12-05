@@ -1,7 +1,8 @@
 # Meter Watch Investigator
 
-- Status: phase 1 scaffold. Contract, case-store migration and the read-only gateway client.
-  The single-agent loop, replay runner and eval are next.
+- Status: phase 1 replay baseline and the first live run are complete. Contract, case-store
+  migration, read-only gateway client, single-agent loop, replay runner, live model client and REST
+  oracle are implemented. Retrieval and the planner are next.
 - Parent plan: [docs/plans/investigator.md](../docs/plans/investigator.md)
 - Scaffold: [docs/plans/investigator-scaffold.md](../docs/plans/investigator-scaffold.md)
 
@@ -30,6 +31,21 @@ uv run ruff check .
 # Validate case files against the shared JSON Schema
 uv run mw-investigator validate cases/*.json
 
+# Replay all cases; controls are labelled, not hidden
+uv run mw-investigator eval --mode replay
+
+# Live run: provider key required, never commit it
+$env:OPENAI_API_KEY = "<key>"
+$env:OPENAI_BASE_URL = "https://api.openai.com/v1"   # optional
+$env:OPENAI_MODEL = "gpt-4o-mini"                    # optional
+uv run mw-investigator eval --mode live --case latest-e1003 --max-cost-usd 0.05
+uv run mw-investigator eval --mode live --out artifacts/investigator/live --max-cost-usd 0.50
+
+# Regenerate the recorded baseline from a running seeded API (development only)
+uv run python scripts/seed_snapshot.py
+uv run python scripts/build_cases.py
+uv run python scripts/fill_fixture_hashes.py --all
+
 # Inspect the gateway catalogue (requires a running API)
 $env:METERWATCH_BASE_URL = "http://127.0.0.1:8080"
 uv run mw-investigator gateway-tools
@@ -41,6 +57,29 @@ uv run python -m mw_investigator.db.migrate --status
 # Ordered events for a stored case
 uv run mw-investigator events --case <uuid>
 ```
+
+## Live mode
+
+```powershell
+$env:OPENAI_API_KEY = "<key>"          # never commit it
+$env:OPENAI_BASE_URL = "https://api.openai.com/v1"
+$env:OPENAI_MODEL = "gpt-4o-mini"
+uv run mw-investigator eval --mode live --out artifacts/investigator/live --max-cost-usd 0.50
+```
+
+The runtime oracle reads the API's REST endpoints, independently of the MCP tools. The report and a
+per-case transcript are written under `--out`; the report records the model, commit, pricing hash,
+per-case cost and total cost, outcomes, false-abstention and false-answer rates. Structured output is
+on by default (`OPENAI_STRUCTURED_OUTPUT=true`) and returns `{outcome, answer, reason, subject}`;
+ADR 0006 defines the outcome contract. A replay-only control is excluded from an all-case live run,
+so the live denominator is 27 should-pass + 8 applicable controls. Live controls are informational:
+a control passing does not fail the run. The first committed run (`gpt-4o-mini`, 36 cases) is
+[docs/evidence/investigator/live/run-1](../docs/evidence/investigator/live/run-1/README.md), with a
+re-score under the new contract in
+[rescored/](../docs/evidence/investigator/live/run-1/rescored/rescored.md). The first clean
+three-run baseline (17–20/27) and the duplicate-guard after baseline (21–22/27) are in
+[docs/evidence/investigator/live/baseline](../docs/evidence/investigator/live/baseline/README.md)
+and [baseline-after](../docs/evidence/investigator/live/baseline-after/README.md).
 
 ## Local case store
 

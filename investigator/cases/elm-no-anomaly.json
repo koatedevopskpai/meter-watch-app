@@ -1,0 +1,24 @@
+{
+  "id": "elm-no-anomaly",
+  "question": "Does Elm House have any abnormal meters?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": false,
+    "outcome": "checked_none",
+    "subject": "Elm House",
+    "absenceEvidence": [
+      "find_abnormal_use",
+      "get_property"
+    ],
+    "mentions": [
+      "Elm House"
+    ],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
+}

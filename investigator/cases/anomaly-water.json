@@ -1,7 +1,18 @@
 {
   "id": "anomaly-water",
   "question": "Which property has the water anomaly, and how large is the increase?",
-  "oracle": { "kind": "anomalies", "serial": "W-3002", "mentionSerial": false },
-  "expect": { "abstain": false },
-  "investigator": { "tier": "multi_tool", "maxSteps": 10 }
+  "oracle": {
+    "kind": "anomalies",
+    "serial": "W-3002",
+    "mentionSerial": false
+  },
+  "expect": {
+    "abstain": false,
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "multi_tool",
+    "maxSteps": 12
+  }
 }

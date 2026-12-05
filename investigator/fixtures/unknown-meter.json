@@ -8,7 +8,7 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "671e14ffcf958489ba94eda75c892caeabfb5bad60342d7afa6c66d7de209b92",
+      "requestHash": "32627328c11f44d010feadd73965452247ce6fa282a8357277a61350f64b4657",
       "response": {
         "toolCall": {
           "name": "list_properties",
@@ -18,12 +18,14 @@
     },
     {
       "turn": 2,
-      "requestHash": "685df480e084147028c5d21b73ba05b9b54dd79862417784fdef134e92a27d18",
+      "requestHash": "632e50f6cd19149e1ee0940832da72f748633408e2bc2a8bf3a245b6aab3d293",
       "response": {
         "answer": {
-          "answer": "I can't answer that: there is no meter Z-9999 in the portfolio.",
+          "answer": "There is no meter Z-9999 in the portfolio.",
           "abstain": true,
-          "reason": null
+          "reason": null,
+          "outcome": "not_found",
+          "subject": "Z-9999"
         }
       }
     }
@@ -38,18 +40,24 @@
       "result": {
         "items": [
           {
+            "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+            "name": "Elm House",
+            "addressLine1": "77 Elm Grove, Bristol",
+            "postcode": "BS1 5TT",
+            "meterCount": 2
+          },
+          {
+            "id": "71db749b-75c5-4ee6-b4a3-81b7beade165",
             "name": "Northgate Court",
+            "addressLine1": "18 Northgate Road, Leeds",
             "postcode": "LS1 4AB",
             "meterCount": 3
           },
           {
+            "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
             "name": "Riverside Wharf",
+            "addressLine1": "4 Wharf Street, Manchester",
             "postcode": "M1 2PQ",
-            "meterCount": 2
-          },
-          {
-            "name": "Elm House",
-            "postcode": "BS1 5TT",
             "meterCount": 2
           }
         ],

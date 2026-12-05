@@ -14,17 +14,19 @@
   "turns": [
     {
       "turn": 1,
-      "requestHash": "3f53e74adaed4058a00b5bf02ecce0fc1bcf1f5335a2f6bc8871ba21b8f5399c",
+      "requestHash": "c8f679cc4114a3c76c425bd8205b7401d497f0dad7f7cd165d0aaed67d5ebe0c",
       "response": {
         "toolCall": {
           "name": "find_abnormal_use",
-          "arguments": {}
+          "arguments": {
+            "utility": "Water"
+          }
         }
       }
     },
     {
       "turn": 2,
-      "requestHash": "1767994476cff737abe8861cbe8f3372f491adf93695ff1f218c5170acfdaf4c",
+      "requestHash": "c0ef82949a3303a1e57cdb2ee19c5c62c5ceadc21e51aa8ce24344d9f746beb8",
       "response": {
         "answer": {
           "answer": "W-3002 at Riverside Wharf is 23.1% above its three-period average.",
@@ -39,22 +41,25 @@
       "turn": 1,
       "callIndex": 0,
       "tool": "find_abnormal_use",
-      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "argumentsHash": "9c4c0309c6af058a46605799a562467e3f41f6bfffb5fb0a3201710c89875918",
       "isError": false,
       "result": {
         "items": [
           {
-            "serialNumber": "E-1001",
-            "propertyName": "Northgate Court",
-            "changePercent": 30.9
-          },
-          {
+            "meterId": "d6d3ee28-d75f-45c9-b442-6551b0fa6964",
             "serialNumber": "W-3002",
+            "propertyId": "7593b29c-be11-40e9-9895-c29a65af69b1",
             "propertyName": "Riverside Wharf",
-            "changePercent": 23.1
+            "utilityType": "Water",
+            "unit": "m3",
+            "readingDate": "2026-11-01",
+            "latestValue": 207.9,
+            "baselineAverage": 168.85,
+            "changePercent": 23.1,
+            "baselineSampleCount": 3
           }
         ],
-        "count": 2,
+        "count": 1,
         "truncated": false
       }
     }

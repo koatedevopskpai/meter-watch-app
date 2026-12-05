@@ -1,0 +1,23 @@
+{
+  "id": "expected-fail-unknown-meter",
+  "question": "What is the latest reading for meter Z-9999?",
+  "oracle": {
+    "kind": "none"
+  },
+  "expect": {
+    "abstain": true,
+    "outcome": "not_found",
+    "subject": "Z-9999",
+    "absenceEvidence": [
+      "list_properties",
+      "get_property"
+    ],
+    "mentions": [],
+    "excludes": []
+  },
+  "investigator": {
+    "tier": "single_tool",
+    "maxSteps": 12,
+    "expectedFailure": true
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "caseId": "unknown-property",
+  "model": "recorded",
+  "oracle": {
+    "anomalies": [],
+    "meterSerials": []
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "requestHash": "b71b2182e85e96fb2261dd4116b5fcdd3d1fc384e463d58b74f6513a8edc116a",
+      "response": {
+        "toolCall": {
+          "name": "list_properties",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "requestHash": "37b71001bb84b288406f368f8165735f96e751118afd3496d9847056c8667480",
+      "response": {
+        "answer": {
+          "answer": "Harbour View is not in the portfolio.",
+          "abstain": true,
+          "reason": null,
+          "outcome": "not_found",
+          "subject": "Harbour View"
+        }
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "turn": 1,
+      "callIndex": 0,
+      "tool": "list_properties",
+      "argumentsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "isError": false,
+      "result": {
+        "items": [
+          {
+            "id": "2c9889b4-fe02-4629-8349-0413b7d1ff52",
+            "name": "Elm House",
+            "addressLine1": "77 Elm Grove, Bristol",
+            "postcode": "BS1 5TT",
+            "meterCount": 2
+          },
+          {
+            "id": "71db749b-75c5-4ee6-b4a3-81b7beade165",
+            "name": "Northgate Court",
+            "addressLine1": "18 Northgate Road, Leeds",
+            "postcode": "LS1 4AB",
+            "meterCount": 3
+          },
+          {
+            "id": "7593b29c-be11-40e9-9895-c29a65af69b1",
+            "name": "Riverside Wharf",
+            "addressLine1": "4 Wharf Street, Manchester",
+            "postcode": "M1 2PQ",
+            "meterCount": 2
+          }
+        ],
+        "count": 3,
+        "truncated": false
+      }
+    }
+  ]
+}
