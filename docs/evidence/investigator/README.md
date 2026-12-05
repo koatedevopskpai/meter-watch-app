@@ -6,6 +6,7 @@
   replay-only control filter) are implemented; the next slice is retrieval and the planner.
 - Replay commit: `4b9f297` (captured fixtures and negative controls)
 - Live commit: `7ead909` (merged as `6e95680`) (live model and REST oracle)
+- Hardening commit: `836d04d` (structured output, field-aware utility check, replay-only control filter)
 - Models: `recorded` for replay; `gpt-4o-mini` for the live run
 
 ## What exists
