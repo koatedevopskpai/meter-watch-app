@@ -3,7 +3,7 @@
 - Date: 2026-12-05
 - Status: phase 1 slice 3 — review hardening. Contract, case store, gateway client, loop, scoring
   and a 3-case replay baseline exist; persistence and the 30-case set are next.
-- Commit: pending merge (update after the PR)
+- Commit: `b7878f5` (slice 3)
 - Model: `recorded`, no live LLM or gateway call in this slice
 
 ## What exists
@@ -65,4 +65,4 @@ key is `(case_id, seq, attempt)`.
 - No live oracle client; replay oracle values come from the fixture, so they are self-consistent by
   construction.
 - No citations or retrieval; no approval flow; no Azure database.
-- CI runs the non-database suite and the 3-case replay; the DB test is local evidence.
+- CI runs the non-database suite and the 3-case replay; the `investigator` job passed in 11s. The DB test is local evidence.
