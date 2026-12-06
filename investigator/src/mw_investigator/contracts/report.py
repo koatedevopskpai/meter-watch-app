@@ -28,6 +28,8 @@ class CaseResult(ReportModel):
     citations_valid: int = Field(default=0, alias="citationsValid", ge=0)
     tool_calls: int = Field(default=0, alias="toolCalls", ge=0)
     duplicate_calls: int = Field(default=0, alias="duplicateCalls", ge=0)
+    served_models: list[str] = Field(default_factory=list, alias="servedModels")
+    system_fingerprints: list[str] = Field(default_factory=list, alias="systemFingerprints")
     steps: int = Field(default=0, ge=0)
     prompt_tokens: int = Field(default=0, alias="promptTokens", ge=0)
     completion_tokens: int = Field(default=0, alias="completionTokens", ge=0)

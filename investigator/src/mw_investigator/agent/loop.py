@@ -108,6 +108,8 @@ async def run_case(
     observations: list[ToolObservation] = []
     seen_calls: set[tuple[str, str]] = set()
     nudged = False
+    served_models: set[str] = set()
+    fingerprints: set[str] = set()
     successful_tool = False
     usage = Usage()
     started = clock()
@@ -138,6 +140,10 @@ async def run_case(
 
             turn_ms = int((clock() - turn_started) * 1000)
             usage.steps += 1
+            if turn.served_model:
+                served_models.add(turn.served_model)
+            if turn.system_fingerprint:
+                fingerprints.add(turn.system_fingerprint)
             usage.prompt_tokens += turn.usage.prompt_tokens
             usage.completion_tokens += turn.usage.completion_tokens
             budget.check_tokens(usage)
@@ -368,6 +374,12 @@ async def run_case(
         steps=usage.steps,
         prompt_tokens=usage.prompt_tokens,
         completion_tokens=usage.completion_tokens,
+    )
+    result = result.model_copy(
+        update={
+            "served_models": sorted(served_models),
+            "system_fingerprints": sorted(fingerprints),
+        }
     )
 
     case_status = "completed" if stop_reason in {"completed", "abstained"} else "failed"
