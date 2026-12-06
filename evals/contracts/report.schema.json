@@ -83,6 +83,8 @@
         "citationsValid": { "type": "integer", "minimum": 0 },
         "toolCalls": { "type": "integer", "minimum": 0 },
         "duplicateCalls": { "type": "integer", "minimum": 0 },
+        "servedModels": { "type": "array", "items": { "type": "string" } },
+        "systemFingerprints": { "type": "array", "items": { "type": "string" } },
         "steps": { "type": "integer", "minimum": 0 },
         "promptTokens": { "type": "integer", "minimum": 0 },
         "completionTokens": { "type": "integer", "minimum": 0 },

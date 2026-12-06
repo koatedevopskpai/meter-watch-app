@@ -395,6 +395,33 @@ async def test_a_duplicate_tool_call_is_answered_without_reinvoking() -> None:
     assert run.result.duplicate_calls == 1
 
 
+async def test_served_models_are_collected_across_turns() -> None:
+    case = build_case(oracle={"kind": "portfolio"})
+    turns = [
+        ModelTurn(
+            tool_call=ToolCallRequest(name="get_portfolio_summary", arguments={}),
+            served_model="gpt-test-2026-01-01",
+            system_fingerprint="fp_one",
+        ),
+        ModelTurn(
+            answer=ModelAnswer(text="The portfolio has 3 properties and 7 meters."),
+            served_model="gpt-test-2026-01-01",
+            system_fingerprint="fp_two",
+        ),
+    ]
+
+    run = await run_case(
+        case,
+        ScriptedModelClient(turns),
+        FakeTools({"properties": 3, "meters": 7}),
+        Budget(BudgetLimits(max_steps=4)),
+        OracleSnapshot(propertyCount=3, meterCount=7),
+    )
+
+    assert run.result.served_models == ["gpt-test-2026-01-01"]
+    assert run.result.system_fingerprints == ["fp_one", "fp_two"]
+
+
 async def test_an_empty_turn_is_an_invalid_response() -> None:
     case = build_case()
     turns = [ModelTurn()]

@@ -196,6 +196,8 @@ class OpenAIModelClient:
             return ModelTurn(
                 tool_call=ToolCallRequest(name=name, arguments=arguments),
                 usage=usage,
+                served_model=_text(payload.get("model")),
+                system_fingerprint=_text(payload.get("system_fingerprint")),
             )
 
         content = message.get("content")
@@ -206,7 +208,12 @@ class OpenAIModelClient:
         except ModelClientError as exc:
             snippet = " ".join(content.split())[:300]
             raise ModelClientError(f"{exc} Raw content: {snippet!r}") from exc
-        return ModelTurn(answer=answer, usage=usage)
+        return ModelTurn(
+            answer=answer,
+            usage=usage,
+            served_model=_text(payload.get("model")),
+            system_fingerprint=_text(payload.get("system_fingerprint")),
+        )
 
     def _safe_detail(self, response: httpx.Response) -> str:
         text = response.text.strip()
@@ -367,6 +374,10 @@ def _usage(payload: dict[str, Any]) -> ModelUsage:
         prompt_tokens=_int(prompt),
         completion_tokens=_int(completion),
     )
+
+
+def _text(value: Any) -> str | None:
+    return value if isinstance(value, str) and value.strip() else None
 
 
 def _int(value: Any) -> int:

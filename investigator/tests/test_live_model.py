@@ -272,3 +272,27 @@ async def test_the_api_key_is_redacted_from_error_details() -> None:
             await client.next_turn(request())
 
     assert key not in str(raised.value)
+
+
+async def test_the_served_model_and_fingerprint_are_captured() -> None:
+    def handler(http_request: httpx.Request) -> httpx.Response:
+        body = completion(
+            content=json.dumps(
+                {"outcome": "answered", "answer": "Done.", "reason": None, "subject": None}
+            )
+        )
+        body["model"] = "gpt-4o-mini-2024-07-18"
+        body["system_fingerprint"] = "fp_abc"
+        return httpx.Response(200, json=body)
+
+    async with OpenAIModelClient(
+        base_url="http://test/v1",
+        api_key="test-key",
+        model="gpt-4o-mini",
+        tools=tool_spec(),
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        turn = await client.next_turn(request())
+
+    assert turn.served_model == "gpt-4o-mini-2024-07-18"
+    assert turn.system_fingerprint == "fp_abc"

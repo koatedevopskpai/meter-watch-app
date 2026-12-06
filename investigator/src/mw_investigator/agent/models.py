@@ -69,6 +69,10 @@ class ModelTurn:
     tool_call: ToolCallRequest | None = None
     answer: ModelAnswer | None = None
     usage: ModelUsage = field(default_factory=ModelUsage)
+    # What the provider says it served: the dated model snapshot and, where given, the backend
+    # fingerprint. An alias such as gpt-4o-mini can move, so these are recorded, not assumed.
+    served_model: str | None = None
+    system_fingerprint: str | None = None
 
 
 @dataclass(frozen=True)

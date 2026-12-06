@@ -139,3 +139,22 @@ def test_baseline_evidence_counts_match_the_three_reports() -> None:
             assert f"${report['totalCostUsd']:.6f}" in text
 
         assert f"${sum(report['totalCostUsd'] for report in reports):.6f}" in text
+
+
+def test_the_report_lists_served_models_and_says_when_none_were_reported(tmp_path: Path) -> None:
+    served = result("normal", passed=True, expected_failure=False).model_copy(
+        update={
+            "served_models": ["gpt-4o-mini-2024-07-18"],
+            "system_fingerprints": ["fp_abc"],
+        }
+    )
+    _, with_models = write_report(tmp_path / "a", report("live", [served]))
+    _, without = write_report(
+        tmp_path / "b",
+        report("live", [result("normal", passed=True, expected_failure=False)]),
+    )
+
+    text = with_models.read_text(encoding="utf-8")
+    assert "- Served models: gpt-4o-mini-2024-07-18" in text
+    assert "- System fingerprints: fp_abc" in text
+    assert "- Served models: not reported" in without.read_text(encoding="utf-8")

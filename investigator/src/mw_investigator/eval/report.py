@@ -82,6 +82,8 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
         f"- Grounded numbers (should-pass cases): {grounded}/{checked}",
         f"- False abstentions: {false_abstentions}/{answered_expected}",
         f"- False answers: {false_answers}/{non_answer_expected}",
+        f"- Served models: {_joined(report, 'served_models')}",
+        f"- System fingerprints: {_joined(report, 'system_fingerprints')}",
         f"- Pricing hash: {report.pricing_hash or 'n/a'}",
         f"- Total cost: ${report.total_cost_usd:.6f}",
         "",
@@ -169,3 +171,9 @@ def write_report(out: Path, report: RunReport) -> tuple[Path, Path]:
     md_path = out / "report.md"
     md_path.write_text("\n".join(lines), encoding="utf-8")
     return json_path, md_path
+
+
+def _joined(report: RunReport, field_name: str) -> str:
+    """Distinct provider-reported values across the run, or a plain 'not reported'."""
+    values = sorted({value for result in report.results for value in getattr(result, field_name)})
+    return ", ".join(values) if values else "not reported"
